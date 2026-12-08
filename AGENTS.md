@@ -7,7 +7,7 @@ This repository is one team's hackathon project. The team works in it together, 
 - **Code**: `src/`.
 - **Data**: `data/`. Large files go through Git LFS.
 - **Knowledge**: `docs/`, an Obsidian vault. Start at `docs/index.md`; the mission or project is at its top.
-- **Tasks**: Linear, team `HUU`. See `docs/agents/issue-tracker.md`.
+- **Tasks**: Linear, team `GRO`. See `docs/agents/issue-tracker.md`.
 
 ## Working together
 
@@ -25,7 +25,7 @@ Secrets stay in your password manager or environment, never in files, issues or 
 
 ### Issue tracker
 
-Linear, team `HUU`. See `docs/agents/issue-tracker.md`.
+Linear, team `GRO`. See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 

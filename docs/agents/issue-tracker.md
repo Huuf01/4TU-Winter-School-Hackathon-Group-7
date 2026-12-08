@@ -1,6 +1,6 @@
 # Issue tracker: Linear
 
-Issues for this repo live in Linear, team **`HUU`**. Use the Linear MCP server for all operations. A ticket is a Linear issue.
+Issues for this repo live in Linear, team **`GRO`**. Use the Linear MCP server for all operations. A ticket is a Linear issue.
 
 ## Conventions
 
@@ -15,11 +15,11 @@ Issues for this repo live in Linear, team **`HUU`**. Use the Linear MCP server f
 
 ## When a skill says "publish to the issue tracker"
 
-Create a Linear issue in team `HUU`.
+Create a Linear issue in team `GRO`.
 
 ## When a skill says "fetch the relevant ticket"
 
-Read it as in **Read an issue** above. The user will normally pass its key, like `HUU-12`.
+Read it as in **Read an issue** above. The user will normally pass its key, like `GRO-12`.
 
 ## Agent harness operations
 
