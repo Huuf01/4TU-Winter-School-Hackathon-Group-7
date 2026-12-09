@@ -47,3 +47,22 @@ def area(area: str):
             "buildings_url": f"data/{area}/web/buildings_4326.geojson",
             "dem_url": f"data/{area}/dem_5m.tif",
             "storm_presets": [p["id"] for p in json.loads((REPO / "data" / area / "storms.json").read_text())["presets"]]}
+
+
+LAYERS = {"streets": ["street_id", "name", "road_class"], "parks": ["park_id", "name", "area_class"],
+          "sewers": ["pipe_id", "flow_type", "diameter_mm", "us_manhole", "ds_manhole"]}
+
+
+@app.get("/areas/{area}/layers/{name}")
+def layer(area: str, name: str):
+    """Streets, parks or sewer pipes of the bundle in EPSG:4326, with the ids that `interventions` and the
+    response's `pipes` use, for picking sites and drawing the sewer overlay (GRO-6)."""
+    if name not in LAYERS:
+        raise HTTPException(404, f"layer must be one of {sorted(LAYERS)}")
+    a = engine.area(area)
+    key = f"geojson:{name}"
+    if key not in a.cache:
+        import geopandas as gpd
+        g = gpd.read_file(a.bundle / f"{name}.gpkg")[LAYERS[name] + ["geometry"]].to_crs("EPSG:4326")
+        a.cache[key] = json.loads(g.to_json(drop_id=True))
+    return a.cache[key]
