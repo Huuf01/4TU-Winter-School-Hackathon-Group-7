@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Building2, CheckCircle2, Leaf, X } from 'lucide-react';
 import { MEASURE_CATALOG } from '../services/localSurrogateEngine';
 import type {
@@ -13,6 +14,8 @@ interface BuildingDetailCardProps {
   stagedMeasure: MeasureType | null;
   onSelectMeasure: (bldgId: string, measure: MeasureType | null) => void;
   onClose: () => void;
+  /** GRO-4: extra section shown at the top of the card (the GPU data centre panel) */
+  extra?: ReactNode;
 }
 
 const ALL_MEASURES: MeasureType[] = [
@@ -36,6 +39,7 @@ export function BuildingDetailCard({
   stagedMeasure,
   onSelectMeasure,
   onClose,
+  extra,
 }: BuildingDetailCardProps) {
   const depthDelta =
     baselineResult && baselineResult.depth_max_m !== currentResult.depth_max_m
@@ -96,6 +100,7 @@ export function BuildingDetailCard({
       </div>
 
       <div className="panel-scroll">
+        {extra}
         {/* Existing green roof status */}
         <div
           style={{

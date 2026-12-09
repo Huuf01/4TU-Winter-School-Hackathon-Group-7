@@ -39,7 +39,26 @@ export interface SimulateRequest {
   options?: {
     sewer_capacity?: boolean;
     return_grid?: boolean;
+    /** GRO-4 Easter egg, off by default */
+    gpu_datacenter?: boolean;
   };
+}
+
+/** GRO-4: the GPU data centre block, only when options.gpu_datacenter is true */
+export interface GpuDatacenterResult {
+  bldg_id: string;
+  label: string;
+  depth_max_m: number;
+  steam_intensity: number;
+  vaporized_m3: number;
+  vaporization_limit_m3: number;
+  alert: string | null;
+  recommendation: {
+    title: string;
+    measures: SelectedMeasure[];
+    rack_elevation_m: number;
+    text: string;
+  } | null;
 }
 
 export interface TriageFactors {
@@ -88,6 +107,7 @@ export interface SimulateResponse {
   };
   buildings: BuildingResult[];
   kpis: SimulationKpis;
+  gpu_datacenter?: GpuDatacenterResult;
 }
 
 export interface AreaManifest {
