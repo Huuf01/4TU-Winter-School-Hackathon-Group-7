@@ -35,6 +35,22 @@
       },
       "required": ["pipe_id", "status"]
     },
+    "gpuDatacenter": {
+      "type": "object",
+      "description": "GRO-4 Easter egg, only when options.gpu_datacenter is true",
+      "properties": {
+        "bldg_id": {"type": "string"}, "label": {"type": "string"},
+        "depth_max_m": {"type": "number", "minimum": 0},
+        "steam_intensity": {"type": "number", "minimum": 0, "maximum": 1},
+        "vaporized_m3": {"type": "number", "minimum": 0},
+        "alert": {"type": ["string", "null"]},
+        "recommendation": {"type": ["object", "null"], "properties": {
+          "title": {"type": "string"}, "measures": {"type": "array", "items": {"type": "object", "properties": {
+            "bldg_id": {"type": "string"}, "type": {"$ref": "#/$defs/measureType"}}, "required": ["bldg_id", "type"]}},
+          "rack_elevation_m": {"type": "number"}, "text": {"type": "string"}}}
+      },
+      "required": ["bldg_id", "steam_intensity", "alert"]
+    },
     "storm": {
       "type": "object",
       "properties": {
@@ -65,7 +81,8 @@
           "required": ["bldg_id", "type"]}},
         "interventions": {"type": "array", "items": {"$ref": "#/$defs/intervention"}},
         "options": {"type": "object", "properties": {
-          "sewer_capacity": {"type": "boolean"}, "return_grid": {"type": "boolean"}}}
+          "sewer_capacity": {"type": "boolean"}, "return_grid": {"type": "boolean"},
+          "gpu_datacenter": {"type": "boolean", "default": false}}}
       },
       "required": ["area", "storm"]
     },
@@ -101,6 +118,7 @@
           "required": ["crs", "cell_size_m", "bbox", "max_depth_url"]},
         "buildings": {"type": "array", "items": {"$ref": "#/$defs/building"}},
         "pipes": {"type": "array", "items": {"$ref": "#/$defs/pipe"}},
+        "gpu_datacenter": {"$ref": "#/$defs/gpuDatacenter"},
         "kpis": {"type": "object", "properties": {
           "flooded_area_m2": {"type": "number"},
           "buildings_by_tier": {"type": "object", "additionalProperties": {"type": "integer"}},

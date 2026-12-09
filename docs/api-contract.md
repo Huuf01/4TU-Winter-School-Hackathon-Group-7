@@ -73,6 +73,22 @@ Optional `interventions` next to `measures`; ids are those of `data/<area>/stree
 - `factors`: each factor normalised to 0–1 so the viewer can explain the tier. How each factor is computed is the engine's decision and is documented there.
 - `delta_*`: difference to the same storm without measures; `null` when the request has no measures.
 
+### GPU data centre mode (GRO-4)
+
+Optional, off by default: `"options": {"gpu_datacenter": true}`. The response then carries
+
+```json
+"gpu_datacenter": {
+  "bldg_id": "TO3DM2025-101157", "label": "Local AI / GPU Data Center (Critical Compute)",
+  "depth_max_m": 0.465, "steam_intensity": 0.922, "vaporized_m3": 24.9, "vaporization_limit_m3": 95.7,
+  "alert": "GPU Cluster at risk — involuntary liquid cooling detected",
+  "recommendation": {"title": "Blue Roof + Rack Elevation", "measures": [{"bldg_id": "…", "type": "blue_roof"}],
+                     "rack_elevation_m": 0.8, "text": "…"}
+}
+```
+
+`alert` and `recommendation` are `null` when the building is dry (below 5 cm). Without the option the key is absent. Method in [[flood-engine|Flood engine]].
+
 ## `GET /areas/{area}` — static layers for the viewer
 
 Returns `manifest.json` of the bundle plus URLs of `web/buildings_4326.geojson` and `dem_5m.tif`.

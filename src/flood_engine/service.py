@@ -16,6 +16,7 @@ from . import config as C
 from . import triage as T
 from . import interventions as I
 from . import rain as R
+from . import gpu_datacenter as GPU
 from .engine import REPO, Area, RunResult, load_area, simulate
 
 SCHEMA = json.loads((REPO / "src" / "toronto_data" / "contract.schema.json").read_text())
@@ -193,6 +194,9 @@ class Engine:
                           "source": run.storm.source},
                 "water_balance_m3": {kk: round(v, 1) for kk, v in run.balance.items()},
                 "warnings": warnings, "elapsed_s": round(time.perf_counter() - t0, 3)}
+        if opts.get("gpu_datacenter", False):  # GRO-4 Easter egg, off by default
+            resp["gpu_datacenter"] = GPU.assess(a, run)
+            resp["elapsed_s"] = round(time.perf_counter() - t0, 3)
         return resp
 
 
