@@ -16,6 +16,7 @@ from . import config as C
 from . import triage as T
 from . import interventions as I
 from . import rain as R
+from . import flood_power as FP
 from . import gpu_datacenter as GPU
 from .engine import REPO, Area, RunResult, load_area, simulate
 
@@ -63,6 +64,7 @@ class Engine:
 
     def per_building(self, a: Area, run: RunResult) -> list[dict]:
         d = run.depth.ravel()
+        kwh, hub_h = FP.per_building(a, run)
         out = []
         for i, row in enumerate(a.buildings.itertuples(index=False)):
             r = row._asdict()
@@ -73,6 +75,7 @@ class Engine:
             out.append({"bldg_id": r["bldg_id"], "depth_max_m": round(dmax, 3), "depth_mean_m": round(dmean, 3),
                         "building_use": r["building_use"], "existing_green_roof": bool(r["existing_green_roof"]),
                         "eligible_measures": T.eligible_measures(r), "roof_retained_m3": round(float(run.roof_retained_bldg[i]), 2),
+                        "flood_power_kwh": round(float(kwh[i]), 2), "hub_hours": round(float(hub_h[i]), 1),
                         **t})
         return out
 

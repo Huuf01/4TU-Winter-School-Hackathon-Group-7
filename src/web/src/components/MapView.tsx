@@ -32,6 +32,8 @@ interface MapViewProps {
   /** GRO-4: the GPU data centre site (null when the mode is off) and its steam strength 0..1 */
   gpuSite?: { lonLat: [number, number]; roofHeightM: number; label: string } | null;
   steamIntensity?: number;
+  /** GRO-8: draw the basemap from the local Area 1 layers instead of OpenStreetMap (no Internet use) */
+  offlineBasemap?: boolean;
 }
 
 const EMPTY_FC: GeoJSON.FeatureCollection = {
@@ -55,7 +57,10 @@ export function MapView({
   onPlaceHotspot,
   gpuSite = null,
   steamIntensity = 0,
+  offlineBasemap = false,
 }: MapViewProps) {
+  const offlineRef = useRef(offlineBasemap);
+  offlineRef.current = offlineBasemap;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const loadedRef = useRef(false);
@@ -151,6 +156,8 @@ export function MapView({
             id: 'osm-dark-layer',
             type: 'raster',
             source: 'osm-basemap',
+            // hidden layers fetch no tiles: in blackout mode nothing goes to tile.openstreetmap.org
+            layout: { visibility: offlineRef.current ? 'none' : 'visible' },
             paint: {
               'raster-saturation': -0.92,
               'raster-brightness-min': 0.02,
@@ -171,6 +178,36 @@ export function MapView({
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
 
     map.on('load', () => {
+      // 0. Offline basemap from the local bundle (GRO-8): parks, streets, sewers
+      const localVis = offlineRef.current ? 'visible' : 'none';
+      map.addSource('local-parks', { type: 'geojson', data: '/data/area1/web/parks_4326.geojson' });
+      map.addSource('local-streets', { type: 'geojson', data: '/data/area1/web/streets_4326.geojson' });
+      map.addSource('local-sewers', { type: 'geojson', data: '/data/area1/web/sewers_4326.geojson' });
+      map.addLayer({
+        id: 'local-parks-fill',
+        type: 'fill',
+        source: 'local-parks',
+        layout: { visibility: localVis },
+        paint: { 'fill-color': '#14532d', 'fill-opacity': 0.55 },
+      });
+      map.addLayer({
+        id: 'local-streets-line',
+        type: 'line',
+        source: 'local-streets',
+        layout: { visibility: localVis, 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#64748b',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.8, 17, 4],
+        },
+      });
+      map.addLayer({
+        id: 'local-sewers-line',
+        type: 'line',
+        source: 'local-sewers',
+        layout: { visibility: localVis },
+        paint: { 'line-color': '#0e7490', 'line-width': 0.8, 'line-dasharray': [2, 2], 'line-opacity': 0.7 },
+      });
+
       // 1. Flood depth image overlay draped over Area 1 bbox
       map.addSource('flood-depth-source', {
         type: 'image',
@@ -391,6 +428,17 @@ export function MapView({
       source.setData(hotspotGeoJson);
     }
   }, [hotspotGeoJson]);
+
+  // GRO-8: switch between OpenStreetMap and the local offline basemap
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+    const vis = (on: boolean) => (on ? 'visible' : 'none');
+    if (map.getLayer('osm-dark-layer')) map.setLayoutProperty('osm-dark-layer', 'visibility', vis(!offlineBasemap));
+    for (const id of ['local-parks-fill', 'local-streets-line', 'local-sewers-line']) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(offlineBasemap));
+    }
+  }, [offlineBasemap]);
 
   // GRO-4: data centre label and animated 3D steam plume
   const steamRef = useRef(steamIntensity);

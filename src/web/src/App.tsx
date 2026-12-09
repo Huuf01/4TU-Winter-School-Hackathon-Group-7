@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BlackoutIndicator } from './components/BlackoutIndicator';
 import { BuildingDetailCard } from './components/BuildingDetailCard';
+import { FloodPowerPanel } from './components/FloodPowerPanel';
 import { GpuDatacenterPanel } from './components/GpuDatacenterPanel';
 import { KpiBar } from './components/KpiBar';
 import { MapView } from './components/MapView';
 import { StormControlPanel } from './components/StormControlPanel';
 import { HISTORICAL_PRESETS } from './services/localSurrogateEngine';
+import { floodPowerFor } from './services/floodPower';
 import { GPU_DC, featureCentroid, gpuDatacenterState } from './services/gpuDatacenter';
 import { runSimulation } from './services/simulationApi';
 import type {
@@ -43,11 +46,33 @@ export default function App() {
   const [stagedMeasures, setStagedMeasures] = useState<Record<string, MeasureType>>({});
   const [appliedMeasuresCount, setAppliedMeasuresCount] = useState<number>(0);
   const [simResult, setSimResult] = useState<SimulationBundleResult | null>(null);
+  const [runStorm, setRunStorm] = useState<StormConfig | null>(null); // storm of the shown result
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<ViewMode>('baseline');
   const [selectedBldgId, setSelectedBldgId] = useState<string | null>(null);
   // GRO-4 Easter egg: GPU data centre mode, off by default
   const [gpuMode, setGpuMode] = useState<boolean>(false);
+  // GRO-8: blackout mode (manual) and the browser's own online state
+  const [blackoutMode, setBlackoutMode] = useState<boolean>(
+    () => typeof localStorage !== 'undefined' && localStorage.getItem('blackoutMode') === '1',
+  );
+  useEffect(() => {
+    localStorage.setItem('blackoutMode', blackoutMode ? '1' : '0');
+  }, [blackoutMode]);
+  const [browserOnline, setBrowserOnline] = useState<boolean>(
+    typeof navigator === 'undefined' ? true : navigator.onLine,
+  );
+  useEffect(() => {
+    const up = () => setBrowserOnline(true);
+    const down = () => setBrowserOnline(false);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => {
+      window.removeEventListener('online', up);
+      window.removeEventListener('offline', down);
+    };
+  }, []);
+  const offline = blackoutMode || !browserOnline;
 
   // Load Area 1 bundle assets on mount
   useEffect(() => {
@@ -138,6 +163,7 @@ export default function App() {
         };
         const res = await runSimulation(req, manifest, buildingsGeoJson.features);
         setSimResult(res);
+        setRunStorm(req.storm);
         setAppliedMeasuresCount(measureArray.length);
         if (measureArray.length === 0) {
           setViewMode('baseline');
@@ -402,7 +428,25 @@ export default function App() {
         onPlaceHotspot={handlePlaceHotspot}
         gpuSite={gpuSite}
         steamIntensity={gpuState?.steam_intensity ?? 0}
+        offlineBasemap={offline}
       />
+
+      <button
+        type="button"
+        className={`blackout-toggle ${offline ? 'on' : ''}`}
+        onClick={() => setBlackoutMode((b) => !b)}
+        aria-pressed={offline}
+        data-testid="blackout-toggle"
+        title="Simulate an Internet blackout: local basemap, local engine, local data"
+      >
+        {offline ? 'Blackout mode: ON' : 'Blackout mode'}
+      </button>
+      {offline && (
+        <BlackoutIndicator
+          browserOnline={browserOnline}
+          engineMode={simResult?.engineMode ?? 'local-surrogate'}
+        />
+      )}
 
       <button
         type="button"
@@ -468,12 +512,21 @@ export default function App() {
           onSelectMeasure={handleSelectBuildingMeasure}
           onClose={() => setSelectedBldgId(null)}
           extra={
-            gpuState && selectedFeature.properties.bldg_id === GPU_DC.bldgId ? (
-              <GpuDatacenterPanel
-                state={gpuState}
-                onApplyRecommendation={handleApplyGpuRecommendation}
+            <>
+              {gpuState && selectedFeature.properties.bldg_id === GPU_DC.bldgId && (
+                <GpuDatacenterPanel
+                  state={gpuState}
+                  onApplyRecommendation={handleApplyGpuRecommendation}
+                />
+              )}
+              <FloodPowerPanel
+                power={floodPowerFor(
+                  selectedFeature.properties,
+                  selectedBuildingResult,
+                  (runStorm ?? buildStormConfig()).total_mm ?? 0,
+                )}
               />
-            ) : null
+            </>
           }
         />
       )}

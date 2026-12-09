@@ -92,6 +92,8 @@
         "bldg_id": {"type": "string"},
         "depth_max_m": {"type": "number", "minimum": 0},
         "depth_mean_m": {"type": "number", "minimum": 0},
+        "flood_power_kwh": {"type": "number", "minimum": 0, "description": "GRO-8: roof downspout micro-hydro energy over the storm"},
+        "hub_hours": {"type": "number", "minimum": 0, "description": "GRO-8: hours that energy runs a 150 W local triage hub"},
         "building_use": {"type": "string"},
         "people_displaced_est": {"type": "number", "minimum": 0},
         "damage_band": {"enum": ["none", "low", "moderate", "high", "severe"]},
