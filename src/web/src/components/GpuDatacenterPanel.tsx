@@ -22,23 +22,27 @@ export function GpuDatacenterPanel({
             <span>{state.alert}</span>
           </div>
           <div className="gpu-stats">
-            <span>Water at the halls: {state.depth_max_m.toFixed(2)} m</span>
-            <span>Steam: {Math.round(state.steam_intensity * 100)}%</span>
-            <span>Boiled off: ~{Math.round(state.vaporized_m3)} m³</span>
+            <span>Water {state.depth_max_m.toFixed(2)} m</span>
+            <span>Steam {Math.round(state.steam_intensity * 100)}%</span>
+            <span>~{Math.round(state.vaporized_m3)} m³ boiled off</span>
           </div>
           {rec && (
             <div className="gpu-rec" data-testid="gpu-recommendation">
-              <strong>Recommended: {rec.title}</strong>
-              <p>{rec.text}</p>
+              <details>
+                <summary>
+                  <strong>Fix: {rec.title}</strong>
+                </summary>
+                <p>{rec.text}</p>
+              </details>
               <button type="button" className="gpu-apply-btn" onClick={onApplyRecommendation}>
-                Apply roof storage ({rec.measures.length} roofs) and re-run
+                Apply ({rec.measures.length} roofs) and re-run
               </button>
             </div>
           )}
         </>
       ) : (
         <div className="gpu-ok" data-testid="gpu-ok">
-          <ShieldCheck size={15} /> Halls dry: no steam, cluster safe.
+          <ShieldCheck size={15} /> Halls dry: cluster safe.
         </div>
       )}
     </section>
