@@ -37,7 +37,15 @@ function serveAreaDataPlugin(): Plugin {
     },
     closeBundle() {
       const distDataDir = path.resolve(__dirname, 'dist/data/area1');
-      const filesToCopy = ['manifest.json', 'storms.json', 'web/buildings_4326.geojson'];
+      const filesToCopy = [
+        'manifest.json',
+        'storms.json',
+        'web/buildings_4326.geojson',
+        // GRO-8 offline basemap
+        'web/streets_4326.geojson',
+        'web/parks_4326.geojson',
+        'web/sewers_4326.geojson',
+      ];
       for (const rel of filesToCopy) {
         const src = path.resolve(AREA1_DIR, rel);
         const dest = path.resolve(distDataDir, rel);

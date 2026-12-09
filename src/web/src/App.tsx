@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BlackoutIndicator } from './components/BlackoutIndicator';
 import { BuildingDetailCard } from './components/BuildingDetailCard';
+import { FloodPowerPanel } from './components/FloodPowerPanel';
+import { GpuDatacenterPanel } from './components/GpuDatacenterPanel';
 import { KpiBar } from './components/KpiBar';
 import { MapView } from './components/MapView';
 import { SewerDetailCard } from './components/SewerDetailCard';
@@ -7,6 +10,8 @@ import { StormControlPanel } from './components/StormControlPanel';
 import { StreetDetailCard } from './components/StreetDetailCard';
 import { WeatherOverlay } from './components/WeatherOverlay';
 import { HISTORICAL_PRESETS } from './services/localSurrogateEngine';
+import { floodPowerFor } from './services/floodPower';
+import { GPU_DC, featureCentroid, gpuDatacenterState } from './services/gpuDatacenter';
 import { fetchAreaLayer, runSimulation } from './services/simulationApi';
 import type {
   AreaManifest,
@@ -56,8 +61,32 @@ export default function App() {
   const [appliedActionsCount, setAppliedActionsCount] = useState<number>(0);
 
   const [simResult, setSimResult] = useState<SimulationBundleResult | null>(null);
+  const [runStorm, setRunStorm] = useState<StormConfig | null>(null); // storm of the shown result
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<ViewMode>('baseline');
+  // GRO-4 Easter egg: GPU data centre mode, off by default
+  const [gpuMode, setGpuMode] = useState<boolean>(false);
+  // GRO-8: blackout mode (manual) and the browser's own online state
+  const [blackoutMode, setBlackoutMode] = useState<boolean>(
+    () => typeof localStorage !== 'undefined' && localStorage.getItem('blackoutMode') === '1',
+  );
+  useEffect(() => {
+    localStorage.setItem('blackoutMode', blackoutMode ? '1' : '0');
+  }, [blackoutMode]);
+  const [browserOnline, setBrowserOnline] = useState<boolean>(
+    typeof navigator === 'undefined' ? true : navigator.onLine,
+  );
+  useEffect(() => {
+    const up = () => setBrowserOnline(true);
+    const down = () => setBrowserOnline(false);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => {
+      window.removeEventListener('online', up);
+      window.removeEventListener('offline', down);
+    };
+  }, []);
+  const offline = blackoutMode || !browserOnline;
 
   // Map selection state (mutually exclusive cards)
   const [selectedBldgId, setSelectedBldgId] = useState<string | null>(null);
@@ -159,6 +188,7 @@ export default function App() {
       tanksOverride?: Record<string, boolean>,
       reliefsOverride?: Record<string, boolean>,
       switchToWithMeasures = false,
+      gpuOverride?: boolean,
     ) => {
       if (!manifest || !buildingsGeoJson) return;
       setIsRunning(true);
@@ -184,10 +214,15 @@ export default function App() {
           storm: stormOverride ?? buildStormConfig(),
           measures: measureArray,
           interventions: interventionArray,
-          options: { sewer_capacity: true, return_grid: true },
+          options: {
+            sewer_capacity: true,
+            return_grid: true,
+            ...((gpuOverride ?? gpuMode) ? { gpu_datacenter: true } : {}),
+          },
         };
         const res = await runSimulation(req, manifest, buildingsGeoJson.features);
         setSimResult(res);
+        setRunStorm(req.storm);
         setAppliedActionsCount(totalActions);
         if (totalActions === 0) {
           setViewMode('baseline');
@@ -207,6 +242,7 @@ export default function App() {
       stagedPipeReliefs,
       buildStormConfig,
       buildInterventionsArray,
+      gpuMode,
     ],
   );
 
@@ -465,6 +501,69 @@ export default function App() {
   const activeStormDurationH =
     stormMode === 'historical' ? activePreset.duration_h : syntheticDurationH;
 
+  // GRO-4: GPU data centre state for the view being shown
+  const activeResponse =
+    simResult &&
+    (viewMode === 'baseline' || appliedActionsCount === 0
+      ? simResult.baselineResponse
+      : simResult.currentResponse);
+  const gpuState = useMemo(
+    () =>
+      gpuDatacenterState(
+        gpuMode,
+        activeResponse,
+        buildingsGeoJson?.features ?? [],
+        buildStormConfig().duration_h ?? 1,
+      ),
+    [gpuMode, activeResponse, buildingsGeoJson, buildStormConfig],
+  );
+  const gpuSite = useMemo(() => {
+    if (!gpuMode || !buildingsGeoJson) return null;
+    const f = buildingsGeoJson.features.find((x) => x.properties.bldg_id === GPU_DC.bldgId);
+    if (!f) return null;
+    return {
+      lonLat: featureCentroid(f),
+      roofHeightM: f.properties.height_avg_m ?? 10,
+      label: 'GPU Data Center · Critical Compute',
+    };
+  }, [gpuMode, buildingsGeoJson]);
+
+  const handleToggleGpu = () => {
+    const next = !gpuMode;
+    setGpuMode(next);
+    if (next && buildingsGeoJson) {
+      setSelectedBldgId(GPU_DC.bldgId);
+      setSelectedStreetId(null);
+      setSelectedPipeId(null);
+    }
+    if (!next && selectedBldgId === GPU_DC.bldgId) setSelectedBldgId(null);
+    void executeSimulation(
+      undefined,
+      stagedMeasures,
+      stagedStreetCorridors,
+      stagedPipeTanks,
+      stagedPipeReliefs,
+      appliedActionsCount > 0,
+      next,
+    );
+  };
+
+  const handleApplyGpuRecommendation = () => {
+    const rec = gpuState?.recommendation;
+    if (!rec) return;
+    const next = { ...stagedMeasures };
+    for (const m of rec.measures) next[m.bldg_id] = m.type;
+    setStagedMeasures(next);
+    void executeSimulation(
+      undefined,
+      next,
+      stagedStreetCorridors,
+      stagedPipeTanks,
+      stagedPipeReliefs,
+      true,
+    );
+  };
+
   if (loadError) {
     return (
       <div
@@ -531,6 +630,9 @@ export default function App() {
         onSelectStreet={handleSelectStreet}
         onSelectPipe={handleSelectPipe}
         onPlaceHotspot={handlePlaceHotspot}
+        gpuSite={gpuSite}
+        steamIntensity={gpuState?.steam_intensity ?? 0}
+        offlineBasemap={offline}
       />
 
       <WeatherOverlay
@@ -538,6 +640,34 @@ export default function App() {
         rainfallMm={activeStormRainMm}
         durationH={activeStormDurationH}
       />
+
+      <button
+        type="button"
+        className={`blackout-toggle ${offline ? 'on' : ''}`}
+        onClick={() => setBlackoutMode((b) => !b)}
+        aria-pressed={offline}
+        data-testid="blackout-toggle"
+        title="Simulate an Internet blackout: local basemap, local engine, local data"
+      >
+        {offline ? 'Blackout mode: ON' : 'Blackout mode'}
+      </button>
+      {offline && (
+        <BlackoutIndicator
+          browserOnline={browserOnline}
+          engineMode={simResult?.engineMode ?? 'local-surrogate'}
+        />
+      )}
+
+      <button
+        type="button"
+        className={`gpu-toggle ${gpuMode ? 'on' : ''}`}
+        onClick={handleToggleGpu}
+        aria-pressed={gpuMode}
+        data-testid="gpu-toggle"
+        title="Easter egg: a GPU data centre in Liberty Village"
+      >
+        {gpuMode ? 'GPU mode: ON' : 'GPU mode'}
+      </button>
 
       <StormControlPanel
         stormMode={stormMode}
@@ -610,6 +740,23 @@ export default function App() {
           stagedMeasure={stagedMeasures[selectedFeature.properties.bldg_id] ?? null}
           onSelectMeasure={handleSelectBuildingMeasure}
           onClose={() => setSelectedBldgId(null)}
+          extra={
+            <>
+              {gpuState && selectedFeature.properties.bldg_id === GPU_DC.bldgId && (
+                <GpuDatacenterPanel
+                  state={gpuState}
+                  onApplyRecommendation={handleApplyGpuRecommendation}
+                />
+              )}
+              <FloodPowerPanel
+                power={floodPowerFor(
+                  selectedFeature.properties,
+                  selectedBuildingResult,
+                  (runStorm ?? buildStormConfig()).total_mm ?? 0,
+                )}
+              />
+            </>
+          }
         />
       )}
 

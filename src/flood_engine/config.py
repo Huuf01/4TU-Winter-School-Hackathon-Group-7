@@ -167,3 +167,27 @@ MEASURE_COSTS = {
     "underground_tank": {"tier": "high", "symbol": "$$$", "per_m3_cad": 1500.0},
     "sewer_relief": {"tier": "high", "symbol": "$$$", "per_m_cad": 4500.0},
 }
+
+# ---------------------------------------------------------------- GPU data centre Easter egg (GRO-4)
+# Off by default (request options.gpu_datacenter). The building is a large flat-roofed Liberty Village
+# block that floods in both historical presets and that blue roofs upstream can clear.
+GPU_DC = {
+    "bldg_id": "TO3DM2025-101157",
+    "label": "Local AI / GPU Data Center (Critical Compute)",
+    "alert": "GPU Cluster at risk — involuntary liquid cooling detected",
+    "it_load_w": 20e6,  # ASSUMPTION: a 20 MW AI hall
+    "latent_heat_j_kg": 2.257e6,  # latent heat of vaporization of water at 100 °C
+    "min_depth_m": MIN_TRIAGE_DEPTH_M,  # same 5 cm floor as triage: below it the building counts as dry
+    "full_plume_depth_m": 0.5,  # ASSUMPTION: plume at full strength from 0.5 m
+    "rack_freeboard_m": 0.3,  # FEMA freeboard of 1 ft (0.3 m) above the flood level
+}
+
+# ---------------------------------------------------------------- "Don't waste a good flood!" (GRO-8)
+# Micro-hydro turbines in the roof downspouts: E = eta * rho * g * V * H, with V the roof runoff over the
+# storm and H the building height. Sewer-outfall turbines are mentioned in the pitch, not computed.
+FLOOD_POWER = {
+    "turbine_efficiency": 0.6,  # ASSUMPTION: small/pico hydro turbines run at roughly 50-70 %
+    "rho_kg_m3": 1000.0,  # density of water
+    "g_m_s2": 9.81,
+    "hub_power_w": 150.0,  # ASSUMPTION: local edge triage hub = laptop running the engine + mesh radio + router + light
+}

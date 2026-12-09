@@ -12,3 +12,5 @@ Build an interactive 3D web GIS cloudburst flood simulation and building triage 
 [[project-brief|Project brief]]: refined concept, pilot area (Area 1), 4-factor triage criteria, 3-milestone roadmap, and key decisions.
 [[data-layer|Data layer]]: start here for the Toronto data: area bundles under data/, the CityGML (CityJSON) city model, known limits, how to rebuild.
 [[api-contract|API contract]]: request/response between flood engine and web viewer (storm, measures, depth, 4-factor triage, KPIs).
+[[citywide-screen|City-wide screen]]: Milestone 0 result: rerun of Kaur 2025 on 14 storms, tests against baselines, candidate study areas, where Area 1 stands, limits.
+[[contribution-tracing|Contribution tracing]]: city-wide, per rain: which roofs, roads and paved areas load the overloaded sewers; tables, run times, check against 311, limits.

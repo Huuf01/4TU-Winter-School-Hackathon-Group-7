@@ -1,0 +1,158 @@
+{
+ "a_sturm_ausgelassen": [
+  {
+   "score": "m1",
+   "AUC_gesamt_h2": 0.864,
+   "AUC_gesamt_h3": 0.865,
+   "AUC_gesamt_h5": 0.873,
+   "AUC_je_Sturm_Mittel": 0.884,
+   "AUC_je_Sturm_min": 0.762,
+   "Spearman_je_Sturm_Mittel": 0.305,
+   "Anteil_Mehrmeldungen_in_Top10pct": 0.459
+  },
+  {
+   "score": "m1_hist",
+   "AUC_gesamt_h2": 0.867,
+   "AUC_gesamt_h3": 0.868,
+   "AUC_gesamt_h5": 0.878,
+   "AUC_je_Sturm_Mittel": 0.887,
+   "AUC_je_Sturm_min": 0.747,
+   "Spearman_je_Sturm_Mittel": 0.308,
+   "Anteil_Mehrmeldungen_in_Top10pct": 0.452
+  },
+  {
+   "score": "past_unit",
+   "AUC_gesamt_h2": 0.726,
+   "AUC_gesamt_h3": 0.724,
+   "AUC_gesamt_h5": 0.738,
+   "AUC_je_Sturm_Mittel": 0.788,
+   "AUC_je_Sturm_min": 0.593,
+   "Spearman_je_Sturm_Mittel": 0.188,
+   "Anteil_Mehrmeldungen_in_Top10pct": 0.278
+  },
+  {
+   "score": "past_fsa",
+   "AUC_gesamt_h2": 0.649,
+   "AUC_gesamt_h3": 0.653,
+   "AUC_gesamt_h5": 0.655,
+   "AUC_je_Sturm_Mittel": 0.714,
+   "AUC_je_Sturm_min": 0.616,
+   "Spearman_je_Sturm_Mittel": 0.202,
+   "Anteil_Mehrmeldungen_in_Top10pct": 0.225
+  },
+  {
+   "score": "rain_only",
+   "AUC_gesamt_h2": 0.852,
+   "AUC_gesamt_h3": 0.852,
+   "AUC_gesamt_h5": 0.862,
+   "AUC_je_Sturm_Mittel": 0.872,
+   "AUC_je_Sturm_min": 0.749,
+   "Spearman_je_Sturm_Mittel": 0.299,
+   "Anteil_Mehrmeldungen_in_Top10pct": 0.433
+  },
+  {
+   "score": "size_only",
+   "AUC_gesamt_h2": 0.717,
+   "AUC_gesamt_h3": 0.721,
+   "AUC_gesamt_h5": 0.717,
+   "AUC_je_Sturm_Mittel": 0.763,
+   "AUC_je_Sturm_min": 0.561,
+   "Spearman_je_Sturm_Mittel": 0.123,
+   "Anteil_Mehrmeldungen_in_Top10pct": 0.248
+  }
+ ],
+ "b_rueckrechnung_2024": [
+  {
+   "score": "m1",
+   "AUC_gesamt_h2": 0.909,
+   "AUC_gesamt_h3": 0.881,
+   "AUC_gesamt_h5": 0.884,
+   "AUC_je_Sturm_Mittel": 0.9,
+   "AUC_je_Sturm_min": 0.829,
+   "Spearman_je_Sturm_Mittel": 0.464,
+   "Anteil_Mehrmeldungen_in_Top10pct": 0.441
+  },
+  {
+   "score": "m1_hist",
+   "AUC_gesamt_h2": 0.901,
+   "AUC_gesamt_h3": 0.874,
+   "AUC_gesamt_h5": 0.875,
+   "AUC_je_Sturm_Mittel": 0.883,
+   "AUC_je_Sturm_min": 0.807,
+   "Spearman_je_Sturm_Mittel": 0.449,
+   "Anteil_Mehrmeldungen_in_Top10pct": 0.44
+  },
+  {
+   "score": "past_unit",
+   "AUC_gesamt_h2": 0.814,
+   "AUC_gesamt_h3": 0.816,
+   "AUC_gesamt_h5": 0.833,
+   "AUC_je_Sturm_Mittel": 0.922,
+   "AUC_je_Sturm_min": 0.891,
+   "Spearman_je_Sturm_Mittel": 0.421,
+   "Anteil_Mehrmeldungen_in_Top10pct": 0.397
+  },
+  {
+   "score": "past_fsa",
+   "AUC_gesamt_h2": 0.7,
+   "AUC_gesamt_h3": 0.707,
+   "AUC_gesamt_h5": 0.706,
+   "AUC_je_Sturm_Mittel": 0.744,
+   "AUC_je_Sturm_min": 0.72,
+   "Spearman_je_Sturm_Mittel": 0.284,
+   "Anteil_Mehrmeldungen_in_Top10pct": 0.085
+  },
+  {
+   "score": "rain_only",
+   "AUC_gesamt_h2": 0.866,
+   "AUC_gesamt_h3": 0.849,
+   "AUC_gesamt_h5": 0.834,
+   "AUC_je_Sturm_Mittel": 0.845,
+   "AUC_je_Sturm_min": 0.728,
+   "Spearman_je_Sturm_Mittel": 0.376,
+   "Anteil_Mehrmeldungen_in_Top10pct": 0.416
+  },
+  {
+   "score": "size_only",
+   "AUC_gesamt_h2": 0.703,
+   "AUC_gesamt_h3": 0.72,
+   "AUC_gesamt_h5": 0.734,
+   "AUC_je_Sturm_Mittel": 0.745,
+   "AUC_je_Sturm_min": 0.697,
+   "Spearman_je_Sturm_Mittel": 0.211,
+   "Anteil_Mehrmeldungen_in_Top10pct": 0.148
+  }
+ ],
+ "c_ward_ausgelassen": [
+  {
+   "score": "m1",
+   "AUC_gesamt_h2": 0.895,
+   "AUC_gesamt_h3": 0.902,
+   "AUC_gesamt_h5": 0.921,
+   "AUC_je_Sturm_Mittel": 0.883,
+   "AUC_je_Sturm_min": 0.768,
+   "Spearman_je_Sturm_Mittel": 0.303,
+   "Anteil_Mehrmeldungen_in_Top10pct": 0.448
+  },
+  {
+   "score": "rain_only",
+   "AUC_gesamt_h2": 0.897,
+   "AUC_gesamt_h3": 0.908,
+   "AUC_gesamt_h5": 0.928,
+   "AUC_je_Sturm_Mittel": 0.885,
+   "AUC_je_Sturm_min": 0.776,
+   "Spearman_je_Sturm_Mittel": 0.309,
+   "Anteil_Mehrmeldungen_in_Top10pct": 0.464
+  },
+  {
+   "score": "size_only",
+   "AUC_gesamt_h2": 0.717,
+   "AUC_gesamt_h3": 0.721,
+   "AUC_gesamt_h5": 0.717,
+   "AUC_je_Sturm_Mittel": 0.763,
+   "AUC_je_Sturm_min": 0.561,
+   "Spearman_je_Sturm_Mittel": 0.123,
+   "Anteil_Mehrmeldungen_in_Top10pct": 0.248
+  }
+ ]
+}

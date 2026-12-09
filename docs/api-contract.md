@@ -70,9 +70,26 @@ Optional `interventions` next to `measures`; ids are those of `data/<area>/stree
 - `pipes` (GRO-5 / GRO-6): one entry per sewer pipe, `{"pipe_id", "flow_type", "combined_sewer", "capacity_m3s", "status", "load_ratio", "inlet_ratio"}`. `status`, worst first: `surcharged` (carries more than its effective capacity), `inlets_full` (its street inlets ran full, water stays on the street), `high` (≥ 80 % of capacity), `ok`, `not_modelled` (sanitary and overflow pipes, which take no street water).
 - `interventions` (GRO-5 / GRO-6): what was placed, with its storage (m³) or added capacity (m³/s), `cost_tier` (`low` | `medium` | `high`), `estimated_cost_cad`, and the number of cells it covers.
 - `kpis.cost_summary` (GRO-6): `{"total_cost_cad", "cost_by_tier": {"low", "medium", "high"}, "count_by_tier", "cost_per_m3_retained_cad"}`.
+- `flood_power_kwh`, `hub_hours` (GRO-8): energy from roof downspout micro-hydro over the storm, and the hours it runs a 150 W local triage hub. Method in [[flood-engine|Flood engine]].
 - `triage_tier`: `Critical | High | Moderate | Low` (project brief, four factors: depth, building use, people displacement, damage).
 - `factors`: each factor normalised to 0–1 so the viewer can explain the tier. How each factor is computed is the engine's decision and is documented there.
 - `delta_*`: difference to the same storm without measures; `null` when the request has no measures.
+
+### GPU data centre mode (GRO-4)
+
+Optional, off by default: `"options": {"gpu_datacenter": true}`. The response then carries
+
+```json
+"gpu_datacenter": {
+  "bldg_id": "TO3DM2025-101157", "label": "Local AI / GPU Data Center (Critical Compute)",
+  "depth_max_m": 0.465, "steam_intensity": 0.922, "vaporized_m3": 24.9, "vaporization_limit_m3": 95.7,
+  "alert": "GPU Cluster at risk — involuntary liquid cooling detected",
+  "recommendation": {"title": "Blue Roof + Rack Elevation", "measures": [{"bldg_id": "…", "type": "blue_roof"}],
+                     "rack_elevation_m": 0.8, "text": "…"}
+}
+```
+
+`alert` and `recommendation` are `null` when the building is dry (below 5 cm). Without the option the key is absent. Method in [[flood-engine|Flood engine]].
 
 ## `GET /areas/{area}` — static layers for the viewer
 

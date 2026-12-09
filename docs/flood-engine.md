@@ -53,6 +53,27 @@ Tier: `score = depth × (0.4 + 0.6 × max(use, displacement, damage))`; Critical
 
 Per building: `existing_green_roof`, `roof_retained_m3`, `damage_index_m2`. KPIs: `ponded_volume_m3`, `damage_index_m2`, `sewer_drained_m3`, `outflow_m3`, `rain_m3`; `delta_vs_baseline` adds `buildings_deescalated`, `buildings_escalated`, `people_displaced_avoided`, `damage_index_reduced_m2`, `stormwater_retained_added_m3`. Top level: `storm` (what was run), `water_balance_m3`, `warnings`, `elapsed_s`.
 
+## GPU data centre mode (GRO-4)
+
+An Easter egg, off by default. With `options.gpu_datacenter: true` in the request, building `TO3DM2025-101157` in Liberty Village (about 10,200 m², flat-roofed) plays a local AI / GPU data centre. The response gains a `gpu_datacenter` block ([[api-contract|API contract]]):
+
+- **Vaporization sink**: water at the building meets hot equipment. At most IT load × storm duration ÷ latent heat of water can boil off (20 MW, an assumption; 2.257 MJ/kg). This is about 96 m³ over 3 h, small next to the ponding, so the block reports it and does not route it.
+- **Steam intensity** 0–1 for the viewer's plume: 0 below 5 cm at the building (the triage floor), rising linearly to 1 at 0.5 m (an assumption).
+- **Alert** "GPU Cluster at risk — involuntary liquid cooling detected" and the **Blue Roof + Rack Elevation** recommendation, when the building is wet. The recommendation lists the best eligible roof measure on every roof that drains to the building's depression (traced on the drainage tree), and a rack height of flood depth + 0.3 m freeboard (FEMA's 1 ft).
+
+In both historical presets the building floods to about 0.46 m (steam 0.92). The recommended 76 roofs bring it to 0.01 m: no steam, no alert.
+
+The viewer's in-browser surrogate engine applies the same thresholds to its own building depth (it has no ponded volume, so it approximates the boiled-off water as limit × intensity, and it recommends the roofs within 250 m instead of tracing drainage), but its roofs lower the depth only to about 0.24 m, so the alert clears only with the live engine (`VITE_API_BASE_URL`).
+
+## Flood power: "Don't waste a good flood!" (GRO-8)
+
+Each building in the response carries `flood_power_kwh` and `hub_hours`. These are the energy that micro-hydro turbines in the roof downspouts would make over the storm: E = η · ρ · g · V · H, where:
+- V is the roof runoff (rain on the roof cells after the curve-number-98 losses, before roof storage, since a blue roof only delays the water);
+- H is the building height;
+- η = 0.6 (an assumption: small hydro turbines run at 50–70%).
+
+Hub hours = E ÷ 150 W, for a local triage hub of a laptop, mesh radio, router and light (an assumption). The July 2024 storm gives about 2,900 kWh over Area 1. The viewer shows this on the building card. Its in-browser engine estimates it from the storm total over the whole footprint. Pitch talking points: [[pitch-blackout|Pitch: when the Internet goes down]].
+
 ## Known limits
 
 - **No flow depth or timing**: water on slopes is not shown, only where it ponds; no velocities, no hazard to people from flow.
@@ -80,6 +101,12 @@ All in `src/flood_engine/config.py`, each with its source or marked ASSUMPTION.
 | Access lost, residents displaced | ≥ 0.3 m | AIDR H1 limit used as a proxy; no loss-of-access source found |
 | Floor area per person | 30.9 m² | City of Toronto, Housing Occupancy Trends 2001–2021: 61.8 m² condo unit ÷ 2 persons |
 | Depth–damage curves | JRC North America | Huizinga, de Moel & Szewczyk 2017 (EUR 28552 EN), read from the os-climate/physrisk transcription: check against the report |
+| GPU data centre IT load | 20 MW | ASSUMPTION (GRO-4 Easter egg) |
+| Latent heat of vaporization | 2.257 MJ/kg | physical constant |
+| Full steam plume depth | 0.5 m | ASSUMPTION |
+| Rack freeboard | 0.3 m | FEMA freeboard of 1 ft |
+| Downspout turbine efficiency | 0.6 | ASSUMPTION (GRO-8) |
+| Local triage hub power | 150 W | ASSUMPTION: laptop + mesh radio + router + light |
 
 ## Decisions
 

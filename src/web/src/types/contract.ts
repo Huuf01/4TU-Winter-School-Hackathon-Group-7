@@ -61,7 +61,26 @@ export interface SimulateRequest {
   options?: {
     sewer_capacity?: boolean;
     return_grid?: boolean;
+    /** GRO-4 Easter egg, off by default */
+    gpu_datacenter?: boolean;
   };
+}
+
+/** GRO-4: the GPU data centre block, only when options.gpu_datacenter is true */
+export interface GpuDatacenterResult {
+  bldg_id: string;
+  label: string;
+  depth_max_m: number;
+  steam_intensity: number;
+  vaporized_m3: number;
+  vaporization_limit_m3: number;
+  alert: string | null;
+  recommendation: {
+    title: string;
+    measures: SelectedMeasure[];
+    rack_elevation_m: number;
+    text: string;
+  } | null;
 }
 
 export interface TriageFactors {
@@ -83,6 +102,10 @@ export interface BuildingResult {
   eligible_measures: MeasureType[];
   existing_green_roof?: boolean;
   roof_retained_m3?: number;
+  /** GRO-8: roof downspout micro-hydro energy over the storm (live engine only) */
+  flood_power_kwh?: number;
+  /** GRO-8: hours that energy runs a 150 W local triage hub (live engine only) */
+  hub_hours?: number;
 }
 
 export interface PipeResult {
@@ -145,6 +168,7 @@ export interface SimulateResponse {
   pipes?: PipeResult[];
   interventions?: Array<Record<string, unknown>>;
   kpis: SimulationKpis;
+  gpu_datacenter?: GpuDatacenterResult;
 }
 
 export interface AreaManifest {

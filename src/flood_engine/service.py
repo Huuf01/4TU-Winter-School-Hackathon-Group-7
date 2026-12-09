@@ -16,6 +16,8 @@ from . import config as C
 from . import triage as T
 from . import interventions as I
 from . import rain as R
+from . import flood_power as FP
+from . import gpu_datacenter as GPU
 from .engine import REPO, Area, RunResult, load_area, simulate
 
 SCHEMA = json.loads((REPO / "src" / "toronto_data" / "contract.schema.json").read_text())
@@ -62,6 +64,7 @@ class Engine:
 
     def per_building(self, a: Area, run: RunResult) -> list[dict]:
         d = run.depth.ravel()
+        kwh, hub_h = FP.per_building(a, run)
         out = []
         for i, row in enumerate(a.buildings.itertuples(index=False)):
             r = row._asdict()
@@ -72,6 +75,7 @@ class Engine:
             out.append({"bldg_id": r["bldg_id"], "depth_max_m": round(dmax, 3), "depth_mean_m": round(dmean, 3),
                         "building_use": r["building_use"], "existing_green_roof": bool(r["existing_green_roof"]),
                         "eligible_measures": T.eligible_measures(r), "roof_retained_m3": round(float(run.roof_retained_bldg[i]), 2),
+                        "flood_power_kwh": round(float(kwh[i]), 2), "hub_hours": round(float(hub_h[i]), 1),
                         **t})
         return out
 
@@ -119,29 +123,6 @@ class Engine:
         }
 
     @staticmethod
-    def pipes(a: Area, run: RunResult) -> list[dict]:
-        """Per-pipe load for the viewer's sewer overlay (GRO-6). Status, worst first:
-        surcharged (carries more than full-bore capacity), inlets_full (street inlets ran full, water left on
-        the street), high (>= PIPE_HIGH_LOAD of capacity), ok; not_modelled for pipes that take no street water."""
-        p = a.pipes
-        L = run.pipe_load
-        out = []
-        for k in range(len(p)):
-            acc = bool(p["accepts_surface_runoff"].iat[k])
-            rec = {"pipe_id": str(p["pipe_id"].iat[k]), "flow_type": p["flow_type"].iat[k],
-                   "combined_sewer": bool(p["combined_sewer"].iat[k]),
-                   "capacity_m3s": round(float(p["capacity_m3s"].iat[k]), 4)}
-            if not acc or L is None:
-                rec.update(status="not_modelled", load_ratio=None, inlet_ratio=None)
-            else:
-                lr, ir = float(L["load_ratio"][k]), float(L["inlet_ratio"][k])
-                status = "surcharged" if lr > 1.0 else "inlets_full" if bool(L["inlets_full"][k]) else "high" if lr >= C.PIPE_HIGH_LOAD else "ok"
-                rec.update(status=status, load_ratio=round(lr, 3), inlet_ratio=round(ir, 3),
-                           conveyed_m3=round(float(L["conveyed_m3"][k]), 1))
-            out.append(rec)
-        return out
-
-    @staticmethod
     def cost_summary(a: Area, measures: list[dict], placed: list[dict], k_after: dict, delta: dict | None) -> dict:
         """Compute planning-level CAD costs grouped by tier ($ low, $$ medium, $$$ high)."""
         b_area = {str(bid): float(area) for bid, area in zip(a.buildings["bldg_id"], a.buildings["footprint_area_m2"])}
@@ -180,6 +161,29 @@ class Engine:
             "count_by_tier": count_by_tier,
             "cost_per_m3_retained_cad": cost_per_m3,
         }
+
+    @staticmethod
+    def pipes(a: Area, run: RunResult) -> list[dict]:
+        """Per-pipe load for the viewer's sewer overlay (GRO-6). Status, worst first:
+        surcharged (carries more than full-bore capacity), inlets_full (street inlets ran full, water left on
+        the street), high (>= PIPE_HIGH_LOAD of capacity), ok; not_modelled for pipes that take no street water."""
+        p = a.pipes
+        L = run.pipe_load
+        out = []
+        for k in range(len(p)):
+            acc = bool(p["accepts_surface_runoff"].iat[k])
+            rec = {"pipe_id": str(p["pipe_id"].iat[k]), "flow_type": p["flow_type"].iat[k],
+                   "combined_sewer": bool(p["combined_sewer"].iat[k]),
+                   "capacity_m3s": round(float(p["capacity_m3s"].iat[k]), 4)}
+            if not acc or L is None:
+                rec.update(status="not_modelled", load_ratio=None, inlet_ratio=None)
+            else:
+                lr, ir = float(L["load_ratio"][k]), float(L["inlet_ratio"][k])
+                status = "surcharged" if lr > 1.0 else "inlets_full" if bool(L["inlets_full"][k]) else "high" if lr >= C.PIPE_HIGH_LOAD else "ok"
+                rec.update(status=status, load_ratio=round(lr, 3), inlet_ratio=round(ir, 3),
+                           conveyed_m3=round(float(L["conveyed_m3"][k]), 1))
+            out.append(rec)
+        return out
 
     def _write_tif(self, a: Area, arr: np.ndarray, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -245,6 +249,9 @@ class Engine:
                           "source": run.storm.source},
                 "water_balance_m3": {kk: round(v, 1) for kk, v in run.balance.items()},
                 "warnings": warnings, "elapsed_s": round(time.perf_counter() - t0, 3)}
+        if opts.get("gpu_datacenter", False):  # GRO-4 Easter egg, off by default
+            resp["gpu_datacenter"] = GPU.assess(a, run)
+            resp["elapsed_s"] = round(time.perf_counter() - t0, 3)
         return resp
 
 

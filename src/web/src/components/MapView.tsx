@@ -45,6 +45,11 @@ interface MapViewProps {
   onSelectStreet: (streetId: string | null) => void;
   onSelectPipe: (pipeId: string | null) => void;
   onPlaceHotspot: (centreXY: [number, number]) => void;
+  /** GRO-4: the GPU data centre site (null when the mode is off) and its steam strength 0..1 */
+  gpuSite?: { lonLat: [number, number]; roofHeightM: number; label: string } | null;
+  steamIntensity?: number;
+  /** GRO-8: draw the basemap from the local Area 1 layers instead of OpenStreetMap (no Internet use) */
+  offlineBasemap?: boolean;
 }
 
 const EMPTY_FC: GeoJSON.FeatureCollection = {
@@ -92,7 +97,12 @@ export function MapView({
   onSelectStreet,
   onSelectPipe,
   onPlaceHotspot,
+  gpuSite = null,
+  steamIntensity = 0,
+  offlineBasemap = false,
 }: MapViewProps) {
+  const offlineRef = useRef(offlineBasemap);
+  offlineRef.current = offlineBasemap;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const loadedRef = useRef(false);
@@ -265,6 +275,8 @@ export function MapView({
             id: 'osm-dark-layer',
             type: 'raster',
             source: 'osm-basemap',
+            // hidden layers fetch no tiles: in blackout mode nothing goes to tile.openstreetmap.org
+            layout: { visibility: offlineRef.current ? 'none' : 'visible' },
             paint: {
               'raster-saturation': -0.92,
               'raster-brightness-min': 0.02,
@@ -285,6 +297,36 @@ export function MapView({
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
 
     map.on('load', () => {
+      // 0. Offline basemap from the local bundle (GRO-8): parks, streets, sewers
+      const localVis = offlineRef.current ? 'visible' : 'none';
+      map.addSource('local-parks', { type: 'geojson', data: '/data/area1/web/parks_4326.geojson' });
+      map.addSource('local-streets', { type: 'geojson', data: '/data/area1/web/streets_4326.geojson' });
+      map.addSource('local-sewers', { type: 'geojson', data: '/data/area1/web/sewers_4326.geojson' });
+      map.addLayer({
+        id: 'local-parks-fill',
+        type: 'fill',
+        source: 'local-parks',
+        layout: { visibility: localVis },
+        paint: { 'fill-color': '#14532d', 'fill-opacity': 0.55 },
+      });
+      map.addLayer({
+        id: 'local-streets-line',
+        type: 'line',
+        source: 'local-streets',
+        layout: { visibility: localVis, 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#64748b',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.8, 17, 4],
+        },
+      });
+      map.addLayer({
+        id: 'local-sewers-line',
+        type: 'line',
+        source: 'local-sewers',
+        layout: { visibility: localVis },
+        paint: { 'line-color': '#0e7490', 'line-width': 0.8, 'line-dasharray': [2, 2], 'line-opacity': 0.7 },
+      });
+
       // 1. Flood depth canvas overlay draped over Area 1 bbox (supports animated water waves)
       if (baseFloodCanvasRef.current && floodCanvasRef.current) {
         const fctx = floodCanvasRef.current.getContext('2d');
@@ -297,7 +339,6 @@ export function MapView({
           floodCanvasRef.current.height,
         );
       }
-
       map.addSource('flood-depth-source', {
         type: 'canvas',
         canvas: floodCanvasRef.current!,
@@ -780,6 +821,103 @@ export function MapView({
       source.setData(hotspotGeoJson);
     }
   }, [hotspotGeoJson]);
+
+  // GRO-8: switch between OpenStreetMap and the local offline basemap
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+    const vis = (on: boolean) => (on ? 'visible' : 'none');
+    if (map.getLayer('osm-dark-layer')) map.setLayoutProperty('osm-dark-layer', 'visibility', vis(!offlineBasemap));
+    for (const id of ['local-parks-fill', 'local-streets-line', 'local-sewers-line']) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(offlineBasemap));
+    }
+  }, [offlineBasemap]);
+
+  // GRO-4: data centre label and animated 3D steam plume
+  const steamRef = useRef(steamIntensity);
+  steamRef.current = steamIntensity;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !gpuSite) return;
+    let marker: maplibregl.Marker | null = null;
+    let raf = 0;
+    let cancelled = false;
+    const start = () => {
+      if (cancelled) return;
+      const el = document.createElement('div');
+      el.className = 'gpu-map-label';
+      el.dataset.testid = 'gpu-map-label';
+      el.textContent = gpuSite.label;
+      marker = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -28] })
+        .setLngLat(gpuSite.lonLat)
+        .addTo(map);
+      if (!map.getSource('gpu-steam-source')) {
+        map.addSource('gpu-steam-source', { type: 'geojson', data: EMPTY_FC });
+        map.addLayer({
+          id: 'gpu-steam-3d',
+          type: 'fill-extrusion',
+          source: 'gpu-steam-source',
+          paint: {
+            'fill-extrusion-color': ['get', 'color'],
+            'fill-extrusion-base': ['get', 'base'],
+            'fill-extrusion-height': ['get', 'top'],
+            'fill-extrusion-opacity': 0.78,
+          },
+        });
+      }
+      const [lon0, lat0] = gpuSite.lonLat;
+      const kx = 1 / (111320 * Math.cos((lat0 * Math.PI) / 180));
+      const ky = 1 / 110540;
+      const PUFFS = 24;
+      const tick = (t: number) => {
+        const k = steamRef.current;
+        const feats: GeoJSON.Feature[] = [];
+        if (k > 0) {
+          for (let i = 0; i < PUFFS; i += 1) {
+            const p = (t / 4200 + i / PUFFS) % 1; // phase of this puff in its rise
+            const seed = Math.sin(i * 12.9898) * 43758.5453;
+            const jitter = seed - Math.floor(seed);
+            const rise = p * (60 + 220 * k); // metres above the roof, higher with deeper water
+            const r = (14 + 22 * k) * (0.5 + 1.8 * p); // puffs widen as they rise
+            const cx = lon0 + ((jitter - 0.5) * 50 + p * 60) * kx; // drift downwind
+            const cy = lat0 + ((jitter - 0.5) * 30 + p * 15) * ky;
+            const ring: [number, number][] = [];
+            for (let a = 0; a <= 12; a += 1) {
+              const th = (a / 12) * 2 * Math.PI;
+              ring.push([cx + r * Math.cos(th) * kx, cy + r * Math.sin(th) * ky]);
+            }
+            const shade = Math.round(250 - 90 * p); // white near the roof, fading to grey
+            feats.push({
+              type: 'Feature',
+              properties: {
+                base: gpuSite.roofHeightM + rise,
+                top: gpuSite.roofHeightM + rise + r * 0.8,
+                color: `rgb(${shade},${shade + 2},${Math.min(255, shade + 6)})`,
+              },
+              geometry: { type: 'Polygon', coordinates: [ring] },
+            });
+          }
+        }
+        const src = map.getSource('gpu-steam-source') as maplibregl.GeoJSONSource | undefined;
+        src?.setData({ type: 'FeatureCollection', features: feats });
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    };
+    if (loadedRef.current) start();
+    else map.once('load', start);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+      marker?.remove();
+      try {
+        if (map.getLayer('gpu-steam-3d')) map.removeLayer('gpu-steam-3d');
+        if (map.getSource('gpu-steam-source')) map.removeSource('gpu-steam-source');
+      } catch {
+        // map already removed on unmount
+      }
+    };
+  }, [gpuSite]);
 
   return (
     <div className="map-container">
