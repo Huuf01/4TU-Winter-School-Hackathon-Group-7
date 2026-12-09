@@ -539,8 +539,7 @@ def apply_boundary_inflows(area: Area, items: list, cap: np.ndarray, sec: float)
         cells = area.pipe_cells[k]
         if v > conv and len(cells):
             surcharge[cells] += (v - conv) / len(cells)
-        else:
-            conv = v  # no inlet to come up at: it stays in the pipe
+        # no inlet to come up at: what exceeds the pipe stays upstream, outside the box (not counted)
         ext[k] += conv
         rem, j, seen = conv, k, set()
         while rem > 1e-9 and j >= 0 and j not in seen:

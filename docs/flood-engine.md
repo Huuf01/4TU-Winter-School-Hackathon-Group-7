@@ -88,16 +88,18 @@ The area box is cut out of a larger sewer network. Water from outside reaches it
 - The inflow enters the receiving pipe. What exceeds that pipe's full-bore capacity over the storm **comes up at its street inlets** (surcharge) and is routed over the surface like rain.
 - The rest **takes room in the sewers**: first the receiving pipe's own street intake, and where that is used up, the intake of the pipes downstream. Those inlets then take less street water. This assumes the box's own pipes upstream of the receiving pipe run full (a worst case).
 - It is added to what the pipes convey (`load_ratio`), so pipes downstream can show as surcharged.
-- The water balance carries `boundary_inflow_m3` and `boundary_surcharge_m3`; the surcharge is routed with the street runoff. Without `sewer_capacity` the inflow is ignored (warning).
+- The water balance carries `boundary_inflow_m3` and `boundary_surcharge_m3`; the surcharge is routed with the street runoff. Without `sewer_capacity` the inflow is ignored (warning, and the response's `boundary_inflows` is empty).
 
 **Area 1, with against without inflow** (`verify/GRO-11/compare.py`):
 
-| Storm | Inflow (m³) | Comes up at inlets (m³) | Flooded area (ha) | Critical + High | Overloaded pipes | Run time |
-|---|---|---|---|---|---|---|
-| 8 July 2013 | 109,000 | 18,300 | 13.8 → 14.5 | 288 → 295 | 65 → 113 | 0.25 → 0.49 s |
-| 16 July 2024 | 171,000 | 29,700 | 15.7 → 16.3 | 320 → 327 | 58 → 102 | 0.24 → 0.31 s |
+| Storm | Inflow (m³) | Comes up at inlets (m³) | Flooded area (ha) | Critical + High | Overloaded pipes |
+|---|---|---|---|---|---|
+| 8 July 2013 | 109,000 | 18,300 | 13.8 → 14.5 | 288 → 295 | 65 → 113 |
+| 16 July 2024 | 171,000 | 29,700 | 15.7 → 16.3 | 320 → 327 | 58 → 102 |
 
-No cell gets drier. The extra water sits along the two combined sewers that bring the most (SL1455941 and SL1453016), up to 0.8 m deeper. Street intake (`sewer_m3`) rises a little, because surcharged water flows on to inlets that still had room.
+A run with inflow takes about 0.3–1 s on a warm engine (under 2 s in every test); the first one in a process adds about 2 s to load the city network.
+
+No cell gets drier. The extra water sits along the two combined sewers that bring the most (SL1455941 and SL1453016), up to 0.8 m deeper. Street intake (`sewer_m3`) rises a little, because surcharged water flows on to inlets that still had room, including inlet room of other pipes in the same cells; this softens the effect.
 
 ## Known limits
 

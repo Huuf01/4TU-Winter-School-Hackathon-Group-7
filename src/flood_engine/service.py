@@ -171,6 +171,7 @@ class Engine:
                 warnings.append("upstream_inflow: data/citywide/tracing/network.npz not found; run without inflow")
         if bnd and not sewer:
             warnings.append("boundary inflows need sewer_capacity; ignored")
+            bnd = []
         if bnd:
             known = set(a.pipes["pipe_id"].astype(str))
             miss = [str(x["pipe_id"]) for x in bnd if str(x["pipe_id"]) not in known]
