@@ -342,16 +342,20 @@ def upstream_mask(area: Area, cells) -> np.ndarray:
 
 @dataclass
 class Sinks:
-    """Extra per-cell sinks from street and open-space interventions (GRO-5).
+    """Extra per-cell and per-pipe sinks from street and sewer interventions (GRO-5 / GRO-6).
 
-    storage_m3: volume a wadi, pond or tank can hold over the event (filled before the sewer inlets).
+    storage_m3: volume a green infiltration corridor or underground tank can hold over the event.
     relief_m3s: extra pipe capacity from relief sewers, which take what the existing inlets cannot,
     and discharge straight to the trunk or outfall (not counted as load on the downstream pipes).
+    pipe_tank_m3: per-pipe storage volume shaved from conveyed load and propagated downstream.
+    pipe_relief_m3s: per-pipe extra relief capacity credited to the relieved pipe's load status.
     """
     storage_m3: np.ndarray
     relief_m3s: np.ndarray
     storage_kind: np.ndarray  # per cell: index into KINDS of the intervention that owns the storage, -1 none
-    KINDS = ("wadi", "retention_pond", "underground_tank")
+    pipe_tank_m3: np.ndarray | None = None
+    pipe_relief_m3s: np.ndarray | None = None
+    KINDS = ("green_infiltration_corridor", "underground_tank")
 
 
 def _take(w, cap):
@@ -483,7 +487,7 @@ def simulate(area: Area, storm: dict, roof_storage_mm: np.ndarray, sewer_capacit
             depth[cells] = _component_level(zf[cells], ff[cells], comp_store[k] / A)
     depth = depth.reshape(area.shape)
 
-    load = pipe_load(area, cap, used_sw, offered, dur_s * tf, ext) if sewer_capacity else None
+    load = pipe_load(area, cap, used_sw, offered, dur_s * tf, sinks=sinks, ext=ext) if sewer_capacity else None
     over = load["inlets_full"] if load is not None else np.zeros(len(area.pipes), bool)
     stored = float((depth * A).sum())
     kinds = sinks.storage_kind if sinks is not None else None
@@ -557,12 +561,13 @@ def apply_boundary_inflows(area: Area, items: list, cap: np.ndarray, sec: float)
 
 
 def pipe_load(area: Area, cap: np.ndarray, used: np.ndarray, offered: np.ndarray, sec: float,
-              ext: np.ndarray | None = None) -> dict:
+              sinks: Sinks | None = None, ext: np.ndarray | None = None) -> dict:
     """Per-pipe load over the storm.
 
-    inlet_ratio: water offered to the pipe's own street inlets / what they can take (can exceed 1 where one
-    inlet is swamped). inlets_full: every inlet of the pipe took all it could, the rest stayed on the street. conveyed: the pipe's own intake plus everything its upstream pipes carry in.
-    load_ratio: conveyed / full-bore capacity over the storm (> 1: surcharged, the pipe runs over capacity).
+    inlet_ratio: water offered to the pipe's own street inlets / effective intake capacity (inlets + relief).
+    inlets_full: every inlet of the pipe (and any attached relief) ran full, the rest stayed on the street.
+    conveyed: the pipe's own intake plus upstream pipes, minus any pipe-linked underground tank retention.
+    load_ratio: conveyed / effective full-bore capacity over the storm (> 1: surcharged).
     """
     p = area.pipes
     npipe = len(p)
@@ -570,21 +575,30 @@ def pipe_load(area: Area, cap: np.ndarray, used: np.ndarray, offered: np.ndarray
     own = np.zeros(npipe)
     inlet_ratio = np.zeros(npipe)
     full = np.zeros(npipe, bool)
+    relief_m3s = sinks.pipe_relief_m3s if (sinks is not None and sinks.pipe_relief_m3s is not None) else None
     for k, cells in enumerate(area.pipe_cells):
         if intake[k] <= 0 or len(cells) == 0:
             continue
         share = (intake[k] / len(cells)) / area.cell_intake_m3s[cells]
         mine = (cap[cells] * share).sum()
         own[k] = (used[cells] * share).sum()
-        inlet_ratio[k] = (offered[cells] * share).sum() / mine if mine > 0 else 0.0
-        full[k] = mine > 0 and own[k] >= 0.999 * mine  # every inlet of the pipe took all it could
+        relief_vol = float(relief_m3s[k] * sec) if relief_m3s is not None else 0.0
+        eff_inlet = mine + relief_vol
+        offered_mine = (offered[cells] * share).sum()
+        inlet_ratio[k] = offered_mine / eff_inlet if eff_inlet > 0 else 0.0
+        full[k] = eff_inlet > 0 and own[k] >= 0.999 * mine and (relief_vol == 0.0 or offered_mine >= 0.999 * eff_inlet)
     conveyed = own.copy() if ext is None else own + ext  # GRO-11: water from upstream of the box
     order = area.pipe_order  # upstream pipes before downstream ones
     up = area.pipe_upstream
+    tank_cap = sinks.pipe_tank_m3 if (sinks is not None and sinks.pipe_tank_m3 is not None) else None
     for k in order:
         for u in up[k]:
             conveyed[k] += conveyed[u]
+        if tank_cap is not None and tank_cap[k] > 0:
+            conveyed[k] = max(0.0, conveyed[k] - tank_cap[k])
     capv = p["capacity_m3s"].to_numpy() * sec
+    if relief_m3s is not None:
+        capv = capv + relief_m3s * sec
     load_ratio = np.where(capv > 0, conveyed / np.maximum(capv, 1e-9), 0.0)
     return {"own_m3": own, "conveyed_m3": conveyed, "inlet_ratio": inlet_ratio, "load_ratio": load_ratio,
             "inlets_full": full}

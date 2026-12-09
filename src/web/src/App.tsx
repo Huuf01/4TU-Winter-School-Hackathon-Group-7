@@ -5,26 +5,35 @@ import { FloodPowerPanel } from './components/FloodPowerPanel';
 import { GpuDatacenterPanel } from './components/GpuDatacenterPanel';
 import { KpiBar } from './components/KpiBar';
 import { MapView } from './components/MapView';
+import { SewerDetailCard } from './components/SewerDetailCard';
 import { StormControlPanel } from './components/StormControlPanel';
+import { StreetDetailCard } from './components/StreetDetailCard';
+import { WeatherOverlay } from './components/WeatherOverlay';
 import { HISTORICAL_PRESETS } from './services/localSurrogateEngine';
 import { floodPowerFor } from './services/floodPower';
 import { GPU_DC, featureCentroid, gpuDatacenterState } from './services/gpuDatacenter';
-import { runSimulation } from './services/simulationApi';
+import { fetchAreaLayer, runSimulation } from './services/simulationApi';
 import type {
   AreaManifest,
   BuildingGeoJsonCollection,
   BuildingResult,
   HyetographType,
   MeasureType,
+  PipeResult,
+  SelectedIntervention,
+  SewerGeoJsonCollection,
   SimulateRequest,
   SimulationBundleResult,
   StormConfig,
+  StreetGeoJsonCollection,
   ViewMode,
 } from './types/contract';
 
 export default function App() {
   const [manifest, setManifest] = useState<AreaManifest | null>(null);
   const [buildingsGeoJson, setBuildingsGeoJson] = useState<BuildingGeoJsonCollection | null>(null);
+  const [streetsGeoJson, setStreetsGeoJson] = useState<StreetGeoJsonCollection | null>(null);
+  const [sewersGeoJson, setSewersGeoJson] = useState<SewerGeoJsonCollection | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Storm controls
@@ -42,14 +51,19 @@ export default function App() {
   const [syntheticRadiusM, setSyntheticRadiusM] = useState<number>(850);
   const [placingHotspot, setPlacingHotspot] = useState<boolean>(false);
 
-  // Roof measures & simulation state
+  // Overlay & interventions state
+  const [showSewerOverlay, setShowSewerOverlay] = useState<boolean>(false);
+  const [weatherFxEnabled, setWeatherFxEnabled] = useState<boolean>(true);
   const [stagedMeasures, setStagedMeasures] = useState<Record<string, MeasureType>>({});
-  const [appliedMeasuresCount, setAppliedMeasuresCount] = useState<number>(0);
+  const [stagedStreetCorridors, setStagedStreetCorridors] = useState<Record<string, boolean>>({});
+  const [stagedPipeTanks, setStagedPipeTanks] = useState<Record<string, boolean>>({});
+  const [stagedPipeReliefs, setStagedPipeReliefs] = useState<Record<string, boolean>>({});
+  const [appliedActionsCount, setAppliedActionsCount] = useState<number>(0);
+
   const [simResult, setSimResult] = useState<SimulationBundleResult | null>(null);
   const [runStorm, setRunStorm] = useState<StormConfig | null>(null); // storm of the shown result
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<ViewMode>('baseline');
-  const [selectedBldgId, setSelectedBldgId] = useState<string | null>(null);
   // GRO-4 Easter egg: GPU data centre mode, off by default
   const [gpuMode, setGpuMode] = useState<boolean>(false);
   // GRO-8: blackout mode (manual) and the browser's own online state
@@ -74,14 +88,21 @@ export default function App() {
   }, []);
   const offline = blackoutMode || !browserOnline;
 
-  // Load Area 1 bundle assets on mount
+  // Map selection state (mutually exclusive cards)
+  const [selectedBldgId, setSelectedBldgId] = useState<string | null>(null);
+  const [selectedStreetId, setSelectedStreetId] = useState<string | null>(null);
+  const [selectedPipeId, setSelectedPipeId] = useState<string | null>(null);
+
+  // Load Area 1 bundle assets + street/sewer layers on mount
   useEffect(() => {
     let cancelled = false;
     async function loadAssets() {
       try {
-        const [manifestRes, buildingsRes] = await Promise.all([
+        const [manifestRes, buildingsRes, streetsRes, sewersRes] = await Promise.all([
           fetch('/data/area1/manifest.json'),
           fetch('/data/area1/web/buildings_4326.geojson'),
+          fetchAreaLayer<StreetGeoJsonCollection>('area1', 'streets'),
+          fetchAreaLayer<SewerGeoJsonCollection>('area1', 'sewers'),
         ]);
         if (!manifestRes.ok || !buildingsRes.ok) {
           throw new Error('Failed to load Area 1 geospatial bundle');
@@ -91,6 +112,8 @@ export default function App() {
         if (!cancelled) {
           setManifest(manifestData);
           setBuildingsGeoJson(buildingsData);
+          setStreetsGeoJson(streetsRes);
+          setSewersGeoJson(sewersRes);
         }
       } catch (err) {
         if (!cancelled) {
@@ -109,7 +132,7 @@ export default function App() {
       const preset =
         HISTORICAL_PRESETS.find((p) => p.id === selectedPresetId) ?? HISTORICAL_PRESETS[0];
       return {
-        preset_id: preset.id,
+        preset_id: preset.id === 'hist-2005-08-19' ? undefined : preset.id,
         total_mm: preset.total_mm,
         duration_h: preset.duration_h,
         hyetograph: preset.hyetograph,
@@ -136,10 +159,34 @@ export default function App() {
     syntheticRadiusM,
   ]);
 
+  const buildInterventionsArray = useCallback(
+    (
+      corridors: Record<string, boolean>,
+      tanks: Record<string, boolean>,
+      reliefs: Record<string, boolean>,
+    ): SelectedIntervention[] => {
+      const list: SelectedIntervention[] = [];
+      for (const [sid, active] of Object.entries(corridors)) {
+        if (active) list.push({ type: 'green_infiltration_corridor', street_id: sid });
+      }
+      for (const [pid, active] of Object.entries(tanks)) {
+        if (active) list.push({ type: 'underground_tank', pipe_id: pid });
+      }
+      for (const [pid, active] of Object.entries(reliefs)) {
+        if (active) list.push({ type: 'sewer_relief', pipe_id: pid });
+      }
+      return list;
+    },
+    [],
+  );
+
   const executeSimulation = useCallback(
     async (
       stormOverride?: StormConfig,
       measuresOverride?: Record<string, MeasureType>,
+      corridorsOverride?: Record<string, boolean>,
+      tanksOverride?: Record<string, boolean>,
+      reliefsOverride?: Record<string, boolean>,
       switchToWithMeasures = false,
       gpuOverride?: boolean,
     ) => {
@@ -147,14 +194,26 @@ export default function App() {
       setIsRunning(true);
       try {
         const activeMeasures = measuresOverride ?? stagedMeasures;
+        const activeCorridors = corridorsOverride ?? stagedStreetCorridors;
+        const activeTanks = tanksOverride ?? stagedPipeTanks;
+        const activeReliefs = reliefsOverride ?? stagedPipeReliefs;
+
         const measureArray = Object.entries(activeMeasures).map(([bldg_id, type]) => ({
           bldg_id,
           type,
         }));
+        const interventionArray = buildInterventionsArray(
+          activeCorridors,
+          activeTanks,
+          activeReliefs,
+        );
+        const totalActions = measureArray.length + interventionArray.length;
+
         const req: SimulateRequest = {
           area: manifest.area,
           storm: stormOverride ?? buildStormConfig(),
           measures: measureArray,
+          interventions: interventionArray,
           options: {
             sewer_capacity: true,
             return_grid: true,
@@ -164,8 +223,8 @@ export default function App() {
         const res = await runSimulation(req, manifest, buildingsGeoJson.features);
         setSimResult(res);
         setRunStorm(req.storm);
-        setAppliedMeasuresCount(measureArray.length);
-        if (measureArray.length === 0) {
+        setAppliedActionsCount(totalActions);
+        if (totalActions === 0) {
           setViewMode('baseline');
         } else if (switchToWithMeasures) {
           setViewMode('with_measures');
@@ -174,13 +233,23 @@ export default function App() {
         setIsRunning(false);
       }
     },
-    [manifest, buildingsGeoJson, stagedMeasures, buildStormConfig, gpuMode],
+    [
+      manifest,
+      buildingsGeoJson,
+      stagedMeasures,
+      stagedStreetCorridors,
+      stagedPipeTanks,
+      stagedPipeReliefs,
+      buildStormConfig,
+      buildInterventionsArray,
+      gpuMode,
+    ],
   );
 
   // Run initial baseline simulation as soon as Area 1 data is loaded
   useEffect(() => {
     if (manifest && buildingsGeoJson && !simResult) {
-      void executeSimulation(undefined, {}, false);
+      void executeSimulation(undefined, {}, {}, {}, {}, false);
     }
   }, [manifest, buildingsGeoJson, simResult, executeSimulation]);
 
@@ -190,14 +259,17 @@ export default function App() {
     if (preset) {
       void executeSimulation(
         {
-          preset_id: preset.id,
+          preset_id: preset.id === 'hist-2005-08-19' ? undefined : preset.id,
           total_mm: preset.total_mm,
           duration_h: preset.duration_h,
           hyetograph: preset.hyetograph,
           cell: preset.hotspot ? { ...preset.hotspot } : undefined,
         },
         stagedMeasures,
-        appliedMeasuresCount > 0,
+        stagedStreetCorridors,
+        stagedPipeTanks,
+        stagedPipeReliefs,
+        appliedActionsCount > 0,
       );
     }
   };
@@ -210,14 +282,17 @@ export default function App() {
         HISTORICAL_PRESETS.find((p) => p.id === selectedPresetId) ?? HISTORICAL_PRESETS[0];
       void executeSimulation(
         {
-          preset_id: preset.id,
+          preset_id: preset.id === 'hist-2005-08-19' ? undefined : preset.id,
           total_mm: preset.total_mm,
           duration_h: preset.duration_h,
           hyetograph: preset.hyetograph,
           cell: preset.hotspot ? { ...preset.hotspot } : undefined,
         },
         stagedMeasures,
-        appliedMeasuresCount > 0,
+        stagedStreetCorridors,
+        stagedPipeTanks,
+        stagedPipeReliefs,
+        appliedActionsCount > 0,
       );
     } else {
       void executeSimulation(
@@ -231,7 +306,10 @@ export default function App() {
               : undefined,
         },
         stagedMeasures,
-        appliedMeasuresCount > 0,
+        stagedStreetCorridors,
+        stagedPipeTanks,
+        stagedPipeReliefs,
+        appliedActionsCount > 0,
       );
     }
   };
@@ -249,8 +327,35 @@ export default function App() {
         cell: { centre_xy: centreXY, radius_m: syntheticRadiusM },
       },
       stagedMeasures,
-      appliedMeasuresCount > 0,
+      stagedStreetCorridors,
+      stagedPipeTanks,
+      stagedPipeReliefs,
+      appliedActionsCount > 0,
     );
+  };
+
+  const handleSelectBuilding = (bldgId: string | null) => {
+    setSelectedBldgId(bldgId);
+    if (bldgId) {
+      setSelectedStreetId(null);
+      setSelectedPipeId(null);
+    }
+  };
+
+  const handleSelectStreet = (streetId: string | null) => {
+    setSelectedStreetId(streetId);
+    if (streetId) {
+      setSelectedBldgId(null);
+      setSelectedPipeId(null);
+    }
+  };
+
+  const handleSelectPipe = (pipeId: string | null) => {
+    setSelectedPipeId(pipeId);
+    if (pipeId) {
+      setSelectedBldgId(null);
+      setSelectedStreetId(null);
+    }
   };
 
   const handleSelectBuildingMeasure = (bldgId: string, measure: MeasureType | null) => {
@@ -265,9 +370,20 @@ export default function App() {
     });
   };
 
+  const handleToggleStreetCorridor = (streetId: string) => {
+    setStagedStreetCorridors((prev) => ({ ...prev, [streetId]: !prev[streetId] }));
+  };
+
+  const handleTogglePipeTank = (pipeId: string) => {
+    setStagedPipeTanks((prev) => ({ ...prev, [pipeId]: !prev[pipeId] }));
+  };
+
+  const handleTogglePipeRelief = (pipeId: string) => {
+    setStagedPipeReliefs((prev) => ({ ...prev, [pipeId]: !prev[pipeId] }));
+  };
+
   const handleAutoSelectTopFlooded = () => {
     if (!simResult) return;
-    // Pick top 25 highest-depth eligible buildings for blue_green_roof (or cistern fallback)
     const candidates = [...simResult.baselineResponse.buildings]
       .filter((b) => b.depth_max_m > 0.05 && b.eligible_measures.length > 0)
       .sort((a, b) => b.depth_max_m - a.depth_max_m)
@@ -290,7 +406,10 @@ export default function App() {
 
   const handleClearMeasures = () => {
     setStagedMeasures({});
-    void executeSimulation(undefined, {}, false);
+    setStagedStreetCorridors({});
+    setStagedPipeTanks({});
+    setStagedPipeReliefs({});
+    void executeSimulation(undefined, {}, {}, {}, {}, false);
   };
 
   // Lookup maps for active & baseline building results
@@ -315,23 +434,77 @@ export default function App() {
   }, [simResult]);
 
   const activeBuildingResults =
-    viewMode === 'baseline' || appliedMeasuresCount === 0
+    viewMode === 'baseline' || appliedActionsCount === 0
       ? baselineBuildingMap
       : currentBuildingMap;
+
+  // Lookup maps for active & baseline pipe results
+  const baselinePipeMap = useMemo(() => {
+    const map = new Map<string, PipeResult>();
+    if (simResult?.baselineResponse.pipes) {
+      for (const p of simResult.baselineResponse.pipes) {
+        map.set(p.pipe_id, p);
+      }
+    }
+    return map;
+  }, [simResult]);
+
+  const currentPipeMap = useMemo(() => {
+    const map = new Map<string, PipeResult>();
+    if (simResult?.currentResponse.pipes) {
+      for (const p of simResult.currentResponse.pipes) {
+        map.set(p.pipe_id, p);
+      }
+    }
+    return map;
+  }, [simResult]);
+
+  const activePipeResults =
+    viewMode === 'baseline' || appliedActionsCount === 0 ? baselinePipeMap : currentPipeMap;
+
+  const activeKpis =
+    viewMode === 'baseline' || appliedActionsCount === 0
+      ? simResult?.baselineResponse.kpis
+      : simResult?.currentResponse.kpis;
 
   const selectedFeature = useMemo(() => {
     if (!selectedBldgId || !buildingsGeoJson) return null;
     return buildingsGeoJson.features.find((f) => f.properties.bldg_id === selectedBldgId) ?? null;
   }, [selectedBldgId, buildingsGeoJson]);
 
+  const selectedStreetFeature = useMemo(() => {
+    if (!selectedStreetId || !streetsGeoJson) return null;
+    return (
+      streetsGeoJson.features.find((f) => String(f.properties.street_id) === selectedStreetId) ??
+      null
+    );
+  }, [selectedStreetId, streetsGeoJson]);
+
+  const selectedPipeFeature = useMemo(() => {
+    if (!selectedPipeId || !sewersGeoJson) return null;
+    return sewersGeoJson.features.find((f) => f.properties.pipe_id === selectedPipeId) ?? null;
+  }, [selectedPipeId, sewersGeoJson]);
+
   const selectedBuildingResult = selectedBldgId
     ? currentBuildingMap.get(selectedBldgId) ?? baselineBuildingMap.get(selectedBldgId) ?? null
     : null;
 
+  const totalStagedNow =
+    Object.keys(stagedMeasures).length +
+    Object.values(stagedStreetCorridors).filter(Boolean).length +
+    Object.values(stagedPipeTanks).filter(Boolean).length +
+    Object.values(stagedPipeReliefs).filter(Boolean).length;
+
+  const activePreset =
+    HISTORICAL_PRESETS.find((p) => p.id === selectedPresetId) ?? HISTORICAL_PRESETS[0];
+  const activeStormRainMm = stormMode === 'historical' ? activePreset.total_mm : syntheticTotalMm;
+  const activeStormDurationH =
+    stormMode === 'historical' ? activePreset.duration_h : syntheticDurationH;
+
   // GRO-4: GPU data centre state for the view being shown
   const activeResponse =
     simResult &&
-    (viewMode === 'baseline' || appliedMeasuresCount === 0
+    (viewMode === 'baseline' || appliedActionsCount === 0
       ? simResult.baselineResponse
       : simResult.currentResponse);
   const gpuState = useMemo(
@@ -358,9 +531,21 @@ export default function App() {
   const handleToggleGpu = () => {
     const next = !gpuMode;
     setGpuMode(next);
-    if (next && buildingsGeoJson) setSelectedBldgId(GPU_DC.bldgId);
+    if (next && buildingsGeoJson) {
+      setSelectedBldgId(GPU_DC.bldgId);
+      setSelectedStreetId(null);
+      setSelectedPipeId(null);
+    }
     if (!next && selectedBldgId === GPU_DC.bldgId) setSelectedBldgId(null);
-    void executeSimulation(undefined, stagedMeasures, appliedMeasuresCount > 0, next);
+    void executeSimulation(
+      undefined,
+      stagedMeasures,
+      stagedStreetCorridors,
+      stagedPipeTanks,
+      stagedPipeReliefs,
+      appliedActionsCount > 0,
+      next,
+    );
   };
 
   const handleApplyGpuRecommendation = () => {
@@ -369,7 +554,14 @@ export default function App() {
     const next = { ...stagedMeasures };
     for (const m of rec.measures) next[m.bldg_id] = m.type;
     setStagedMeasures(next);
-    void executeSimulation(undefined, next, true);
+    void executeSimulation(
+      undefined,
+      next,
+      stagedStreetCorridors,
+      stagedPipeTanks,
+      stagedPipeReliefs,
+      true,
+    );
   };
 
   if (loadError) {
@@ -411,24 +603,42 @@ export default function App() {
       <MapView
         manifest={manifest}
         buildingsGeoJson={buildingsGeoJson}
+        streetsGeoJson={streetsGeoJson}
+        sewersGeoJson={sewersGeoJson}
         activeBuildingResults={activeBuildingResults}
+        activePipeResults={activePipeResults}
         baselineGrid={simResult?.baselineGrid ?? null}
         currentGrid={simResult?.currentGrid ?? null}
         deltaGrid={simResult?.deltaGrid ?? null}
         viewMode={viewMode}
+        showSewerOverlay={showSewerOverlay}
+        weatherFxEnabled={weatherFxEnabled}
         stagedMeasures={stagedMeasures}
+        stagedStreetCorridors={stagedStreetCorridors}
+        stagedPipeTanks={stagedPipeTanks}
+        stagedPipeReliefs={stagedPipeReliefs}
         selectedBldgId={selectedBldgId}
+        selectedStreetId={selectedStreetId}
+        selectedPipeId={selectedPipeId}
         placingHotspot={placingHotspot}
         syntheticHotspot={
           stormMode === 'synthetic' && syntheticSpatialMode === 'hotspot'
             ? { centre_xy: syntheticHotspotXY, radius_m: syntheticRadiusM }
             : null
         }
-        onSelectBuilding={setSelectedBldgId}
+        onSelectBuilding={handleSelectBuilding}
+        onSelectStreet={handleSelectStreet}
+        onSelectPipe={handleSelectPipe}
         onPlaceHotspot={handlePlaceHotspot}
         gpuSite={gpuSite}
         steamIntensity={gpuState?.steam_intensity ?? 0}
         offlineBasemap={offline}
+      />
+
+      <WeatherOverlay
+        enabled={weatherFxEnabled}
+        rainfallMm={activeStormRainMm}
+        durationH={activeStormDurationH}
       />
 
       <button
@@ -469,7 +679,17 @@ export default function App() {
         syntheticHotspotXY={syntheticHotspotXY}
         syntheticRadiusM={syntheticRadiusM}
         placingHotspot={placingHotspot}
+        showSewerOverlay={showSewerOverlay}
+        weatherFxEnabled={weatherFxEnabled}
+        overloadedPipeCount={activeKpis?.sewer_overloaded_pipes ?? 0}
+        surchargedPipeCount={activeKpis?.sewer_surcharged_pipes ?? 0}
         stagedMeasures={stagedMeasures}
+        stagedStreetCorridors={stagedStreetCorridors}
+        stagedPipeTanks={stagedPipeTanks}
+        stagedPipeReliefs={stagedPipeReliefs}
+        buildingsGeoJson={buildingsGeoJson}
+        streetsGeoJson={streetsGeoJson}
+        sewersGeoJson={sewersGeoJson}
         isRunning={isRunning}
         engineMode={simResult?.engineMode ?? 'local-surrogate'}
         runtimeMs={simResult?.runtimeMs ?? 0}
@@ -484,17 +704,26 @@ export default function App() {
         }}
         onChangeSyntheticRadiusM={setSyntheticRadiusM}
         onTogglePlacingHotspot={() => setPlacingHotspot((p) => !p)}
+        onToggleSewerOverlay={() => setShowSewerOverlay((v) => !v)}
+        onToggleWeatherFx={() => setWeatherFxEnabled((v) => !v)}
         onAutoSelectTopFlooded={handleAutoSelectTopFlooded}
         onClearMeasures={handleClearMeasures}
         onRerunSimulation={() =>
-          void executeSimulation(undefined, stagedMeasures, Object.keys(stagedMeasures).length > 0)
+          void executeSimulation(
+            undefined,
+            stagedMeasures,
+            stagedStreetCorridors,
+            stagedPipeTanks,
+            stagedPipeReliefs,
+            totalStagedNow > 0,
+          )
         }
       />
 
       <KpiBar
         baselineResponse={simResult?.baselineResponse ?? null}
         currentResponse={simResult?.currentResponse ?? null}
-        hasMeasuresApplied={appliedMeasuresCount > 0}
+        hasMeasuresApplied={appliedActionsCount > 0}
         viewMode={viewMode}
         onChangeViewMode={setViewMode}
       />
@@ -504,7 +733,7 @@ export default function App() {
           buildingProps={selectedFeature.properties}
           currentResult={selectedBuildingResult}
           baselineResult={
-            appliedMeasuresCount > 0
+            appliedActionsCount > 0
               ? baselineBuildingMap.get(selectedFeature.properties.bldg_id)
               : undefined
           }
@@ -528,6 +757,32 @@ export default function App() {
               />
             </>
           }
+        />
+      )}
+
+      {selectedStreetFeature && (
+        <StreetDetailCard
+          streetProps={selectedStreetFeature.properties}
+          hasCorridor={Boolean(stagedStreetCorridors[String(selectedStreetFeature.properties.street_id)])}
+          onToggleCorridor={handleToggleStreetCorridor}
+          onClose={() => setSelectedStreetId(null)}
+        />
+      )}
+
+      {selectedPipeFeature && (
+        <SewerDetailCard
+          sewerProps={selectedPipeFeature.properties}
+          currentPipe={activePipeResults.get(selectedPipeFeature.properties.pipe_id)}
+          baselinePipe={
+            appliedActionsCount > 0
+              ? baselinePipeMap.get(selectedPipeFeature.properties.pipe_id)
+              : undefined
+          }
+          hasTank={Boolean(stagedPipeTanks[selectedPipeFeature.properties.pipe_id])}
+          hasRelief={Boolean(stagedPipeReliefs[selectedPipeFeature.properties.pipe_id])}
+          onToggleTank={handleTogglePipeTank}
+          onToggleRelief={handleTogglePipeRelief}
+          onClose={() => setSelectedPipeId(null)}
         />
       )}
     </main>

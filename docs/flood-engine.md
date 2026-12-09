@@ -24,18 +24,19 @@ A **static volume model** on the 5 m grid: it answers "where does the storm's wa
 6. **Sewer capacity**: full-bore Manning capacity per pipe from diameter and slope (from the inverts). Only `Storm` and `Combined` pipes take street water; a pipe's **intake** is its capacity minus that of the pipes feeding its upstream manhole, spread over the 5 m cells it runs under. Intake volume = intake × duration × a hyetograph factor (with a peaked storm, a pipe cannot take the peak). A pipe is **overloaded** when its inlets ran full. `options.sewer_capacity: false` spreads the same network total evenly over the area instead.
 7. **Triage**: per building, the deepest and mean water in the ring of cells around it, then the four factors and the tier (below).
 
-## Street and open-space interventions (GRO-5)
+## Street and sewer interventions (GRO-5 / GRO-6)
 
-Request `interventions` ([[api-contract|API contract]]). Each becomes a per-cell sink in the solver, applied in this order to water passing a cell: **storage** (wadi, pond, tank), then the existing **sewer inlets**, then **relief sewers**.
+Request `interventions` ([[api-contract|API contract]]). Each becomes a per-cell/per-pipe sink in the solver, applied in this order to water passing a cell: **storage** (green infiltration corridor, underground tank), then the existing **sewer inlets**, then **relief sewers**.
 
-- **Wadi / bioswale** on a street: storage = street length in the area × width × ponding depth, plus infiltration over the storm, spread over the street's cells. Defaults 2 m, 0.3 m, 15 mm/h (City of Toronto, Design Criteria for Green Infrastructure in the Right-of-Way, 2021).
-- **Retention pond / sunken park** on a park: storage = park area × share × depth. Default 0.65 m³ per m² of park (Enghaveparken, Copenhagen: 22,600 m³ in 35,000 m²).
-- **Underground tank** under a street or at a point: storage `volume_m3`, default 2,000 m³ (Enghaveparken's underground basin), filled through the inlets of its cells.
-- **Sewer relief** on a pipe: extra capacity from `diameter_mm` (Manning, at the pipe's slope; default 900 mm, an assumption) or `added_capacity_m3s`. It takes what the pipe's own inlets cannot and discharges to the trunk or outfall, so it adds no load to the pipes downstream.
+- **Green infiltration corridor** (`green_infiltration_corridor`, `$$` Medium Cost) on a street (`street_id`): storage = street length in the area × width × ponding depth, plus infiltration over the storm, spread over the street's cells. Defaults 2 m, 0.3 m, 15 mm/h (City of Toronto, Design Criteria for Green Infrastructure in the Right-of-Way, 2021).
+- **Underground retention tank** (`underground_tank`, `$$$` High Infrastructure) linked to a sewer pipe (`pipe_id`): storage `volume_m3`, default 2,000 m³ (Enghaveparken's underground basin), capturing runoff along the pipe's cells and shaving conveyed load downstream.
+- **Sewer relief pipe** (`sewer_relief`, `$$$` High Infrastructure) on a pipe (`pipe_id`): extra capacity from `diameter_mm` (Manning, at the pipe's slope; default 900 mm, an assumption) or `added_capacity_m3s`. It takes what the pipe's own inlets cannot, credits capacity to that pipe segment on the overlay, and discharges to the trunk or outfall without adding downstream load.
 
-**Per-pipe load**: a pipe *conveys* its own intake plus what its upstream pipes carry in (linked by manhole). `load_ratio` = conveyed ÷ full-bore capacity over the storm; `inlet_ratio` = water offered to its street inlets ÷ what they can take. The response's `pipes` gives a status per pipe for the viewer's sewer overlay.
+**Per-pipe load**: a pipe *conveys* its own intake plus what its upstream pipes carry in (linked by manhole), minus any pipe-linked underground tank volume. `load_ratio` = conveyed ÷ effective capacity over the storm; `inlet_ratio` = water offered to its street inlets ÷ effective inlet + relief capacity. The response's `pipes` gives a status per pipe for the viewer's sewer overlay.
 
-**Limits**: storage only catches water that drains through its cells on the drainage tree. It does not change the terrain, so a sunken park does not draw in water from streets that did not already drain through it. Storage upstream of inlets that still had room only frees sewer capacity; it lowers the flooding only where the water would otherwise have reached a flooded corridor.
+**Cost tiers (CAD planning estimates)**: `MEASURE_COSTS` in `src/flood_engine/config.py` groups all roof, street, and sewer measures into `$` Low Cost (`cistern_disconnection`, `blue_roof`), `$$` Medium Cost (`extensive_green_roof`, `blue_green_roof`, `green_infiltration_corridor`), and `$$$` High Infrastructure (`underground_tank`, `sewer_relief`).
+
+**Limits**: storage only catches water that drains through its cells on the drainage tree. Storage upstream of inlets that still had room only frees sewer capacity; it lowers the flooding only where the water would otherwise have reached a flooded corridor.
 
 ## Triage
 
