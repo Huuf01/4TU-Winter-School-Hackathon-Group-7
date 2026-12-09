@@ -28,6 +28,16 @@ def _warm():
     engine.area("area1")  # the drainage structure takes a few seconds to build; do it once
 
 
+@app.get("/")
+def root():
+    return {
+        "status": "ok",
+        "service": "Toronto Cloudburst Flood Engine",
+        "docs": "/docs",
+        "area1": "/areas/area1",
+    }
+
+
 @app.post("/simulate")
 def simulate(req: dict):
     try:

@@ -78,24 +78,24 @@ function depthToRgba(depthM: number): [number, number, number, number] {
       Math.round(lerp(56, 14, u)),
       Math.round(lerp(189, 165, u)),
       Math.round(lerp(248, 233, u)),
-      Math.round(lerp(95, 165, u)),
+      Math.round(lerp(145, 190, u)),
     ];
   }
   if (t < 0.72) {
     const u = (t - 0.35) / 0.37;
     return [
-      Math.round(lerp(14, 37, u)),
-      Math.round(lerp(165, 99, u)),
-      Math.round(lerp(233, 235, u)),
-      Math.round(lerp(165, 205, u)),
+      Math.round(lerp(14, 2, u)),
+      Math.round(lerp(165, 132, u)),
+      Math.round(lerp(233, 199, u)),
+      Math.round(lerp(190, 220, u)),
     ];
   }
   const u = (t - 0.72) / 0.28;
   return [
-    Math.round(lerp(37, 99, u)),
-    Math.round(lerp(99, 102, u)),
-    Math.round(lerp(235, 241, u)),
-    Math.round(lerp(205, 230, u)),
+    Math.round(lerp(2, 29, u)),
+    Math.round(lerp(132, 78, u)),
+    Math.round(lerp(199, 216, u)),
+    Math.round(lerp(220, 235, u)),
   ];
 }
 
@@ -161,34 +161,34 @@ export function createWaveTileCanvas(): HTMLCanvasElement {
   ctx.clearRect(0, 0, size, size);
   ctx.lineCap = 'round';
 
-  // Soft diagonal wave crests + subtle caustic highlights (wraps seamlessly at 128px)
+  // Crisp diagonal wave crests + specular highlights (wraps seamlessly at 128px)
   const strokes = [
-    { x0: -16, y0: 24, x1: 48, y1: 10, w: 2.2, alpha: 0.48 },
-    { x0: 44, y0: 46, x1: 112, y1: 30, w: 2.0, alpha: 0.42 },
-    { x0: 104, y0: 24, x1: 168, y1: 10, w: 2.2, alpha: 0.48 },
-    { x0: 10, y0: 84, x1: 74, y1: 72, w: 2.4, alpha: 0.5 },
-    { x0: 76, y0: 106, x1: 142, y1: 92, w: 2.0, alpha: 0.42 },
-    { x0: -52, y0: 106, x1: 14, y1: 92, w: 2.0, alpha: 0.42 },
+    { x0: -16, y0: 24, x1: 48, y1: 10, w: 2.6, alpha: 0.75 },
+    { x0: 44, y0: 46, x1: 112, y1: 30, w: 2.4, alpha: 0.7 },
+    { x0: 104, y0: 24, x1: 168, y1: 10, w: 2.6, alpha: 0.75 },
+    { x0: 10, y0: 84, x1: 74, y1: 72, w: 2.8, alpha: 0.78 },
+    { x0: 76, y0: 106, x1: 142, y1: 92, w: 2.4, alpha: 0.7 },
+    { x0: -52, y0: 106, x1: 14, y1: 92, w: 2.4, alpha: 0.7 },
   ];
 
   for (const s of strokes) {
-    ctx.strokeStyle = `rgba(224, 242, 254, ${s.alpha})`;
+    ctx.strokeStyle = `rgba(240, 249, 255, ${s.alpha})`;
     ctx.lineWidth = s.w;
     ctx.beginPath();
     ctx.moveTo(s.x0, s.y0);
-    ctx.quadraticCurveTo((s.x0 + s.x1) * 0.5, s.y0 - 7, s.x1, s.y1);
+    ctx.quadraticCurveTo((s.x0 + s.x1) * 0.5, s.y0 - 8, s.x1, s.y1);
     ctx.stroke();
   }
 
   const sparkles = [
-    [22, 54, 9],
-    [88, 18, 8],
-    [106, 74, 10],
-    [48, 114, 8],
+    [22, 54, 11],
+    [88, 18, 10],
+    [106, 74, 12],
+    [48, 114, 10],
   ];
   for (const [cx, cy, r] of sparkles) {
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-    g.addColorStop(0, 'rgba(186, 230, 253, 0.35)');
+    g.addColorStop(0, 'rgba(224, 242, 254, 0.55)');
     g.addColorStop(1, 'rgba(186, 230, 253, 0)');
     ctx.fillStyle = g;
     ctx.beginPath();

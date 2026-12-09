@@ -98,13 +98,15 @@ export function MapView({
   const loadedRef = useRef(false);
 
   // Offscreen canvas for MapLibre `canvas` flood depth source + animated water waves
+  // Fixed dimensions must be set once before map.addSource; resizing later breaks MapLibre's texture.
   const floodCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const baseFloodCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const waveTileRef = useRef<HTMLCanvasElement | null>(null);
   if (!floodCanvasRef.current && typeof document !== 'undefined') {
+    const demShape = manifest.summary?.dem?.shape;
     const c = document.createElement('canvas');
-    c.width = 1;
-    c.height = 1;
+    c.width = demShape?.[1] ?? 453;
+    c.height = demShape?.[0] ?? 291;
     floodCanvasRef.current = c;
   }
   if (!waveTileRef.current && typeof document !== 'undefined') {
@@ -285,10 +287,15 @@ export function MapView({
     map.on('load', () => {
       // 1. Flood depth canvas overlay draped over Area 1 bbox (supports animated water waves)
       if (baseFloodCanvasRef.current && floodCanvasRef.current) {
-        floodCanvasRef.current.width = baseFloodCanvasRef.current.width;
-        floodCanvasRef.current.height = baseFloodCanvasRef.current.height;
         const fctx = floodCanvasRef.current.getContext('2d');
-        fctx?.drawImage(baseFloodCanvasRef.current, 0, 0);
+        fctx?.clearRect(0, 0, floodCanvasRef.current.width, floodCanvasRef.current.height);
+        fctx?.drawImage(
+          baseFloodCanvasRef.current,
+          0,
+          0,
+          floodCanvasRef.current.width,
+          floodCanvasRef.current.height,
+        );
       }
 
       map.addSource('flood-depth-source', {
@@ -667,25 +674,23 @@ export function MapView({
     }
   }, [showSewerOverlay]);
 
-  // Sync base flood canvas and animate gentle water waves over flooded pixels (~24 fps)
+  // Sync base flood canvas and animate water waves over flooded pixels (~24 fps)
   useEffect(() => {
     const outCanvas = floodCanvasRef.current;
     const baseCanvas = baseFloodCanvas;
     if (!outCanvas || !baseCanvas) return;
 
-    if (outCanvas.width !== baseCanvas.width || outCanvas.height !== baseCanvas.height) {
-      outCanvas.width = baseCanvas.width;
-      outCanvas.height = baseCanvas.height;
-    }
-
     const ctx = outCanvas.getContext('2d');
     if (!ctx) return;
+
+    const w = outCanvas.width;
+    const h = outCanvas.height;
 
     const drawStatic = () => {
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
-      ctx.clearRect(0, 0, outCanvas.width, outCanvas.height);
-      ctx.drawImage(baseCanvas, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(baseCanvas, 0, 0, w, h);
     };
 
     drawStatic();
@@ -708,27 +713,27 @@ export function MapView({
 
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;
-        ctx.clearRect(0, 0, outCanvas.width, outCanvas.height);
-        ctx.drawImage(baseCanvas, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(baseCanvas, 0, 0, w, h);
 
         // Clip animated wave crests strictly to flooded cells
         ctx.globalCompositeOperation = 'source-atop';
         ctx.fillStyle = pattern;
 
-        const ox1 = (t * 14) % 128;
-        const oy1 = (t * 8) % 128;
+        const ox1 = (t * 16) % 128;
+        const oy1 = (t * 9) % 128;
         ctx.save();
-        ctx.globalAlpha = 0.24;
+        ctx.globalAlpha = 0.42;
         ctx.translate(ox1, oy1);
-        ctx.fillRect(-128, -128, outCanvas.width + 256, outCanvas.height + 256);
+        ctx.fillRect(-128, -128, w + 256, h + 256);
         ctx.restore();
 
-        const ox2 = (-t * 9) % 128;
-        const oy2 = (t * 11) % 128;
+        const ox2 = (-t * 11) % 128;
+        const oy2 = (t * 13) % 128;
         ctx.save();
-        ctx.globalAlpha = 0.16;
+        ctx.globalAlpha = 0.3;
         ctx.translate(ox2, oy2);
-        ctx.fillRect(-128, -128, outCanvas.width + 256, outCanvas.height + 256);
+        ctx.fillRect(-128, -128, w + 256, h + 256);
         ctx.restore();
 
         ctx.globalCompositeOperation = 'source-over';
