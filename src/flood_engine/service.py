@@ -1,0 +1,161 @@
+"""Contract-level simulation: request dict -> response dict (docs/api-contract.md)."""
+
+from __future__ import annotations
+
+import json
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+import jsonschema
+import numpy as np
+import rasterio
+
+from . import config as C
+from . import triage as T
+from .engine import REPO, Area, RunResult, load_area, simulate
+
+SCHEMA = json.loads((REPO / "src" / "toronto_data" / "contract.schema.json").read_text())
+RUNS_DIR = REPO / "runs"
+
+
+def _validator(name):
+    return jsonschema.Draft202012Validator({"$ref": f"#/$defs/{name}", "$defs": SCHEMA["$defs"]})
+
+
+REQUEST_V = _validator("request")
+RESPONSE_V = _validator("response")
+
+
+class Engine:
+    """Holds loaded areas and answers /simulate requests."""
+
+    def __init__(self, data_dir: Path | None = None, runs_dir: Path | None = None):
+        self.data_dir = data_dir
+        self.runs_dir = runs_dir or RUNS_DIR
+        self.areas: dict[str, Area] = {}
+
+    def area(self, name: str) -> Area:
+        if name not in self.areas:
+            self.areas[name] = load_area(name, self.data_dir)
+        return self.areas[name]
+
+    # -------------------------------------------------------------- helpers
+    def roof_storage(self, a: Area, measures: list[dict]) -> tuple[np.ndarray, list[str]]:
+        """Storage depth (mm) per building: existing green roofs plus the requested measures."""
+        b = a.buildings
+        mm = np.where(b["existing_green_roof"].astype(bool), C.ROOF_MEASURES["extensive_green_roof"]["storage_mm"], 0.0)
+        ids = {v: i for i, v in enumerate(b["bldg_id"])}
+        warnings = []
+        for m in measures:
+            i = ids.get(m["bldg_id"])
+            if i is None:
+                warnings.append(f"unknown bldg_id {m['bldg_id']}")
+                continue
+            if m["type"] not in T.eligible_measures(b.iloc[i]):
+                warnings.append(f"{m['type']} is not eligible on {m['bldg_id']}; applied anyway")
+            mm[i] = max(mm[i], 0.0) + C.ROOF_MEASURES[m["type"]]["storage_mm"]
+        return mm, warnings
+
+    def per_building(self, a: Area, run: RunResult) -> list[dict]:
+        d = run.depth.ravel()
+        out = []
+        for i, row in enumerate(a.buildings.itertuples(index=False)):
+            r = row._asdict()
+            ring = a.ring_index[i]
+            dmax = float(d[ring].max()) if len(ring) else 0.0
+            dmean = float(d[ring].mean()) if len(ring) else 0.0
+            t = T.assess(r, dmax)
+            out.append({"bldg_id": r["bldg_id"], "depth_max_m": round(dmax, 3), "depth_mean_m": round(dmean, 3),
+                        "building_use": r["building_use"], "existing_green_roof": bool(r["existing_green_roof"]),
+                        "eligible_measures": T.eligible_measures(r), "roof_retained_m3": round(float(run.roof_retained_bldg[i]), 2),
+                        **t})
+        return out
+
+    @staticmethod
+    def kpis(a: Area, run: RunResult, bl: list[dict]) -> dict:
+        tiers = {k: 0 for k in ("Critical", "High", "Moderate", "Low")}
+        for x in bl:
+            tiers[x["triage_tier"]] += 1
+        return {
+            "flooded_area_m2": float((run.depth >= C.FLOODED_DEPTH_M).sum() * a.cell_area),
+            "ponded_volume_m3": round(run.balance["stored_m3"], 1),
+            "buildings_by_tier": tiers,
+            "people_displaced_est": round(sum(x["people_displaced_est"] for x in bl), 1),
+            "damage_index_m2": round(sum(x["damage_index_m2"] for x in bl), 1),
+            "runoff_retained_m3": round(run.balance["roof_retained_m3"], 1),
+            "sewer_drained_m3": round(run.balance["sewer_m3"], 1),
+            "sewer_overloaded_pipes": int(run.pipe_overloaded.sum()),
+            "outflow_m3": round(run.balance["outflow_m3"], 1),
+            "rain_m3": round(run.balance["rain_m3"], 1),
+        }
+
+    @staticmethod
+    def delta(after: dict, before: dict, bl_after: list[dict], bl_before: list[dict]) -> dict:
+        rank = {"Low": 0, "Moderate": 1, "High": 2, "Critical": 3}
+        hc = lambda k: k["buildings_by_tier"]["High"] + k["buildings_by_tier"]["Critical"]
+        down = sum(rank[x["triage_tier"]] < rank[y["triage_tier"]] for x, y in zip(bl_after, bl_before))
+        up = sum(rank[x["triage_tier"]] > rank[y["triage_tier"]] for x, y in zip(bl_after, bl_before))
+        return {
+            "flooded_area_m2": after["flooded_area_m2"] - before["flooded_area_m2"],
+            "ponded_volume_m3": round(after["ponded_volume_m3"] - before["ponded_volume_m3"], 1),
+            "buildings_high_or_critical": hc(after) - hc(before),
+            "buildings_deescalated": down,
+            "buildings_escalated": up,
+            "people_displaced_avoided": round(before["people_displaced_est"] - after["people_displaced_est"], 1),
+            "damage_index_reduced_m2": round(before["damage_index_m2"] - after["damage_index_m2"], 1),
+            "stormwater_retained_added_m3": round(after["runoff_retained_m3"] - before["runoff_retained_m3"], 1),
+            "sewer_overloaded_pipes": after["sewer_overloaded_pipes"] - before["sewer_overloaded_pipes"],
+        }
+
+    def _write_tif(self, a: Area, arr: np.ndarray, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with rasterio.open(path, "w", driver="GTiff", height=arr.shape[0], width=arr.shape[1], count=1,
+                           dtype="float32", crs=a.crs, transform=a.transform, compress="deflate") as dst:
+            dst.write(arr.astype("float32"), 1)
+
+    # -------------------------------------------------------------- entry point
+    def simulate(self, req: dict) -> dict:
+        t0 = time.perf_counter()
+        REQUEST_V.validate(req)
+        a = self.area(req["area"])
+        opts = req.get("options") or {}
+        sewer = opts.get("sewer_capacity", True)
+        measures = req.get("measures") or []
+        base_mm, _ = self.roof_storage(a, [])
+        run = simulate(a, req["storm"], base_mm, sewer)
+        bl = self.per_building(a, run)
+        k = self.kpis(a, run, bl)
+        k["delta_vs_baseline"] = None
+        warnings = []
+        delta_grid = None
+        if measures:
+            mm, warnings = self.roof_storage(a, measures)
+            after = simulate(a, req["storm"], mm, sewer)
+            bl_after = self.per_building(a, after)
+            k_after = self.kpis(a, after, bl_after)
+            k_after["delta_vs_baseline"] = self.delta(k_after, k, bl_after, bl)
+            delta_grid = after.depth - run.depth
+            run, bl, k = after, bl_after, k_after
+        run_id = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:6]}"
+        grid = {"crs": "EPSG:2952", "cell_size_m": abs(a.transform.a), "bbox": a.bbox,
+                "max_depth_url": f"runs/{run_id}/max_depth.tif",
+                "delta_depth_url": f"runs/{run_id}/delta_depth.tif" if delta_grid is not None else None}
+        if opts.get("return_grid", True):
+            self._write_tif(a, run.depth, self.runs_dir / run_id / "max_depth.tif")
+            if delta_grid is not None:
+                self._write_tif(a, delta_grid, self.runs_dir / run_id / "delta_depth.tif")
+        for x in bl:  # internal fields not in the contract
+            x.pop("score", None)
+        resp = {"run_id": run_id, "area": a.name, "grid": grid, "buildings": bl, "kpis": k,
+                "storm": {"label": run.storm.label, "duration_h": run.storm.duration_h, "hyetograph": run.storm.hyetograph,
+                          "rain_mm_min": round(float(run.storm.rain_mm.min()), 1), "rain_mm_max": round(float(run.storm.rain_mm.max()), 1),
+                          "source": run.storm.source},
+                "water_balance_m3": {kk: round(v, 1) for kk, v in run.balance.items()},
+                "warnings": warnings, "elapsed_s": round(time.perf_counter() - t0, 3)}
+        return resp
+
+
+def load_engine(data_dir: Path | None = None) -> Engine:
+    return Engine(data_dir)
