@@ -46,6 +46,7 @@ export default function App() {
   const [stagedMeasures, setStagedMeasures] = useState<Record<string, MeasureType>>({});
   const [appliedMeasuresCount, setAppliedMeasuresCount] = useState<number>(0);
   const [simResult, setSimResult] = useState<SimulationBundleResult | null>(null);
+  const [runStorm, setRunStorm] = useState<StormConfig | null>(null); // storm of the shown result
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<ViewMode>('baseline');
   const [selectedBldgId, setSelectedBldgId] = useState<string | null>(null);
@@ -162,6 +163,7 @@ export default function App() {
         };
         const res = await runSimulation(req, manifest, buildingsGeoJson.features);
         setSimResult(res);
+        setRunStorm(req.storm);
         setAppliedMeasuresCount(measureArray.length);
         if (measureArray.length === 0) {
           setViewMode('baseline');
@@ -521,7 +523,7 @@ export default function App() {
                 power={floodPowerFor(
                   selectedFeature.properties,
                   selectedBuildingResult,
-                  buildStormConfig().total_mm ?? 0,
+                  (runStorm ?? buildStormConfig()).total_mm ?? 0,
                 )}
               />
             </>

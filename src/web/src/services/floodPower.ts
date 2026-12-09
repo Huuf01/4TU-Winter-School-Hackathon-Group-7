@@ -39,10 +39,12 @@ export function floodPowerFor(
   const v = (scsRunoffMm(stormTotalMm, FLOOD_POWER.cnRoof) / 1000) * (props.footprint_area_m2 ?? 0);
   if (result?.flood_power_kwh !== undefined) {
     const kwh = result.flood_power_kwh;
+    // the engine uses the rain field per roof cell: work its volume back from its energy
+    const perM3 = (FLOOD_POWER.turbineEfficiency * FLOOD_POWER.rhoKgM3 * FLOOD_POWER.gMS2 * h) / 3.6e6;
     return {
       kwh,
       hubHours: result.hub_hours ?? (kwh * 1000) / FLOOD_POWER.hubPowerW,
-      roofRunoffM3: v,
+      roofRunoffM3: perM3 > 0 ? kwh / perM3 : 0,
       dropM: h,
       source: 'engine',
     };

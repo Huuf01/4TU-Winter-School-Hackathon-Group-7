@@ -798,3 +798,14 @@ select.dark-select {
   color: #94a3b8;
   line-height: 1.4;
 }
+
+/* GRO-8: on narrower screens the KPI bar wraps to two rows; keep the toggles and indicator below it */
+@media (max-width: 1360px) {
+  .gpu-toggle,
+  .blackout-toggle {
+    top: 150px;
+  }
+  .blackout-indicator {
+    top: 186px;
+  }
+}
