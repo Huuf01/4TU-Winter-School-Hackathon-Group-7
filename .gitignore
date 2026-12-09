@@ -16,6 +16,7 @@ CLAUDE.local.md
 # Environments and caches
 .venv/
 node_modules/
+.vite/
 dist/
 src/web/dist/
 __pycache__/
