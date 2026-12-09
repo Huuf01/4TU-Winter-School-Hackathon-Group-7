@@ -10,3 +10,5 @@ Build an interactive 3D web GIS cloudburst flood simulation and building triage 
 
 [[toronto-datasets|Toronto datasets]]: open Toronto data for rain, flood events, sewers, terrain and measures; what we checked; prior work using it.
 [[project-brief|Project brief]]: refined concept, pilot area (Area 1), 4-factor triage criteria, 3-milestone roadmap, and key decisions.
+[[data-layer|Data layer]]: start here for the Toronto data: area bundles under data/, the CityGML (CityJSON) city model, known limits, how to rebuild.
+[[api-contract|API contract]]: request/response between flood engine and web viewer (storm, measures, depth, 4-factor triage, KPIs).

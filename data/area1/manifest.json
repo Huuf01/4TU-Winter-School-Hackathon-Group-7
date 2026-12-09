@@ -1,0 +1,90 @@
+{
+ "area": "area1",
+ "name": "Area 1 - Downtown West (Liberty Village / King West / Fort York)",
+ "lonlat_bbox": [
+  -79.428,
+  43.633,
+  -79.4,
+  43.646
+ ],
+ "crs": "EPSG:2952",
+ "bbox": [
+  310605.0,
+  4832560.0,
+  312870.0,
+  4834015.0
+ ],
+ "cell_size_m": 5.0,
+ "vertical_datum": "CGVD2013 (TIN/DEM); building ground and roof elevations taken from the DEM; 3D Massing SURF_ELEV kept as massing_surf_elev_m (datum not stated)",
+ "created": "2026-12-09T16:00:27",
+ "runtime_s": 8.3,
+ "files": {
+  "dem_5m.tif": "5 m DEM from the city TIN (linear on triangles), float32, m",
+  "impervious_fraction_5m.tif": "share of building/road/other-paved per 5 m cell (Land Cover 2018)",
+  "buildings.gpkg": "3D Massing 2025 footprints with heights, storeys (estimate), use (zoning proxy), green-roof flag",
+  "green_roof_permits.gpkg": "green-roof permits located by address interpolation, with matched bldg_id",
+  "streets.gpkg": "street centrelines",
+  "parks.gpkg": "green spaces / parks",
+  "sewers.gpkg": "gravity sewer mains with diameter, inverts, slope, flow type",
+  "storms.json": "historical storm presets (gauges) and the synthetic storm parameter list",
+  "citymodel.city.json": "CityJSON 2.0 (CityGML 3.0 model): LoD1.2 buildings, TIN relief, roads, parks, sewer pipes",
+  "web/buildings_4326.geojson": "derived copy in EPSG:4326 for MapLibre (not part of the one-CRS check)"
+ },
+ "summary": {
+  "dem": {
+   "shape": [
+    291,
+    453
+   ],
+   "cells_filled_nearest": 0,
+   "min": 74.65177917480469,
+   "max": 96.60874938964844
+  },
+  "buildings": {
+   "count": 2169,
+   "existing_green_roof": 42,
+   "green_roof_permits_located_in_area": 52,
+   "green_roof_permits_matched_to_building": 50,
+   "massing_ground_minus_dem_m_median": 0.47,
+   "massing_ground_minus_dem_m_p05_p95": [
+    -84.09,
+    50.11
+   ],
+   "building_use_counts": {
+    "unknown": 1167,
+    "residential": 661,
+    "mixed_residential_commercial": 329,
+    "employment_industrial": 7,
+    "open_space": 5
+   }
+  },
+  "impervious": {
+   "mean_fraction": 0.751,
+   "pixels_1m_without_class": 1621,
+   "classes_counted": {
+    "5": "building",
+    "6": "road",
+    "7": "other"
+   }
+  },
+  "streets": 812,
+  "parks": 32,
+  "sewers": {
+   "count": 1391,
+   "flow_type": {
+    "Combined": 568,
+    "Storm": 531,
+    "SAN": 172,
+    "SCSO": 81,
+    "CSO": 39
+   },
+   "with_both_inverts": 1138
+  },
+  "cityjson": {
+   "city_objects": 4400,
+   "vertices": 80887,
+   "buildings_skipped_no_height": 5,
+   "tin_triangles": 11697
+  }
+ }
+}

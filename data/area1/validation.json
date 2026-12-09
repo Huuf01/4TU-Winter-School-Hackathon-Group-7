@@ -1,0 +1,182 @@
+{
+ "bundle": "/home/pstauss/toronto/out/area1",
+ "pass": true,
+ "checks": [
+  {
+   "check": "dem_5m.tif: CRS",
+   "pass": true,
+   "detail": "EPSG:2952"
+  },
+  {
+   "check": "dem_5m.tif: bbox",
+   "pass": true,
+   "detail": "(310605.0, 4832560.0, 312870.0, 4834015.0)"
+  },
+  {
+   "check": "dem_5m.tif: no NaN",
+   "pass": true,
+   "detail": "0 NaN cells"
+  },
+  {
+   "check": "dem_5m.tif: non-empty",
+   "pass": true,
+   "detail": "shape (291, 453)"
+  },
+  {
+   "check": "impervious_fraction_5m.tif: CRS",
+   "pass": true,
+   "detail": "EPSG:2952"
+  },
+  {
+   "check": "impervious_fraction_5m.tif: bbox",
+   "pass": true,
+   "detail": "(310605.0, 4832560.0, 312870.0, 4834015.0)"
+  },
+  {
+   "check": "impervious_fraction_5m.tif: no NaN",
+   "pass": true,
+   "detail": "0 NaN cells"
+  },
+  {
+   "check": "impervious_fraction_5m.tif: non-empty",
+   "pass": true,
+   "detail": "shape (291, 453)"
+  },
+  {
+   "check": "buildings.gpkg: CRS",
+   "pass": true,
+   "detail": "EPSG:2952"
+  },
+  {
+   "check": "buildings.gpkg: inside bbox",
+   "pass": true,
+   "detail": "[310605.0, 4832560.0, 312870.0, 4834015.0]"
+  },
+  {
+   "check": "buildings.gpkg: non-empty",
+   "pass": true,
+   "detail": "2169 features"
+  },
+  {
+   "check": "buildings.gpkg: valid geometries",
+   "pass": true,
+   "detail": "0 invalid"
+  },
+  {
+   "check": "streets.gpkg: CRS",
+   "pass": true,
+   "detail": "EPSG:2952"
+  },
+  {
+   "check": "streets.gpkg: inside bbox",
+   "pass": true,
+   "detail": "[310605.0, 4832560.0, 312870.0, 4834015.0]"
+  },
+  {
+   "check": "streets.gpkg: non-empty",
+   "pass": true,
+   "detail": "812 features"
+  },
+  {
+   "check": "streets.gpkg: valid geometries",
+   "pass": true,
+   "detail": "0 invalid"
+  },
+  {
+   "check": "parks.gpkg: CRS",
+   "pass": true,
+   "detail": "EPSG:2952"
+  },
+  {
+   "check": "parks.gpkg: inside bbox",
+   "pass": true,
+   "detail": "[310610.33, 4832560.0, 312870.0, 4834015.0]"
+  },
+  {
+   "check": "parks.gpkg: non-empty",
+   "pass": true,
+   "detail": "32 features"
+  },
+  {
+   "check": "parks.gpkg: valid geometries",
+   "pass": true,
+   "detail": "0 invalid"
+  },
+  {
+   "check": "sewers.gpkg: CRS",
+   "pass": true,
+   "detail": "EPSG:2952"
+  },
+  {
+   "check": "sewers.gpkg: inside bbox",
+   "pass": true,
+   "detail": "[310605.0, 4832560.0, 312870.0, 4834015.0]"
+  },
+  {
+   "check": "sewers.gpkg: non-empty",
+   "pass": true,
+   "detail": "1391 features"
+  },
+  {
+   "check": "sewers.gpkg: valid geometries",
+   "pass": true,
+   "detail": "0 invalid"
+  },
+  {
+   "check": "buildings: attribute height_avg_m",
+   "pass": true,
+   "detail": "0 empty"
+  },
+  {
+   "check": "buildings: attribute storeys_est",
+   "pass": true,
+   "detail": "0 empty"
+  },
+  {
+   "check": "buildings: attribute building_use",
+   "pass": true,
+   "detail": "0 empty"
+  },
+  {
+   "check": "buildings: attribute existing_green_roof",
+   "pass": true,
+   "detail": "0 empty"
+  },
+  {
+   "check": "green roofs: permits located in area are matched to a building",
+   "pass": true,
+   "detail": "50/52 matched, 42 buildings flagged"
+  },
+  {
+   "check": "storms: historical presets with gauges",
+   "pass": true,
+   "detail": "['hist-2013-07-08', 'hist-2024-07-16']"
+  },
+  {
+   "check": "CityJSON: version 2.0",
+   "pass": true,
+   "detail": "2.0"
+  },
+  {
+   "check": "CityJSON: vertices inside bbox",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "CityJSON: object types",
+   "pass": true,
+   "detail": {
+    "Building": 2164,
+    "TINRelief": 1,
+    "Road": 812,
+    "LandUse": 32,
+    "GenericCityObject": 1391
+   }
+  },
+  {
+   "check": "CityJSON: building shells closed and consistently oriented",
+   "pass": true,
+   "detail": "0 solids fail"
+  }
+ ]
+}
