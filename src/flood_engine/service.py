@@ -141,11 +141,55 @@ class Engine:
             out.append(rec)
         return out
 
+    @staticmethod
+    def cost_summary(a: Area, measures: list[dict], placed: list[dict], k_after: dict, delta: dict | None) -> dict:
+        """Compute planning-level CAD costs grouped by tier ($ low, $$ medium, $$$ high)."""
+        b_area = {str(bid): float(area) for bid, area in zip(a.buildings["bldg_id"], a.buildings["footprint_area_m2"])}
+        cost_by_tier = {"low": 0.0, "medium": 0.0, "high": 0.0}
+        count_by_tier = {"low": 0, "medium": 0, "high": 0}
+        for m in measures or []:
+            meta = C.MEASURE_COSTS.get(m["type"])
+            if not meta:
+                continue
+            tier = meta["tier"]
+            if "flat_cad" in meta:
+                c = float(meta["flat_cad"])
+            else:
+                c = float(meta.get("per_m2_cad", 0.0)) * b_area.get(str(m["bldg_id"]), 0.0)
+            cost_by_tier[tier] += c
+            count_by_tier[tier] += 1
+        for p in placed or []:
+            tier = p.get("cost_tier") or C.MEASURE_COSTS.get(p["type"], {}).get("tier", "medium")
+            c = float(p.get("estimated_cost_cad", 0.0))
+            cost_by_tier[tier] = cost_by_tier.get(tier, 0.0) + c
+            count_by_tier[tier] = count_by_tier.get(tier, 0) + 1
+        total = round(sum(cost_by_tier.values()), 0)
+        added_vol = 0.0
+        if delta:
+            added_vol = (
+                max(0.0, float(delta.get("stormwater_retained_added_m3", 0.0)))
+                + max(0.0, float(delta.get("intervention_storage_added_m3", 0.0)))
+                + max(0.0, float(delta.get("relief_sewer_added_m3", 0.0)))
+            )
+        else:
+            added_vol = float(k_after.get("intervention_storage_m3", 0.0)) + float(k_after.get("relief_sewer_m3", 0.0))
+        cost_per_m3 = round(total / added_vol, 1) if (total > 0 and added_vol > 0.1) else None
+        return {
+            "total_cost_cad": total,
+            "cost_by_tier": {k: round(v, 0) for k, v in cost_by_tier.items()},
+            "count_by_tier": count_by_tier,
+            "cost_per_m3_retained_cad": cost_per_m3,
+        }
+
     def _write_tif(self, a: Area, arr: np.ndarray, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         with rasterio.open(path, "w", driver="GTiff", height=arr.shape[0], width=arr.shape[1], count=1,
                            dtype="float32", crs=a.crs, transform=a.transform, compress="deflate") as dst:
             dst.write(arr.astype("float32"), 1)
+
+    def _write_bin(self, arr: np.ndarray, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        arr.astype("<f4").tofile(path)
 
     # -------------------------------------------------------------- entry point
     def simulate(self, req: dict) -> dict:
@@ -176,14 +220,22 @@ class Engine:
             k_after["delta_vs_baseline"] = self.delta(k_after, k, bl_after, bl)
             delta_grid = after.depth - run.depth
             run, bl, k = after, bl_after, k_after
+        csum = self.cost_summary(a, measures, placed, k, k["delta_vs_baseline"])
+        k["total_cost_cad"] = csum["total_cost_cad"]
+        k["cost_summary"] = csum
         run_id = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:6]}"
         grid = {"crs": "EPSG:2952", "cell_size_m": abs(a.transform.a), "bbox": a.bbox,
+                "shape": [int(a.shape[0]), int(a.shape[1])],
                 "max_depth_url": f"runs/{run_id}/max_depth.tif",
-                "delta_depth_url": f"runs/{run_id}/delta_depth.tif" if delta_grid is not None else None}
+                "delta_depth_url": f"runs/{run_id}/delta_depth.tif" if delta_grid is not None else None,
+                "max_depth_bin_url": f"runs/{run_id}/max_depth.bin",
+                "delta_depth_bin_url": f"runs/{run_id}/delta_depth.bin" if delta_grid is not None else None}
         if opts.get("return_grid", True):
             self._write_tif(a, run.depth, self.runs_dir / run_id / "max_depth.tif")
+            self._write_bin(run.depth, self.runs_dir / run_id / "max_depth.bin")
             if delta_grid is not None:
                 self._write_tif(a, delta_grid, self.runs_dir / run_id / "delta_depth.tif")
+                self._write_bin(delta_grid, self.runs_dir / run_id / "delta_depth.bin")
         for x in bl:  # internal fields not in the contract
             x.pop("score", None)
         resp = {"run_id": run_id, "area": a.name, "grid": grid, "buildings": bl, "kpis": k,

@@ -55,5 +55,11 @@ export default defineConfig({
   server: {
     port: 5173,
     host: '127.0.0.1',
+    proxy: {
+      '/simulate': 'http://127.0.0.1:8000',
+      '/areas': 'http://127.0.0.1:8000',
+      '/runs': 'http://127.0.0.1:8000',
+      '/health': 'http://127.0.0.1:8000',
+    },
   },
 });

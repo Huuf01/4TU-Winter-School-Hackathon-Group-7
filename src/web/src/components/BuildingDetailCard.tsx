@@ -5,6 +5,12 @@ import type {
   BuildingResult,
   MeasureType,
 } from '../types/contract';
+import {
+  COST_TIER_META,
+  ROOF_MEASURE_COST_META,
+  estimateRoofMeasureCost,
+  formatCad,
+} from '../utils/costCatalog';
 
 interface BuildingDetailCardProps {
   buildingProps: BuildingFeatureProperties;
@@ -16,10 +22,10 @@ interface BuildingDetailCardProps {
 }
 
 const ALL_MEASURES: MeasureType[] = [
-  'extensive_green_roof',
-  'blue_roof',
-  'blue_green_roof',
   'cistern_disconnection',
+  'blue_roof',
+  'extensive_green_roof',
+  'blue_green_roof',
 ];
 
 function formatUseLabel(raw: string): string {
@@ -239,6 +245,9 @@ export function BuildingDetailCard({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {ALL_MEASURES.map((mType) => {
               const def = MEASURE_CATALOG[mType];
+              const costMeta = ROOF_MEASURE_COST_META[mType];
+              const tierMeta = COST_TIER_META[costMeta.tier];
+              const estCost = estimateRoofMeasureCost(mType, buildingProps.footprint_area_m2);
               const isEligible = currentResult.eligible_measures.includes(mType);
               const isSelected = stagedMeasure === mType;
 
@@ -257,17 +266,27 @@ export function BuildingDetailCard({
                     <span style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 5 }}>
                       {isSelected && <CheckCircle2 size={13} color="#34d399" />}
                       {def.label}
+                      <span className={`cost-tier-pill cost-tier-${costMeta.tier}`}>
+                        {tierMeta.symbol}
+                      </span>
                     </span>
                     <span style={{ fontSize: 11, color: '#6ee7b7', fontWeight: 700 }}>
                       {def.retentionMm} mm
                     </span>
                   </div>
-                  <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>
-                    {isEligible
-                      ? def.description
-                      : buildingProps.existing_green_roof && mType === 'extensive_green_roof'
-                        ? 'Already has a permitted green roof.'
-                        : 'Requires larger flat-roof area or height.'}
+                  <div className="control-row" style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>
+                    <span>
+                      {isEligible
+                        ? def.description
+                        : buildingProps.existing_green_roof && mType === 'extensive_green_roof'
+                          ? 'Already has a permitted green roof.'
+                          : 'Requires larger flat-roof area or height.'}
+                    </span>
+                    {isEligible && (
+                      <span style={{ color: tierMeta.color, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                        ~{formatCad(estCost)}
+                      </span>
+                    )}
                   </div>
                 </button>
               );

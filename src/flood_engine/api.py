@@ -49,13 +49,13 @@ def area(area: str):
             "storm_presets": [p["id"] for p in json.loads((REPO / "data" / area / "storms.json").read_text())["presets"]]}
 
 
-LAYERS = {"streets": ["street_id", "name", "road_class"], "parks": ["park_id", "name", "area_class"],
+LAYERS = {"streets": ["street_id", "name", "road_class"],
           "sewers": ["pipe_id", "flow_type", "diameter_mm", "us_manhole", "ds_manhole"]}
 
 
 @app.get("/areas/{area}/layers/{name}")
 def layer(area: str, name: str):
-    """Streets, parks or sewer pipes of the bundle in EPSG:4326, with the ids that `interventions` and the
+    """Streets or sewer pipes of the bundle in EPSG:4326, with the ids that `interventions` and the
     response's `pipes` use, for picking sites and drawing the sewer overlay (GRO-6)."""
     if name not in LAYERS:
         raise HTTPException(404, f"layer must be one of {sorted(LAYERS)}")
@@ -63,6 +63,13 @@ def layer(area: str, name: str):
     key = f"geojson:{name}"
     if key not in a.cache:
         import geopandas as gpd
-        g = gpd.read_file(a.bundle / f"{name}.gpkg")[LAYERS[name] + ["geometry"]].to_crs("EPSG:4326")
+        g = gpd.read_file(a.bundle / f"{name}.gpkg")
+        cols = [c for c in LAYERS[name] if c in g.columns]
+        g = g[cols + (["length_m"] if "length_m" in g.columns else []) + ["geometry"]].copy()
+        if "length_m" not in g.columns:
+            g["length_m"] = g.geometry.length.round(1)
+        else:
+            g["length_m"] = g["length_m"].fillna(g.geometry.length).round(1)
+        g = g.to_crs("EPSG:4326")
         a.cache[key] = json.loads(g.to_json(drop_id=True))
     return a.cache[key]

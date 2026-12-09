@@ -124,21 +124,16 @@ DAMAGE_CLASS_BY_USE = {  # ASSUMPTION
 }
 DAMAGE_BANDS = [(0.01, "none"), (0.25, "low"), (0.45, "moderate"), (0.65, "high")]  # ASSUMPTION
 
-# ---------------------------------------------------------------- street and open-space interventions (GRO-5)
+# ---------------------------------------------------------------- street and sewer interventions (GRO-5 / GRO-6)
 # Defaults used when the request does not give a size.
 # GI2021 = City of Toronto, Design Criteria for Green Infrastructure in the Right-of-Way (Sep 2021),
 # https://www.toronto.ca/wp-content/uploads/2021/09/965f-ecs-specs-gi-design-criteria-manual-Sep2021.pdf (opened).
 INTERVENTIONS = {
-    "wadi": {
+    "green_infiltration_corridor": {
         "width_m": 2.0, "depth_m": 0.3, "infiltration_mm_h": 15.0,
         "source": "GI2021 ch. 6 Bioswales: bottom width 0.75-3.0 m, total width >= 2 m (p. 65); maximum ponding "
                   "< 300 mm (p. 67, upper bound used); native soil must infiltrate > 15 mm/h without an "
                   "underdrain (ch. 5 p. 37, the minimum used)",
-    },
-    "retention_pond": {
-        "depth_m": 0.65, "area_share": 1.0,
-        "source": "Enghaveparken cloudburst park, Copenhagen: 22,600 m3 storage in a 35,000 m2 park, i.e. 0.65 m3 "
-                  "per m2 of park (Klimatilpasning.dk, Danish EPA, opened; per-m2 figure is our division)",
     },
     "underground_tank": {
         "volume_m3": 2000.0,
@@ -154,3 +149,21 @@ INTERVENTIONS = {
 }
 # Pipe status thresholds (load = conveyed volume / full-bore capacity over the storm). ASSUMPTION
 PIPE_HIGH_LOAD = 0.8
+
+# ---------------------------------------------------------------- planning-level CAD cost tiers (GRO-6)
+# Planning-level order-of-magnitude CAD estimates so urban planners can weigh low-cost roof measures
+# against medium-cost green corridors and high-cost grey sewer infrastructure. ASSUMPTION.
+COST_TIERS = {
+    "low": {"symbol": "$", "label": "Low Cost"},
+    "medium": {"symbol": "$$", "label": "Medium Cost"},
+    "high": {"symbol": "$$$", "label": "High Infrastructure"},
+}
+MEASURE_COSTS = {
+    "cistern_disconnection": {"tier": "low", "symbol": "$", "flat_cad": 3500.0},
+    "blue_roof": {"tier": "low", "symbol": "$", "per_m2_cad": 60.0},
+    "extensive_green_roof": {"tier": "medium", "symbol": "$$", "per_m2_cad": 220.0},
+    "blue_green_roof": {"tier": "medium", "symbol": "$$", "per_m2_cad": 280.0},
+    "green_infiltration_corridor": {"tier": "medium", "symbol": "$$", "per_m_cad": 1200.0},
+    "underground_tank": {"tier": "high", "symbol": "$$$", "per_m3_cad": 1500.0},
+    "sewer_relief": {"tier": "high", "symbol": "$$$", "per_m_cad": 4500.0},
+}

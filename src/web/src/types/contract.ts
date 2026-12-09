@@ -4,6 +4,13 @@ export type MeasureType =
   | 'blue_green_roof'
   | 'cistern_disconnection';
 
+export type InterventionType =
+  | 'green_infiltration_corridor'
+  | 'underground_tank'
+  | 'sewer_relief';
+
+export type CostTier = 'low' | 'medium' | 'high';
+
 export type TriageTier = 'Critical' | 'High' | 'Moderate' | 'Low';
 
 export type DamageBand = 'none' | 'low' | 'moderate' | 'high' | 'severe';
@@ -11,6 +18,8 @@ export type DamageBand = 'none' | 'low' | 'moderate' | 'high' | 'severe';
 export type HyetographType = 'uniform' | 'chicago' | 'front' | 'back';
 
 export type ViewMode = 'baseline' | 'with_measures' | 'delta';
+
+export type PipeStatus = 'surcharged' | 'inlets_full' | 'high' | 'ok' | 'not_modelled';
 
 export interface StormCellConfig {
   centre_xy: [number, number];
@@ -32,10 +41,23 @@ export interface SelectedMeasure {
   type: MeasureType;
 }
 
+export interface SelectedIntervention {
+  type: InterventionType;
+  street_id?: number | string;
+  pipe_id?: string;
+  xy?: [number, number];
+  width_m?: number;
+  depth_m?: number;
+  volume_m3?: number;
+  diameter_mm?: number;
+  added_capacity_m3s?: number;
+}
+
 export interface SimulateRequest {
   area: string;
   storm: StormConfig;
   measures?: SelectedMeasure[];
+  interventions?: SelectedIntervention[];
   options?: {
     sewer_capacity?: boolean;
     return_grid?: boolean;
@@ -59,6 +81,26 @@ export interface BuildingResult {
   triage_tier: TriageTier;
   factors: TriageFactors;
   eligible_measures: MeasureType[];
+  existing_green_roof?: boolean;
+  roof_retained_m3?: number;
+}
+
+export interface PipeResult {
+  pipe_id: string;
+  flow_type: string | null;
+  combined_sewer: boolean;
+  capacity_m3s: number;
+  status: PipeStatus;
+  load_ratio: number | null;
+  inlet_ratio: number | null;
+  conveyed_m3?: number;
+}
+
+export interface CostSummary {
+  total_cost_cad: number;
+  cost_by_tier: Record<CostTier, number>;
+  count_by_tier: Record<CostTier, number>;
+  cost_per_m3_retained_cad: number | null;
 }
 
 export interface SimulationKpis {
@@ -67,11 +109,21 @@ export interface SimulationKpis {
   people_displaced_est: number;
   runoff_retained_m3: number;
   sewer_overloaded_pipes: number;
+  sewer_surcharged_pipes?: number;
+  intervention_storage_m3?: number;
+  relief_sewer_m3?: number;
+  total_cost_cad?: number;
+  cost_summary?: CostSummary;
   delta_vs_baseline: {
     flooded_area_m2?: number;
     buildings_high_or_critical?: number;
     people_displaced_est?: number;
+    people_displaced_avoided?: number;
     sewer_overloaded_pipes?: number;
+    sewer_surcharged_pipes?: number;
+    stormwater_retained_added_m3?: number;
+    intervention_storage_added_m3?: number;
+    relief_sewer_added_m3?: number;
     [key: string]: number | undefined;
   } | null;
 }
@@ -83,10 +135,15 @@ export interface SimulateResponse {
     crs: 'EPSG:2952';
     cell_size_m: number;
     bbox: [number, number, number, number];
+    shape?: [number, number];
     max_depth_url: string;
     delta_depth_url: string | null;
+    max_depth_bin_url?: string;
+    delta_depth_bin_url?: string | null;
   };
   buildings: BuildingResult[];
+  pipes?: PipeResult[];
+  interventions?: Array<Record<string, unknown>>;
   kpis: SimulationKpis;
 }
 
@@ -152,6 +209,50 @@ export interface BuildingGeoJsonFeature {
 export interface BuildingGeoJsonCollection {
   type: 'FeatureCollection';
   features: BuildingGeoJsonFeature[];
+}
+
+export interface StreetFeatureProperties {
+  street_id: number | string;
+  name: string | null;
+  road_class: string | null;
+  length_m?: number;
+}
+
+export interface StreetGeoJsonFeature {
+  type: 'Feature';
+  properties: StreetFeatureProperties;
+  geometry: {
+    type: 'LineString' | 'MultiLineString';
+    coordinates: number[][] | number[][][];
+  };
+}
+
+export interface StreetGeoJsonCollection {
+  type: 'FeatureCollection';
+  features: StreetGeoJsonFeature[];
+}
+
+export interface SewerFeatureProperties {
+  pipe_id: string;
+  flow_type: string | null;
+  diameter_mm: number | null;
+  us_manhole: string | null;
+  ds_manhole: string | null;
+  length_m?: number;
+}
+
+export interface SewerGeoJsonFeature {
+  type: 'Feature';
+  properties: SewerFeatureProperties;
+  geometry: {
+    type: 'LineString' | 'MultiLineString';
+    coordinates: number[][] | number[][][];
+  };
+}
+
+export interface SewerGeoJsonCollection {
+  type: 'FeatureCollection';
+  features: SewerGeoJsonFeature[];
 }
 
 export interface DepthGridData {

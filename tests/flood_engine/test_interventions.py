@@ -1,4 +1,4 @@
-"""Street and open-space interventions and per-pipe load (GRO-5)."""
+"""Street and sewer interventions, sewer linkage, cost tiers, and per-pipe load (GRO-5 / GRO-6)."""
 
 import time
 
@@ -30,8 +30,6 @@ def corridor(engine, area1):
     for k in partial[np.argsort(vols[partial])[::-1]][:25]:
         cells = area1.comp_cells[k]
         cs = set(cells.tolist())
-        # buildings next to the corridor whose triage can still move: wet, but below the depth where the
-        # depth factor tops out (1.2 m, AIDR H3)
         near_b = [i for i, r in enumerate(rings) if r & cs and 0.05 <= d[list(r)].max() < 1.15]
         if not near_b:
             continue
@@ -52,30 +50,25 @@ def place(area, corr, kind):
     """First corridor and site upstream of it where this intervention type can go."""
     for c in corr:
         up = c["up"]
-        if kind in ("wadi", "underground_tank"):
+        if kind == "green_infiltration_corridor":
             s = I._layer(area, "streets")
             best = max(((len(np.intersect1d(I.street_cells(area, sid)[0], np.flatnonzero(up))), sid) for sid in s["street_id"]),
                        default=(0, None))
             if best[0] >= 3:
-                item = {"type": kind, "street_id": int(best[1])}
-                if kind == "underground_tank":
-                    item["volume_m3"] = 3000
-                return c, item
-        elif kind == "retention_pond":
-            for pid in I._layer(area, "parks")["park_id"]:
-                cells, _ = I.park_cells(area, pid)
-                if up[cells].sum() >= 3:
-                    return c, {"type": kind, "park_id": int(pid), "depth_m": 0.5, "area_share": 0.5}
-        elif kind == "sewer_relief":
+                return c, {"type": kind, "street_id": int(best[1])}
+        elif kind in ("underground_tank", "sewer_relief"):
             rows = [k for k, cells in enumerate(area.pipe_cells) if len(cells) and up[cells].any()
                     and area.pipes["accepts_surface_runoff"].iat[k]]
             if rows:
                 k = max(rows, key=lambda r: up[area.pipe_cells[r]].sum())
-                return c, {"type": kind, "pipe_id": str(area.pipes["pipe_id"].iat[k]), "added_capacity_m3s": 2.0}
+                pid = str(area.pipes["pipe_id"].iat[k])
+                if kind == "underground_tank":
+                    return c, {"type": kind, "pipe_id": pid, "volume_m3": 3000}
+                return c, {"type": kind, "pipe_id": pid, "added_capacity_m3s": 2.0}
     pytest.skip(f"no site upstream of a flooded corridor for {kind}")
 
 
-@pytest.mark.parametrize("kind", ["wadi", "retention_pond", "underground_tank", "sewer_relief"])
+@pytest.mark.parametrize("kind", ["green_infiltration_corridor", "underground_tank", "sewer_relief"])
 def test_intervention_upstream_reduces_corridor_depth_and_triage(engine, area1, corridor, kind):
     base, none, corr = corridor
     c, item = place(area1, corr, kind)
@@ -90,12 +83,12 @@ def test_intervention_upstream_reduces_corridor_depth_and_triage(engine, area1, 
     held = after.balance["intervention_storage_m3"] + after.balance["relief_sewer_m3"]
     assert held > 0
     if kind != "sewer_relief":
-        assert after.balance["intervention_storage_m3"] <= sinks.storage_m3.sum() + 1e-6  # never holds more than it can
+        assert after.balance["intervention_storage_m3"] <= sinks.storage_m3.sum() + 1e-6
 
 
 def test_api_takes_all_interventions_with_roofs_in_under_3_s(engine, area1, corridor):
     _, _, corr = corridor
-    items = [place(area1, corr, k)[1] for k in ("wadi", "retention_pond", "underground_tank", "sewer_relief")]
+    items = [place(area1, corr, k)[1] for k in ("green_infiltration_corridor", "underground_tank", "sewer_relief")]
     roof = next(b for b in area1.buildings["bldg_id"])
     req = {"area": "area1", "storm": STORM, "measures": [{"bldg_id": roof, "type": "cistern_disconnection"}],
            "interventions": items}
@@ -103,14 +96,25 @@ def test_api_takes_all_interventions_with_roofs_in_under_3_s(engine, area1, corr
     resp = engine.simulate(req)
     assert time.perf_counter() - t0 < 3.0
     RESPONSE_V.validate(resp)
-    assert {x["type"] for x in resp["interventions"]} == {"wadi", "retention_pond", "underground_tank", "sewer_relief"}
+    assert {x["type"] for x in resp["interventions"]} == {"green_infiltration_corridor", "underground_tank", "sewer_relief"}
+    assert resp["grid"]["max_depth_bin_url"].endswith("max_depth.bin")
+    assert resp["grid"]["delta_depth_bin_url"].endswith("delta_depth.bin")
+    assert (engine.runs_dir / resp["run_id"] / "max_depth.bin").exists()
+    assert (engine.runs_dir / resp["run_id"] / "delta_depth.bin").exists()
+    cs = resp["kpis"]["cost_summary"]
+    assert cs["total_cost_cad"] > 0
+    assert cs["cost_by_tier"]["low"] > 0
+    assert cs["cost_by_tier"]["medium"] > 0
+    assert cs["cost_by_tier"]["high"] > 0
+    assert cs["cost_per_m3_retained_cad"] > 0
     d = resp["kpis"]["delta_vs_baseline"]
     assert d["intervention_storage_added_m3"] > 0 and d["ponded_volume_m3"] < 0
 
 
 def test_unknown_site_is_a_clear_error(engine):
     with pytest.raises(ValueError, match="unknown street_id"):
-        engine.simulate({"area": "area1", "storm": STORM, "interventions": [{"type": "wadi", "street_id": -1}]})
+        engine.simulate({"area": "area1", "storm": STORM,
+                         "interventions": [{"type": "green_infiltration_corridor", "street_id": -1}]})
 
 
 def test_response_has_a_load_status_per_pipe(engine, area1):
@@ -125,14 +129,13 @@ def test_response_has_a_load_status_per_pipe(engine, area1):
     assert resp["kpis"]["sewer_surcharged_pipes"] == sum(p["status"] == "surcharged" for p in pipes)
 
 
-def test_downstream_pipe_carries_what_upstream_pipes_bring(tmp_path):
+def test_downstream_pipe_carries_what_upstream_pipes_bring_and_interventions_relieve(tmp_path):
     # a straight slope with two pipes in series: the downstream one conveys the upstream one's water too
     z = np.tile(np.linspace(20, 10, 30), (12, 1))
     z[0, :] = z[-1, :] = 30.0
     pipes = [{"d_mm": 300, "slope": 0.01, "line": [(12, 30), (70, 30)]},
              {"d_mm": 600, "slope": 0.01, "line": [(77, 30), (140, 30)]}]
     root = write_bundle(tmp_path, z, buildings=[{"box": (0, 0, 5, 5), "roof": 40.0}], pipes=pipes)
-    # link them: P0's downstream manhole is P1's upstream manhole
     import geopandas as gpd
     f = root / "toy" / "sewers.gpkg"
     g = gpd.read_file(f)
@@ -140,7 +143,20 @@ def test_downstream_pipe_carries_what_upstream_pipes_bring(tmp_path):
     g.loc[1, "us_manhole"] = "J"
     g.to_file(f)
     a = load_area("toy", root)
-    run = simulate(a, {"total_mm": 60, "duration_h": 1}, np.zeros(1))
-    L = run.pipe_load
+    storm = {"total_mm": 60, "duration_h": 1}
+    base = simulate(a, storm, np.zeros(1))
+    L = base.pipe_load
     assert L["conveyed_m3"][1] == pytest.approx(L["own_m3"][1] + L["conveyed_m3"][0])
     assert L["conveyed_m3"][0] > 0
+
+    # Linking an underground tank to P0 shaves conveyed volume on P0 and downstream P1
+    p0_id = str(a.pipes["pipe_id"].iat[0])
+    tank_sinks, _ = I.build(a, [{"type": "underground_tank", "pipe_id": p0_id, "volume_m3": 200.0}], 1.0)
+    with_tank = simulate(a, storm, np.zeros(1), sinks=tank_sinks)
+    assert with_tank.pipe_load["conveyed_m3"][0] < L["conveyed_m3"][0]
+    assert with_tank.pipe_load["conveyed_m3"][1] < L["conveyed_m3"][1]
+
+    # Adding sewer relief to P0 lowers P0's load_ratio
+    relief_sinks, _ = I.build(a, [{"type": "sewer_relief", "pipe_id": p0_id, "diameter_mm": 600}], 1.0)
+    with_relief = simulate(a, storm, np.zeros(1), sinks=relief_sinks)
+    assert with_relief.pipe_load["load_ratio"][0] < L["load_ratio"][0]

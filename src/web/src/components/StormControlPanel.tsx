@@ -1,13 +1,31 @@
 import {
   CloudRain,
   Crosshair,
+  Layers,
   Play,
   RotateCcw,
   Sparkles,
   Waves,
 } from 'lucide-react';
-import { HISTORICAL_PRESETS, MEASURE_CATALOG } from '../services/localSurrogateEngine';
-import type { HyetographType, MeasureType } from '../types/contract';
+import { HISTORICAL_PRESETS } from '../services/localSurrogateEngine';
+import type {
+  BuildingGeoJsonCollection,
+  CostTier,
+  HyetographType,
+  MeasureType,
+  SewerGeoJsonCollection,
+  StreetGeoJsonCollection,
+} from '../types/contract';
+import {
+  COST_TIER_META,
+  DEFAULT_TANK_VOLUME_M3,
+  ROOF_MEASURE_COST_META,
+  estimateRoofMeasureCost,
+  estimateSewerReliefCost,
+  estimateStreetCorridorCost,
+  estimateTankCost,
+  formatCad,
+} from '../utils/costCatalog';
 
 interface StormControlPanelProps {
   stormMode: 'historical' | 'synthetic';
@@ -19,7 +37,16 @@ interface StormControlPanelProps {
   syntheticHotspotXY: [number, number];
   syntheticRadiusM: number;
   placingHotspot: boolean;
+  showSewerOverlay: boolean;
+  overloadedPipeCount: number;
+  surchargedPipeCount: number;
   stagedMeasures: Record<string, MeasureType>;
+  stagedStreetCorridors: Record<string, boolean>;
+  stagedPipeTanks: Record<string, boolean>;
+  stagedPipeReliefs: Record<string, boolean>;
+  buildingsGeoJson: BuildingGeoJsonCollection;
+  streetsGeoJson: StreetGeoJsonCollection | null;
+  sewersGeoJson: SewerGeoJsonCollection | null;
   isRunning: boolean;
   engineMode: 'local-surrogate' | 'live-api';
   runtimeMs: number;
@@ -31,6 +58,7 @@ interface StormControlPanelProps {
   onChangeSyntheticSpatialMode: (mode: 'uniform' | 'hotspot') => void;
   onChangeSyntheticRadiusM: (val: number) => void;
   onTogglePlacingHotspot: () => void;
+  onToggleSewerOverlay: () => void;
   onAutoSelectTopFlooded: () => void;
   onClearMeasures: () => void;
   onRerunSimulation: () => void;
@@ -46,7 +74,16 @@ export function StormControlPanel({
   syntheticHotspotXY,
   syntheticRadiusM,
   placingHotspot,
+  showSewerOverlay,
+  overloadedPipeCount,
+  surchargedPipeCount,
   stagedMeasures,
+  stagedStreetCorridors,
+  stagedPipeTanks,
+  stagedPipeReliefs,
+  buildingsGeoJson,
+  streetsGeoJson,
+  sewersGeoJson,
   isRunning,
   engineMode,
   runtimeMs,
@@ -58,15 +95,67 @@ export function StormControlPanel({
   onChangeSyntheticSpatialMode,
   onChangeSyntheticRadiusM,
   onTogglePlacingHotspot,
+  onToggleSewerOverlay,
   onAutoSelectTopFlooded,
   onClearMeasures,
   onRerunSimulation,
 }: StormControlPanelProps) {
-  const stagedEntries = Object.entries(stagedMeasures);
-  const countsByType = stagedEntries.reduce<Record<string, number>>((acc, [, t]) => {
-    acc[t] = (acc[t] || 0) + 1;
-    return acc;
-  }, {});
+  // Group staged interventions + roof measures by Cost Tier ($ / $$ / $$$)
+  const tierBuckets: Record<CostTier, { count: number; costCad: number; items: string[] }> = {
+    low: { count: 0, costCad: 0, items: [] },
+    medium: { count: 0, costCad: 0, items: [] },
+    high: { count: 0, costCad: 0, items: [] },
+  };
+
+  const bldgAreaMap = new Map<string, number>();
+  for (const f of buildingsGeoJson.features) {
+    bldgAreaMap.set(f.properties.bldg_id, f.properties.footprint_area_m2);
+  }
+  const streetLenMap = new Map<string, number>();
+  if (streetsGeoJson) {
+    for (const f of streetsGeoJson.features) {
+      streetLenMap.set(String(f.properties.street_id), f.properties.length_m ?? 120);
+    }
+  }
+  const pipeLenMap = new Map<string, number>();
+  if (sewersGeoJson) {
+    for (const f of sewersGeoJson.features) {
+      pipeLenMap.set(f.properties.pipe_id, f.properties.length_m ?? 65);
+    }
+  }
+
+  for (const [bldgId, mType] of Object.entries(stagedMeasures)) {
+    const tier = ROOF_MEASURE_COST_META[mType].tier;
+    const cost = estimateRoofMeasureCost(mType, bldgAreaMap.get(bldgId) ?? 200);
+    tierBuckets[tier].count += 1;
+    tierBuckets[tier].costCad += cost;
+  }
+
+  const corridorCount = Object.values(stagedStreetCorridors).filter(Boolean).length;
+  for (const [sid, active] of Object.entries(stagedStreetCorridors)) {
+    if (!active) continue;
+    tierBuckets.medium.count += 1;
+    tierBuckets.medium.costCad += estimateStreetCorridorCost(streetLenMap.get(sid) ?? 120);
+  }
+
+  const tankCount = Object.values(stagedPipeTanks).filter(Boolean).length;
+  for (const [, active] of Object.entries(stagedPipeTanks)) {
+    if (!active) continue;
+    tierBuckets.high.count += 1;
+    tierBuckets.high.costCad += estimateTankCost(DEFAULT_TANK_VOLUME_M3);
+  }
+
+  const reliefCount = Object.values(stagedPipeReliefs).filter(Boolean).length;
+  for (const [pid, active] of Object.entries(stagedPipeReliefs)) {
+    if (!active) continue;
+    tierBuckets.high.count += 1;
+    tierBuckets.high.costCad += estimateSewerReliefCost(pipeLenMap.get(pid) ?? 65);
+  }
+
+  const totalStagedCount =
+    tierBuckets.low.count + tierBuckets.medium.count + tierBuckets.high.count;
+  const totalStagedCost =
+    tierBuckets.low.costCad + tierBuckets.medium.costCad + tierBuckets.high.costCad;
 
   return (
     <aside className="glass-panel left-dock" data-testid="storm-control-panel">
@@ -244,37 +333,80 @@ export function StormControlPanel({
           </div>
         )}
 
-        {/* Roof-Measure Sandbox */}
+        {/* Sewer Network / Surcharge Overlay */}
         <div>
           <div className="section-label">
-            <span>2. Roof-Measure Sandbox</span>
+            <span>2. Sewer Network Overlay</span>
+            <span style={{ color: '#fda4af' }}>
+              {surchargedPipeCount} surcharged · {overloadedPipeCount} full
+            </span>
+          </div>
+          <div className="sandbox-box">
+            <button
+              type="button"
+              className={`btn ${showSewerOverlay ? 'btn-sewer-active' : 'btn-secondary'}`}
+              onClick={onToggleSewerOverlay}
+              data-testid="toggle-sewer-overlay-btn"
+            >
+              <Layers size={14} />
+              {showSewerOverlay ? 'Sewer Overlay: ON' : 'Show Sewer Surcharge Overlay'}
+            </button>
+            <p style={{ margin: 0, fontSize: 11, color: '#94a3b8' }}>
+              {showSewerOverlay
+                ? 'Click any sewer pipe on the map to inspect load & stage Underground Tanks ($$$) or Sewer Relief ($$$).'
+                : 'Toggle on to inspect combined vs. separate pipes and place sewer-linked grey infrastructure.'}
+            </p>
+          </div>
+        </div>
+
+        {/* Interventions & Cost Tiers */}
+        <div>
+          <div className="section-label">
+            <span>3. Interventions by Cost Tier</span>
             <span style={{ color: '#34d399' }} data-testid="staged-measure-count">
-              {stagedEntries.length} selected
+              {totalStagedCount} staged
             </span>
           </div>
           <div className="sandbox-box">
             <p style={{ margin: 0, fontSize: 11, color: '#94a3b8' }}>
-              Click any 3D building to inspect triage &amp; toggle roof measures, or batch-stage top
-              at-risk roofs:
+              Click <strong>buildings</strong> for roof measures (<code>$</code>/<code>$$</code>),{' '}
+              <strong>streets</strong> for Green Infiltration Corridors (<code>$$</code>), or{' '}
+              <strong>pipes</strong> for grey infrastructure (<code>$$$</code>).
             </p>
 
-            {stagedEntries.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                {Object.entries(countsByType).map(([type, count]) => (
-                  <span
-                    key={type}
-                    style={{
-                      fontSize: 10,
-                      padding: '2px 7px',
-                      borderRadius: 999,
-                      background: 'rgba(16, 185, 129, 0.16)',
-                      border: '1px solid rgba(16, 185, 129, 0.35)',
-                      color: '#6ee7b7',
-                    }}
-                  >
-                    {MEASURE_CATALOG[type as MeasureType]?.shortLabel ?? type}: {count}
+            {totalStagedCount > 0 && (
+              <div className="tier-summary-list" data-testid="cost-tier-summary">
+                {(['low', 'medium', 'high'] as CostTier[]).map((tier) => {
+                  const meta = COST_TIER_META[tier];
+                  const bucket = tierBuckets[tier];
+                  if (bucket.count === 0) return null;
+                  return (
+                    <div
+                      key={tier}
+                      className="tier-summary-row"
+                      style={{
+                        background: meta.bg,
+                        border: `1px solid ${meta.border}`,
+                      }}
+                    >
+                      <span style={{ color: meta.color, fontWeight: 700 }}>
+                        {meta.symbol} {meta.shortLabel} ({bucket.count})
+                      </span>
+                      <span style={{ color: '#f8fafc', fontWeight: 700 }}>
+                        ~{formatCad(bucket.costCad)}
+                      </span>
+                    </div>
+                  );
+                })}
+                <div className="control-row" style={{ fontSize: 11, paddingTop: 2 }}>
+                  <span style={{ color: '#94a3b8' }}>
+                    Roofs: {Object.keys(stagedMeasures).length} · Corridors: {corridorCount} ·
+                    Tanks: {tankCount} · Relief: {reliefCount}
                   </span>
-                ))}
+                  <span style={{ color: '#fcd34d', fontWeight: 700 }}>
+                    ~{formatCad(totalStagedCost)}
+                  </span>
+                </div>
               </div>
             )}
 
@@ -288,7 +420,7 @@ export function StormControlPanel({
               Stage Top 25 At-Risk Roofs (Blue-Green)
             </button>
 
-            {stagedEntries.length > 0 && (
+            {totalStagedCount > 0 && (
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -296,7 +428,7 @@ export function StormControlPanel({
                 data-testid="clear-measures-btn"
               >
                 <RotateCcw size={13} />
-                Clear Selected Measures
+                Clear All Interventions
               </button>
             )}
           </div>
