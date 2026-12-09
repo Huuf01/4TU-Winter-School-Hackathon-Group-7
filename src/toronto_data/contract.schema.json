@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "toronto-cloudburst/contract.schema.json",
+  "title": "Flood engine <-> viewer contract (GRO-1)",
+  "$defs": {
+    "xy": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+    "measureType": {"enum": ["extensive_green_roof", "blue_roof", "blue_green_roof", "cistern_disconnection"]},
+    "tier": {"enum": ["Critical", "High", "Moderate", "Low"]},
+    "storm": {
+      "type": "object",
+      "properties": {
+        "preset_id": {"type": "string"},
+        "total_mm": {"type": "number", "minimum": 0},
+        "duration_h": {"type": "number", "exclusiveMinimum": 0},
+        "hyetograph": {"enum": ["uniform", "chicago", "front", "back"]},
+        "cell": {
+          "type": "object",
+          "properties": {
+            "centre_xy": {"$ref": "#/$defs/xy"},
+            "radius_m": {"type": "number", "exclusiveMinimum": 0},
+            "track_azimuth_deg": {"type": "number", "minimum": 0, "maximum": 360},
+            "track_speed_kmh": {"type": "number", "minimum": 0}
+          },
+          "required": ["centre_xy", "radius_m"]
+        }
+      },
+      "anyOf": [{"required": ["preset_id"]}, {"required": ["total_mm", "duration_h"]}]
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "area": {"type": "string"},
+        "storm": {"$ref": "#/$defs/storm"},
+        "measures": {"type": "array", "items": {"type": "object",
+          "properties": {"bldg_id": {"type": "string"}, "type": {"$ref": "#/$defs/measureType"}},
+          "required": ["bldg_id", "type"]}},
+        "options": {"type": "object", "properties": {
+          "sewer_capacity": {"type": "boolean"}, "return_grid": {"type": "boolean"}}}
+      },
+      "required": ["area", "storm"]
+    },
+    "building": {
+      "type": "object",
+      "properties": {
+        "bldg_id": {"type": "string"},
+        "depth_max_m": {"type": "number", "minimum": 0},
+        "depth_mean_m": {"type": "number", "minimum": 0},
+        "building_use": {"type": "string"},
+        "people_displaced_est": {"type": "number", "minimum": 0},
+        "damage_band": {"enum": ["none", "low", "moderate", "high", "severe"]},
+        "triage_tier": {"$ref": "#/$defs/tier"},
+        "factors": {"type": "object", "properties": {
+          "depth": {"type": "number", "minimum": 0, "maximum": 1},
+          "use": {"type": "number", "minimum": 0, "maximum": 1},
+          "displacement": {"type": "number", "minimum": 0, "maximum": 1},
+          "damage": {"type": "number", "minimum": 0, "maximum": 1}},
+          "required": ["depth", "use", "displacement", "damage"]},
+        "eligible_measures": {"type": "array", "items": {"$ref": "#/$defs/measureType"}}
+      },
+      "required": ["bldg_id", "depth_max_m", "triage_tier", "factors"]
+    },
+    "response": {
+      "type": "object",
+      "properties": {
+        "run_id": {"type": "string"},
+        "area": {"type": "string"},
+        "grid": {"type": "object", "properties": {
+          "crs": {"const": "EPSG:2952"}, "cell_size_m": {"type": "number"},
+          "bbox": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+          "max_depth_url": {"type": "string"}, "delta_depth_url": {"type": ["string", "null"]}},
+          "required": ["crs", "cell_size_m", "bbox", "max_depth_url"]},
+        "buildings": {"type": "array", "items": {"$ref": "#/$defs/building"}},
+        "kpis": {"type": "object", "properties": {
+          "flooded_area_m2": {"type": "number"},
+          "buildings_by_tier": {"type": "object", "additionalProperties": {"type": "integer"}},
+          "people_displaced_est": {"type": "number"},
+          "runoff_retained_m3": {"type": "number"},
+          "sewer_overloaded_pipes": {"type": "integer"},
+          "delta_vs_baseline": {"type": ["object", "null"]}},
+          "required": ["flooded_area_m2", "buildings_by_tier"]}
+      },
+      "required": ["run_id", "area", "grid", "buildings", "kpis"]
+    }
+  }
+}
