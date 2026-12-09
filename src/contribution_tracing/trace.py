@@ -116,6 +116,45 @@ def run(net: Net, p_mm, pk_mm, recv_b=None):
                 b_sev=sev[net.bpipe] * net.bhas)
 
 
+class Surf:
+    """Tables from surface.py: depressions (low spots), and which ground and which roofs drain to them."""
+
+    def __init__(self, net_out: Path):
+        z = np.load(net_out / "surface.npz")
+        for k in z.files:
+            setattr(self, k, z[k])
+        self.n = len(self.dep_vol)
+
+
+def run_surface(net: Net, surf: Surf, p_pipe, p_dep, sev, recv_b=None):
+    """Surface route. The share of each subcatchment's runoff that does not fit into its pipe (the pipe's severity; all of it
+    where there is no pipe) runs downhill into the first low spot. A low spot fills up to its storage; receivers are the
+    buildings standing in it, weighted by how full it gets. Each of them is shared out among the roofs and surfaces that
+    sent the water, in proportion to volume. No spilling from a full low spot into the next one."""
+    pp, pdp = surf.pair_pipe, surf.pair_dep
+    hp = pp >= 0
+    p = np.where(hp, p_pipe[np.maximum(pp, 0)], p_dep[pdp])
+    s = np.where(hp, sev[np.maximum(pp, 0)], 1.0)
+    qi, qp = scs_runoff_mm(p, CN_IMPERVIOUS), scs_runoff_mm(p, CN_PERVIOUS)
+    v = {"road": qi * surf.pair_road / 1000.0 * s, "paved": qi * surf.pair_paved / 1000.0 * s, "perv": qp * surf.pair_perv / 1000.0 * s}
+    br = surf.b_reach
+    bm = br >= 0
+    pb = np.where(net.bhas, p_pipe[np.maximum(net.bpipe, 0)], p_dep[np.maximum(br, 0)])
+    sb = np.where(net.bhas, sev[np.maximum(net.bpipe, 0)], 1.0)
+    vb = scs_runoff_mm(pb, CN_IMPERVIOUS) * net.bfp / 1000.0 * sb * bm
+    vin = sum(np.bincount(pdp, weights=x, minlength=surf.n) for x in v.values()) + np.bincount(br[bm], weights=vb[bm], minlength=surf.n)
+    fill = np.minimum(1.0, vin / np.maximum(surf.dep_vol, 1e-9))
+    nb = surf.dep_nbld if recv_b is None else np.bincount(surf.b_dep[recv_b & (surf.b_dep >= 0)], minlength=surf.n)
+    exposed = nb * fill
+    w = np.divide(exposed, vin, out=np.zeros(surf.n), where=vin > 0)  # exposed buildings per m3 arriving in the low spot
+    attr = {k: float((x * w[pdp]).sum()) for k, x in v.items()}
+    b_attr = vb * w[np.maximum(br, 0)] * bm
+    attr["roof"] = float(b_attr.sum())
+    b_fill = np.where(surf.b_dep >= 0, fill[np.maximum(surf.b_dep, 0)], 0.0)
+    return dict(vin=vin, fill=fill, exposed=exposed, attr=attr, b_attr=b_attr, b_fill=b_fill,
+                v_m3={"roof": float(vb.sum()), **{k: float(x.sum()) for k, x in v.items()}})
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("net", type=Path)
@@ -156,6 +195,14 @@ def main():
     t0 = time.perf_counter()
     r = run(net, p, pk, recv)
     t_run = time.perf_counter() - t0
+    surf = rs = None
+    if (a.net / "surface.npz").exists():
+        surf = Surf(a.net)
+        p_dep = (rain_replay(a.screen, a.replay, surf.dep_x, surf.dep_y, a.shift, a.scale) if a.replay
+                 else rain_block(a.block[0], a.block[1], surf.dep_x, surf.dep_y, a.cell, a.azimuth, a.track_km))[0]
+        t0 = time.perf_counter()
+        rs = run_surface(net, surf, p, p_dep, r["sev"], recv)
+        t_surf = time.perf_counter() - t0
 
     over = r["sev"] > 0
     tot_attr = {k: float(x.sum()) for k, x in r["attr"].items()}
@@ -179,6 +226,19 @@ def main():
         assumptions=["nearest storm/combined pipe takes the water of every roof and surface within 150 m", "no travel time: peak-hour flows of everything upstream add up",
                      "full-bore Manning capacity, no surcharge or backwater", "tracing ends where the local network meets a trunk sewer or an outfall",
                      "block rain and linearly tapering cell (synthetic only)"])
+    if rs is not None:
+        ta = sum(rs["attr"].values())
+        srcs = pd.Series(rs["b_attr"]).groupby(bfsa).sum().sort_values(ascending=False)
+        note["seconds"]["surface"] = round(t_surf, 3)
+        note["surface"] = {
+            "low_spots": int(surf.n), "low_spots_with_buildings": int((surf.dep_nbld > 0).sum()), "low_spots_receiving_water": int((rs["vin"] > 0).sum()),
+            "low_spots_full": int((rs["fill"] >= 1).sum()), "water_on_surface_m3": {k: round(v) for k, v in rs["v_m3"].items()},
+            "buildings_in_low_spots": int((surf.b_dep >= 0).sum()) if recv is None else int((recv & (surf.b_dep >= 0)).sum()),
+            "exposed_fill_weighted": round(float(rs["exposed"].sum()), 1),
+            "contribution_share": {k: round(v / max(ta, 1e-9), 3) for k, v in rs["attr"].items()}, "check_sum_of_contributions": round(ta, 1),
+            "top_source_fsa_roofs": {k: round(float(v), 1) for k, v in srcs.head(8).items()},
+            "assumptions": ["the share that does not fit into a pipe stays on the surface of that pipe's subcatchment", "water runs to the first low spot of the 10 m terrain; a full low spot does not spill on",
+                            "low spot = connected cells with at least 0.10 m of fill"]}
     print(json.dumps(note, indent=1), flush=True)
     if a.no_files:
         return
@@ -192,11 +252,14 @@ def main():
     import matplotlib.pyplot as plt
     from pyproj import Transformer
 
-    top = np.argsort(-r["b_attr"])[: a.top]
+    b_surf = rs["b_attr"] if rs is not None else np.zeros(len(net.bx))
+    b_tot = r["b_attr"] + b_surf
+    top = np.argsort(-b_tot)[: a.top]
     lon, lat = Transformer.from_crs(2952, 4326, always_xy=True).transform(net.bx[top], net.by[top])
     pd.DataFrame({"rank": np.arange(1, len(top) + 1), "lon": np.round(lon, 6), "lat": np.round(lat, 6), "x": net.bx[top].round(1), "y": net.by[top].round(1), "fsa": bfsa[top],
                   "roof_m2": net.bfp[top].round(0), "runoff_m3": r["b_runoff_m3"][top].round(1), "peak_l_s": r["b_peak_ls"][top].round(2),
-                  "exposed_buildings_attributed": r["b_attr"][top].round(3), "pipe": net.asset[net.bpipe[top]]}).to_csv(d / "contributors_buildings_top.csv", index=False)
+                  "attributed_via_pipes": r["b_attr"][top].round(3), "attributed_via_surface": b_surf[top].round(3), "attributed_total": b_tot[top].round(3),
+                  "pipe": np.where(net.bpipe[top] >= 0, net.asset[np.maximum(net.bpipe[top], 0)], "")}).to_csv(d / "contributors_buildings_top.csv", index=False)
     contrib_total = sum(r["attr"].values())
     if (a.net / "pipes.gpkg").exists():  # pipe geometry is not in the repo (30 MB); network.py writes it
         G = gpd.read_file(a.net / "pipes.gpkg", columns=["asset", "ft", "d_mm", "cap_m3s", "n_bld"], engine="pyogrio")
@@ -206,7 +269,8 @@ def main():
         G["contrib_total"] = contrib_total.round(3)
         G[(G.severity > 0) | (G.contrib_total > 0.01)].to_file(d / "pipes.gpkg", driver="GPKG", engine="pyogrio")
     Z = gpd.read_file(a.screen / "atoms.gpkg", engine="pyogrio")[["atom", "fsa", "geometry"]]
-    zs = pd.DataFrame({"atom": net.batom, "n_bld": 1, "source_roofs": r["b_attr"], "receiver_exposed": rcv_b}).groupby("atom").sum().reset_index()
+    zs = pd.DataFrame({"atom": net.batom, "n_bld": 1, "source_roofs": r["b_attr"], "receiver_exposed": rcv_b, "source_roofs_surface": b_surf,
+                       "receiver_exposed_surface": (rs["b_fill"] if rs is not None else 0.0) * (1 if recv is None else recv)}).groupby("atom").sum().reset_index()
     cell_atom = pd.DataFrame({"atom": net.batom[net.bhas], "pipe": net.bpipe[net.bhas]}).drop_duplicates("pipe").set_index("pipe").atom  # a pipe's zone = zone of a building on it
     ground = pd.Series(sum(r["attr"][k] for k in ("road", "paved", "perv"))).groupby(cell_atom.reindex(np.arange(net.n)).to_numpy()).sum()
     zs["source_ground"] = zs.atom.map(ground).fillna(0)
@@ -236,6 +300,26 @@ def main():
     fig.suptitle(f"Contribution tracing: {a.name}", fontsize=13)
     fig.tight_layout()
     fig.savefig(d / "map.png", dpi=130)
+    if rs is not None:
+        fig, ax = plt.subplots(1, 2, figsize=(15, 6.5))
+        o = np.flatnonzero((rs["exposed"] > 0))
+        sc = ax[0].scatter(surf.dep_x[o], surf.dep_y[o], c=rs["fill"][o], s=np.clip(rs["exposed"][o] * 2, 1, 80), cmap="YlOrRd", vmin=0, vmax=1, zorder=2)
+        plt.colorbar(sc, ax=ax[0], shrink=0.6)
+        ax[0].set_title(f"Low spots with buildings: how full they get (dot size = exposed buildings)\n{rs['exposed'].sum():,.0f} exposed buildings in {len(o):,} low spots")
+        if recv is not None:
+            ax[1].scatter(net.bx[recv][::3], net.by[recv][::3], s=0.2, c="red", zorder=1)
+        k = np.flatnonzero(rs["b_attr"] > 0)
+        if len(k):
+            hb = ax[1].hexbin(net.bx[k], net.by[k], C=rs["b_attr"][k], reduce_C_function=np.sum, gridsize=160, cmap="viridis", mincnt=1, bins="log", zorder=2)
+            plt.colorbar(hb, ax=ax[1], shrink=0.6)
+        ax[1].set_title("Contributing roofs over the surface: exposed buildings attributed (sum per hexagon, log scale)")
+        for x in ax:
+            out.plot(ax=x, color="0.4", linewidth=0.5)
+            x.set_aspect("equal")
+            x.set_axis_off()
+        fig.suptitle(f"Contribution tracing, surface route: {a.name}", fontsize=13)
+        fig.tight_layout()
+        fig.savefig(d / "map_surface.png", dpi=130)
     print("files in", d, flush=True)
 
 

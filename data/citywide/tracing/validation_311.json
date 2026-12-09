@@ -10,6 +10,20 @@
    "Spearman_mean_per_storm": 0.342
   },
   {
+   "score": "surface_exposed",
+   "AUC_all_pairs": 0.849,
+   "AUC_mean_per_storm": 0.815,
+   "AUC_min_per_storm": 0.615,
+   "Spearman_mean_per_storm": 0.287
+  },
+  {
+   "score": "pipes_plus_surface",
+   "AUC_all_pairs": 0.875,
+   "AUC_mean_per_storm": 0.859,
+   "AUC_min_per_storm": 0.655,
+   "Spearman_mean_per_storm": 0.336
+  },
+  {
    "score": "on_overloaded",
    "AUC_all_pairs": 0.877,
    "AUC_mean_per_storm": 0.864,

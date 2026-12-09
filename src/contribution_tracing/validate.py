@@ -24,6 +24,7 @@ def auc(y, s):
 
 def main(net_out: Path, screen: Path):
     net = T.Net(net_out)
+    surf = T.Surf(net_out) if (net_out / "surface.npz").exists() else None
     S = pd.read_csv(screen / "samples.csv")
     oof = pd.read_csv(screen / "test_a_oof.csv")[["storm", "unit", "m1", "rain_only"]]
     S = S.merge(oof, on=["storm", "unit"], how="left")
@@ -34,14 +35,16 @@ def main(net_out: Path, screen: Path):
         p, pk = T.rain_replay(screen, st, net.px, net.py)
         r = T.run(net, p, pk)
         u = unit[g.per.iloc[0]]
-        t = pd.DataFrame({"unit": u, "exposed": r["b_sev"], "on_overloaded": (r["b_sev"] > 0).astype(float), "ratio": np.nan_to_num(r["ratio"][net.bpipe]) * net.bhas}).groupby("unit").agg(
-            exposed=("exposed", "sum"), on_overloaded=("on_overloaded", "sum"), exposed_share=("exposed", "mean"), ratio_mean=("ratio", "mean"))
-        rows.append(g.merge(t, left_on="unit", right_index=True, how="left").fillna({"exposed": 0, "on_overloaded": 0, "exposed_share": 0, "ratio_mean": 0}))
+        bsf = T.run_surface(net, surf, p, T.rain_replay(screen, st, surf.dep_x, surf.dep_y)[0], r["sev"])["b_fill"] if surf is not None else np.zeros(len(u))
+        t = pd.DataFrame({"unit": u, "surface_exposed": bsf, "exposed": r["b_sev"], "on_overloaded": (r["b_sev"] > 0).astype(float), "ratio": np.nan_to_num(r["ratio"][net.bpipe]) * net.bhas}).groupby("unit").agg(
+            surface_exposed=("surface_exposed", "sum"), exposed=("exposed", "sum"), on_overloaded=("on_overloaded", "sum"), exposed_share=("exposed", "mean"), ratio_mean=("ratio", "mean"))
+        rows.append(g.merge(t, left_on="unit", right_index=True, how="left").fillna({"surface_exposed": 0, "exposed": 0, "on_overloaded": 0, "exposed_share": 0, "ratio_mean": 0}))
     S = pd.concat(rows, ignore_index=True)
     S["size_only"] = S.n_bld
     S["rain_x_size"] = S.pk60_mm * S.n_bld
     S["pk60"] = S.pk60_mm
-    cols = ["exposed", "on_overloaded", "exposed_share", "ratio_mean", "m1", "rain_only", "rain_x_size", "pk60", "size_only"]
+    S["pipes_plus_surface"] = S.exposed + S.surface_exposed
+    cols = ["exposed", "surface_exposed", "pipes_plus_surface", "on_overloaded", "exposed_share", "ratio_mean", "m1", "rain_only", "rain_x_size", "pk60", "size_only"]
     res = []
     for c in cols:
         per = S.groupby("storm").apply(lambda g: pd.Series({"auc": auc(g.hit, g[c]), "rho": spearmanr(g.excess, g[c]).statistic}), include_groups=False)

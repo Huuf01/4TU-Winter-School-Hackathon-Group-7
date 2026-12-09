@@ -8,9 +8,10 @@
  "name": "block_80mm_120min",
  "receivers": "all buildings",
  "seconds": {
-  "load_tables": 0.15,
+  "load_tables": 0.14,
   "rain_field": 0.0,
-  "tracing": 0.033
+  "tracing": 0.03,
+  "surface": 0.045
  },
  "rain_mm": {
   "total_median": 80.0,
@@ -68,5 +69,41 @@
   "full-bore Manning capacity, no surcharge or backwater",
   "tracing ends where the local network meets a trunk sewer or an outfall",
   "block rain and linearly tapering cell (synthetic only)"
- ]
+ ],
+ "surface": {
+  "low_spots": 34203,
+  "low_spots_with_buildings": 3597,
+  "low_spots_receiving_water": 15708,
+  "low_spots_full": 6020,
+  "water_on_surface_m3": {
+   "roof": 1055513,
+   "road": 603176,
+   "paved": 1652983,
+   "perv": 1864730
+  },
+  "buildings_in_low_spots": 17552,
+  "exposed_fill_weighted": 1655.2,
+  "contribution_share": {
+   "road": 0.139,
+   "paved": 0.342,
+   "perv": 0.186,
+   "roof": 0.333
+  },
+  "check_sum_of_contributions": 1655.2,
+  "top_source_fsa_roofs": {
+   "M6E": 19.5,
+   "M6M": 19.1,
+   "M4M": 19.0,
+   "M6N": 15.9,
+   "M6B": 14.9,
+   "M1R": 14.1,
+   "M4C": 13.3,
+   "M3H": 12.4
+  },
+  "assumptions": [
+   "the share that does not fit into a pipe stays on the surface of that pipe's subcatchment",
+   "water runs to the first low spot of the 10 m terrain; a full low spot does not spill on",
+   "low spot = connected cells with at least 0.10 m of fill"
+  ]
+ }
 }
