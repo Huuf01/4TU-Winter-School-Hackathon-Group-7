@@ -32,6 +32,7 @@ INTAKE = ("Storm", "Combined")  # same rule as flood_engine.config.SURFACE_RUNOF
 MANNING_N = 0.013  # as flood_engine/config.py (City of Toronto Design Criteria for Sewers and Watermains, Tables 7 and 22); taken from the team's config, not re-opened here
 MIN_SLOPE = 0.001  # as flood_engine/config.py (an ASSUMPTION there): flatter or adverse slopes are set to 0.1 %
 MIN_INVERT_M = 30.0  # as docs/data-layer.md: inverts <= 30 m are treated as errors
+JUNCTION_TOL_M = 0.1  # MEASURED on the file (see main): a pipe end within 0.1 m of another pipe is a junction on that pipe
 MAX_DIST_M = 150.0  # PROPOSAL: ground farther than this from any storm/combined pipe is not assigned (ravines, large parks, lake shore)
 CELL = 10.0  # m, grid of the city-wide terrain (citywide_screen/terrain.py)
 BOX = (291500.0, 4824620.0, 337500.0, 4859500.0)  # as citywide_screen/terrain.py
@@ -102,6 +103,31 @@ def main(raw: Path, screen: Path, out: Path):
         if c:
             n_split += len(c) > 1
             nxt[i] = max(c, key=lambda j: (not overflow[j], ft[j] == ft[i], dv[j]))
+    # Junctions between maintenance holes. Most pipes without a next pipe do not end the network: their downstream
+    # node (type "CN") lies ON another pipe, between that pipe's two maintenance holes, so no pipe starts at the node.
+    # Measured on the file: 4,209 of the 7,081 such pipes end within 0.01 m of another carrier pipe, 4,301 within 0.1 m.
+    # Such a pipe is linked to the pipe it ends on. A pipe that only ends at the same point is not a target.
+    geoms = g.geometry.to_numpy()
+    has_geom = ~shapely.is_missing(geoms) & ~shapely.is_empty(geoms)
+    co, ci = shapely.get_coordinates(geoms, return_index=True)
+    i0 = np.r_[0, np.flatnonzero(np.diff(ci)) + 1]
+    end_xy = np.full((n, 2), np.nan)
+    end_xy[ci[i0]] = co[np.r_[i0[1:] - 1, len(ci) - 1]]  # last vertex: 99.96 % of the pipes are drawn from upstream to downstream
+    start_xy = np.full((n, 2), np.nan)
+    start_xy[ci[i0]] = co[i0]
+    loose = np.flatnonzero((nxt < 0) & has_geom)
+    tree = shapely.STRtree(geoms[has_geom])
+    gi = np.flatnonzero(has_geom)
+    pts = shapely.points(end_xy[loose])
+    a, bq = tree.query(pts, predicate="dwithin", distance=JUNCTION_TOL_M)
+    bq = gi[bq]
+    keep = (bq != loose[a]) & (np.hypot(*(end_xy[loose[a]] - end_xy[bq]).T) > JUNCTION_TOL_M)
+    cand: dict[int, list[int]] = {}
+    for i, j in zip(loose[a[keep]], bq[keep]):
+        cand.setdefault(int(i), []).append(int(j))
+    for i, c in cand.items():
+        nxt[i] = max(c, key=lambda j: (not overflow[j], ft[j] == ft[i], dv[j]))
+    n_junction = len(cand)
     # cut loops (data errors): one pipe per loop loses its pointer
     cuts = 0
     while True:
@@ -116,7 +142,8 @@ def main(raw: Path, screen: Path, out: Path):
         nxt[i] = -1
         cuts += 1
     ends = g.ds[nxt < 0].str[:2].value_counts()
-    print(f"next pipe found for {int((nxt >= 0).sum())} of {n} ({(nxt >= 0).mean():.1%}); manholes with a choice {n_split}; loops cut {cuts}; "
+    print(f"next pipe found for {int((nxt >= 0).sum())} of {n} ({(nxt >= 0).mean():.1%}), of these {n_junction} through a junction between maintenance holes; "
+          f"manholes with a choice {n_split}; loops cut {cuts}; "
           f"longest chain {int(level.max())} pipes; network ends by node type {ends.head(6).to_dict()}", flush=True)
 
     # subcatchments: every 10 m cell goes to the nearest intake pipe
@@ -157,9 +184,9 @@ def main(raw: Path, screen: Path, out: Path):
     cen = shapely.centroid(g.geometry.to_numpy())
     np.savez_compressed(
         out / "network.npz",
-        asset=g.asset.to_numpy().astype("U16"), ft=g.ft.to_numpy().astype("U8"), nxt=nxt, level=level, intake=intake,
+        asset=g.asset.to_numpy().astype("U16"), ft=g.ft.to_numpy().astype("U8"), ds=g.ds.to_numpy().astype("U16"), nxt=nxt, level=level, intake=intake,
         cap_m3s=g.cap_m3s.to_numpy(), d_mm=g.d_mm.to_numpy(), slope=g.slope.to_numpy(), len_m=g.len_m.to_numpy(),
-        px=shapely.get_x(cen), py=shapely.get_y(cen),
+        px=shapely.get_x(cen), py=shapely.get_y(cen), sx=start_xy[:, 0].round(1), sy=start_xy[:, 1].round(1), ex=end_xy[:, 0].round(1), ey=end_xy[:, 1].round(1),
         a_roof=a_roof, a_road=area["road"], a_paved=area["paved"], a_perv=area["perv"], n_bld=n_bld,
         bx=b.x.to_numpy(), by=b.y.to_numpy(), bfp=b.fp.to_numpy(), batom=b.atom.to_numpy(), bpipe=bp)
     g["next_asset"] = np.where(nxt >= 0, g.asset.to_numpy()[np.maximum(nxt, 0)], "")

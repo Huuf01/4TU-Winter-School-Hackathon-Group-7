@@ -1,0 +1,277 @@
+{
+ "note": "Reference lines only. Source shares are reported per area (decision W-E12); the city-wide line is not a general statement.",
+ "city": {
+  "hist": {
+   "exposed_buildings_mean_per_rain": 9216.2,
+   "load_share": {
+    "roofs": 0.322,
+    "roads": 0.151,
+    "other_paved": 0.322,
+    "unpaved": 0.206
+   }
+  },
+  "design": {
+   "exposed_buildings_mean_per_rain": 27106.9,
+   "load_share": {
+    "roofs": 0.3,
+    "roads": 0.144,
+    "other_paved": 0.302,
+    "unpaved": 0.254
+   }
+  }
+ },
+ "area1_box": {
+  "bbox_2952": [
+   310605.0,
+   4832560.0,
+   312870.0,
+   4834015.0
+  ],
+  "hist": {
+   "buildings": 2106,
+   "exposed_buildings_mean_per_rain": 94.3,
+   "buildings_on_overloaded_mean_per_rain": 219.9,
+   "load_share": {
+    "roofs": 0.418,
+    "roads": 0.128,
+    "other_paved": 0.382,
+    "unpaved": 0.072
+   },
+   "leading_source": "roofs"
+  },
+  "design": {
+   "buildings": 2106,
+   "exposed_buildings_mean_per_rain": 192.8,
+   "buildings_on_overloaded_mean_per_rain": 416.0,
+   "load_share": {
+    "roofs": 0.415,
+    "roads": 0.117,
+    "other_paved": 0.37,
+    "unpaved": 0.098
+   },
+   "leading_source": "roofs"
+  },
+  "per_storm_exposed": {
+   "2010-06-27": 186.6,
+   "2011-08-09": 23.1,
+   "2012-07-15": 54.5,
+   "2012-07-31": 47.9,
+   "2012-08-10": 26.8,
+   "2013-05-29": 71.7,
+   "2013-07-07": 238.5,
+   "2014-06-25": 67.1,
+   "2017-05-05": 8.9,
+   "2018-08-07": 224.0,
+   "2019-07-17": 48.4,
+   "2024-07-16": 229.1,
+   "2024-08-17": 20.3,
+   "2026-09-02": 72.6
+  },
+  "areas": [
+   {
+    "area_id": "DA098",
+    "name": "Fort York-Liberty Village 1",
+    "buildings_of_box": 881,
+    "share_of_box": 0.419,
+    "share_of_area_buildings": 0.551,
+    "risk_rank": 148
+   },
+   {
+    "area_id": "DA238",
+    "name": "Trinity-Bellwoods",
+    "buildings_of_box": 464,
+    "share_of_box": 0.221,
+    "share_of_area_buildings": 0.079,
+    "risk_rank": 29
+   },
+   {
+    "area_id": "DA099",
+    "name": "Fort York-Liberty Village 2",
+    "buildings_of_box": 384,
+    "share_of_box": 0.183,
+    "share_of_area_buildings": 0.188,
+    "risk_rank": 109
+   },
+   {
+    "area_id": "DA239",
+    "name": "University",
+    "buildings_of_box": 135,
+    "share_of_box": 0.064,
+    "share_of_area_buildings": 0.041,
+    "risk_rank": 153
+   },
+   {
+    "area_id": "DA214",
+    "name": "South Parkdale 2",
+    "buildings_of_box": 118,
+    "share_of_box": 0.056,
+    "share_of_area_buildings": 0.055,
+    "risk_rank": 59
+   },
+   {
+    "area_id": "DA213",
+    "name": "South Parkdale 1",
+    "buildings_of_box": 115,
+    "share_of_box": 0.055,
+    "share_of_area_buildings": 0.103,
+    "risk_rank": 221
+   },
+   {
+    "area_id": "DA135",
+    "name": "Kensington-Chinatown",
+    "buildings_of_box": 4,
+    "share_of_box": 0.002,
+    "share_of_area_buildings": 0.003,
+    "risk_rank": 156
+   }
+  ]
+ },
+ "storms": [
+  "2010-06-27",
+  "2011-08-09",
+  "2012-07-15",
+  "2012-07-31",
+  "2012-08-10",
+  "2013-05-29",
+  "2013-07-07",
+  "2014-06-25",
+  "2017-05-05",
+  "2018-08-07",
+  "2019-07-17",
+  "2024-07-16",
+  "2024-08-17",
+  "2026-09-02"
+ ],
+ "design_storm": {
+  "total_mm": 80.0,
+  "duration_min": 120.0
+ },
+ "per_storm_city": {
+  "2010-06-27": {
+   "exposed": 16044.7,
+   "load_share": {
+    "roofs": 0.341,
+    "roads": 0.157,
+    "other_paved": 0.34,
+    "unpaved": 0.162
+   }
+  },
+  "2011-08-09": {
+   "exposed": 1462.2,
+   "load_share": {
+    "roofs": 0.358,
+    "roads": 0.161,
+    "other_paved": 0.393,
+    "unpaved": 0.087
+   }
+  },
+  "2012-07-15": {
+   "exposed": 4010.9,
+   "load_share": {
+    "roofs": 0.344,
+    "roads": 0.157,
+    "other_paved": 0.371,
+    "unpaved": 0.127
+   }
+  },
+  "2012-07-31": {
+   "exposed": 2078.7,
+   "load_share": {
+    "roofs": 0.37,
+    "roads": 0.171,
+    "other_paved": 0.387,
+    "unpaved": 0.072
+   }
+  },
+  "2012-08-10": {
+   "exposed": 1294.7,
+   "load_share": {
+    "roofs": 0.346,
+    "roads": 0.163,
+    "other_paved": 0.377,
+    "unpaved": 0.114
+   }
+  },
+  "2013-05-29": {
+   "exposed": 8251.5,
+   "load_share": {
+    "roofs": 0.325,
+    "roads": 0.158,
+    "other_paved": 0.341,
+    "unpaved": 0.176
+   }
+  },
+  "2013-07-07": {
+   "exposed": 26552.3,
+   "load_share": {
+    "roofs": 0.314,
+    "roads": 0.144,
+    "other_paved": 0.298,
+    "unpaved": 0.244
+   }
+  },
+  "2014-06-25": {
+   "exposed": 4919.3,
+   "load_share": {
+    "roofs": 0.35,
+    "roads": 0.164,
+    "other_paved": 0.366,
+    "unpaved": 0.121
+   }
+  },
+  "2017-05-05": {
+   "exposed": 134.9,
+   "load_share": {
+    "roofs": 0.359,
+    "roads": 0.17,
+    "other_paved": 0.34,
+    "unpaved": 0.13
+   }
+  },
+  "2018-08-07": {
+   "exposed": 13077.7,
+   "load_share": {
+    "roofs": 0.349,
+    "roads": 0.151,
+    "other_paved": 0.347,
+    "unpaved": 0.154
+   }
+  },
+  "2019-07-17": {
+   "exposed": 9530.9,
+   "load_share": {
+    "roofs": 0.315,
+    "roads": 0.158,
+    "other_paved": 0.329,
+    "unpaved": 0.198
+   }
+  },
+  "2024-07-16": {
+   "exposed": 20720.8,
+   "load_share": {
+    "roofs": 0.3,
+    "roads": 0.138,
+    "other_paved": 0.29,
+    "unpaved": 0.272
+   }
+  },
+  "2024-08-17": {
+   "exposed": 9958.9,
+   "load_share": {
+    "roofs": 0.299,
+    "roads": 0.154,
+    "other_paved": 0.307,
+    "unpaved": 0.24
+   }
+  },
+  "2026-09-02": {
+   "exposed": 10989.4,
+   "load_share": {
+    "roofs": 0.306,
+    "roads": 0.15,
+    "other_paved": 0.309,
+    "unpaved": 0.235
+   }
+  }
+ }
+}

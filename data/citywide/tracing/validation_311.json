@@ -4,45 +4,45 @@
  "scores": [
   {
    "score": "exposed",
-   "AUC_all_pairs": 0.875,
-   "AUC_mean_per_storm": 0.86,
-   "AUC_min_per_storm": 0.623,
-   "Spearman_mean_per_storm": 0.342
+   "AUC_all_pairs": 0.874,
+   "AUC_mean_per_storm": 0.856,
+   "AUC_min_per_storm": 0.608,
+   "Spearman_mean_per_storm": 0.334
   },
   {
    "score": "surface_exposed",
-   "AUC_all_pairs": 0.849,
-   "AUC_mean_per_storm": 0.815,
-   "AUC_min_per_storm": 0.615,
-   "Spearman_mean_per_storm": 0.287
+   "AUC_all_pairs": 0.848,
+   "AUC_mean_per_storm": 0.812,
+   "AUC_min_per_storm": 0.618,
+   "Spearman_mean_per_storm": 0.283
   },
   {
    "score": "pipes_plus_surface",
-   "AUC_all_pairs": 0.875,
-   "AUC_mean_per_storm": 0.859,
-   "AUC_min_per_storm": 0.655,
-   "Spearman_mean_per_storm": 0.336
+   "AUC_all_pairs": 0.874,
+   "AUC_mean_per_storm": 0.855,
+   "AUC_min_per_storm": 0.638,
+   "Spearman_mean_per_storm": 0.331
   },
   {
    "score": "on_overloaded",
    "AUC_all_pairs": 0.877,
-   "AUC_mean_per_storm": 0.864,
-   "AUC_min_per_storm": 0.62,
-   "Spearman_mean_per_storm": 0.354
+   "AUC_mean_per_storm": 0.863,
+   "AUC_min_per_storm": 0.607,
+   "Spearman_mean_per_storm": 0.349
   },
   {
    "score": "exposed_share",
-   "AUC_all_pairs": 0.832,
-   "AUC_mean_per_storm": 0.789,
-   "AUC_min_per_storm": 0.62,
-   "Spearman_mean_per_storm": 0.295
+   "AUC_all_pairs": 0.828,
+   "AUC_mean_per_storm": 0.781,
+   "AUC_min_per_storm": 0.602,
+   "Spearman_mean_per_storm": 0.282
   },
   {
    "score": "ratio_mean",
-   "AUC_all_pairs": 0.838,
-   "AUC_mean_per_storm": 0.818,
-   "AUC_min_per_storm": 0.674,
-   "Spearman_mean_per_storm": 0.357
+   "AUC_all_pairs": 0.835,
+   "AUC_mean_per_storm": 0.811,
+   "AUC_min_per_storm": 0.654,
+   "Spearman_mean_per_storm": 0.35
   },
   {
    "score": "m1",
@@ -84,21 +84,21 @@
   {
    "storm": "2010-06-27",
    "hits": 39.0,
-   "AUC_exposed": 0.83,
+   "AUC_exposed": 0.82,
    "AUC_rain_only": 0.82,
    "AUC_rain_x_size": 0.84,
    "AUC_size": 0.84,
-   "exposed_sum": 15367.87,
+   "exposed_sum": 15936.8,
    "extra_reports": 330.19
   },
   {
    "storm": "2011-08-09",
    "hits": 10.0,
-   "AUC_exposed": 0.71,
+   "AUC_exposed": 0.7,
    "AUC_rain_only": 0.75,
    "AUC_rain_x_size": 0.86,
    "AUC_size": 0.73,
-   "exposed_sum": 1368.96,
+   "exposed_sum": 1454.76,
    "extra_reports": 125.82
   },
   {
@@ -108,27 +108,27 @@
    "AUC_rain_only": 0.98,
    "AUC_rain_x_size": 0.96,
    "AUC_size": 0.84,
-   "exposed_sum": 3821.59,
+   "exposed_sum": 3971.01,
    "extra_reports": 385.0
   },
   {
    "storm": "2012-07-31",
    "hits": 10.0,
-   "AUC_exposed": 0.77,
+   "AUC_exposed": 0.76,
    "AUC_rain_only": 0.83,
    "AUC_rain_x_size": 0.78,
    "AUC_size": 0.72,
-   "exposed_sum": 1946.15,
+   "exposed_sum": 2063.15,
    "extra_reports": 106.92
   },
   {
    "storm": "2012-08-10",
    "hits": 9.0,
-   "AUC_exposed": 0.93,
+   "AUC_exposed": 0.92,
    "AUC_rain_only": 0.9,
    "AUC_rain_x_size": 0.97,
    "AUC_size": 0.84,
-   "exposed_sum": 1206.61,
+   "exposed_sum": 1287.0,
    "extra_reports": 133.56
   },
   {
@@ -138,17 +138,17 @@
    "AUC_rain_only": 0.85,
    "AUC_rain_x_size": 0.86,
    "AUC_size": 0.78,
-   "exposed_sum": 7874.27,
+   "exposed_sum": 8174.87,
    "extra_reports": 301.2
   },
   {
    "storm": "2013-07-07",
    "hits": 88.0,
-   "AUC_exposed": 0.87,
+   "AUC_exposed": 0.88,
    "AUC_rain_only": 0.89,
    "AUC_rain_x_size": 0.85,
    "AUC_size": 0.71,
-   "exposed_sum": 25633.06,
+   "exposed_sum": 26371.95,
    "extra_reports": 4213.39
   },
   {
@@ -158,27 +158,27 @@
    "AUC_rain_only": 0.96,
    "AUC_rain_x_size": 0.91,
    "AUC_size": 0.81,
-   "exposed_sum": 4645.62,
+   "exposed_sum": 4874.8,
    "extra_reports": 330.6
   },
   {
    "storm": "2017-05-05",
    "hits": 14.0,
-   "AUC_exposed": 0.62,
+   "AUC_exposed": 0.61,
    "AUC_rain_only": 0.86,
    "AUC_rain_x_size": 0.87,
    "AUC_size": 0.86,
-   "exposed_sum": 98.43,
+   "exposed_sum": 134.73,
    "extra_reports": 166.03
   },
   {
    "storm": "2018-08-07",
    "hits": 28.0,
-   "AUC_exposed": 0.85,
+   "AUC_exposed": 0.84,
    "AUC_rain_only": 0.84,
    "AUC_rain_x_size": 0.75,
    "AUC_size": 0.56,
-   "exposed_sum": 12287.08,
+   "exposed_sum": 12949.42,
    "extra_reports": 440.68
   },
   {
@@ -188,7 +188,7 @@
    "AUC_rain_only": 0.93,
    "AUC_rain_x_size": 0.88,
    "AUC_size": 0.73,
-   "exposed_sum": 9317.89,
+   "exposed_sum": 9522.44,
    "extra_reports": 205.18
   },
   {
@@ -198,7 +198,7 @@
    "AUC_rain_only": 0.75,
    "AUC_rain_x_size": 0.8,
    "AUC_size": 0.79,
-   "exposed_sum": 19797.2,
+   "exposed_sum": 20491.99,
    "extra_reports": 808.07
   },
   {
@@ -208,7 +208,7 @@
    "AUC_rain_only": 0.96,
    "AUC_rain_x_size": 0.87,
    "AUC_size": 0.7,
-   "exposed_sum": 9752.9,
+   "exposed_sum": 9955.25,
    "extra_reports": 113.85
   },
   {
@@ -218,13 +218,13 @@
    "AUC_rain_only": 0.88,
    "AUC_rain_x_size": 0.84,
    "AUC_size": 0.77,
-   "exposed_sum": 10500.5,
+   "exposed_sum": 10880.44,
    "extra_reports": 283.01
   }
  ],
  "spearman_storm_totals": 0.6615384615384616,
  "per_building_spearman": {
-  "exposed_share": 0.2828225616518964,
+  "exposed_share": 0.26562050354941164,
   "pk60": 0.2965140213120536
  }
 }

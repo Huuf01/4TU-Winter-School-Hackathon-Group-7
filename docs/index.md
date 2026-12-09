@@ -14,3 +14,4 @@ Build an interactive 3D web GIS cloudburst flood simulation and building triage 
 [[api-contract|API contract]]: request/response between flood engine and web viewer (storm, measures, depth, 4-factor triage, KPIs).
 [[citywide-screen|City-wide screen]]: Milestone 0 result: rerun of Kaur 2025 on 14 storms, tests against baselines, candidate study areas, where Area 1 stands, limits.
 [[contribution-tracing|Contribution tracing]]: city-wide, per rain: which roofs, roads and paved areas load the overloaded sewers; tables, run times, check against 311, limits.
+[[drainage-areas|Drainage areas]]: 282 fixed sewer-catchment areas with a source profile each (roofs / roads / other paved / unpaved, density, risk), area types, shortlist of study areas, `POST /trace`.

@@ -9,10 +9,10 @@
  "name": "receivers_downsview_storm2024",
  "receivers": "8269 buildings (FSA M3M M3K M3L)",
  "seconds": {
-  "load_tables": 0.11,
+  "load_tables": 0.13,
   "rain_field": 0.12,
-  "tracing": 0.018,
-  "surface": 0.022
+  "tracing": 0.017,
+  "surface": 0.021
  },
  "rain_mm": {
   "total_median": 91.5,
@@ -28,14 +28,14 @@
  },
  "pipes": {
   "with_capacity": 106571,
-  "overloaded": 14751,
-  "overloaded_share": 0.138,
-  "overloaded_km": 941.8
+  "overloaded": 15423,
+  "overloaded_share": 0.145,
+  "overloaded_km": 993.1
  },
  "buildings": {
   "attached_to_a_pipe": 424959,
-  "on_overloaded_pipes": 1311,
-  "exposed_severity_weighted": 354.6
+  "on_overloaded_pipes": 1328,
+  "exposed_severity_weighted": 356.7
  },
  "contribution_share": {
   "roof": 0.282,
@@ -43,10 +43,10 @@
   "paved": 0.29,
   "perv": 0.251
  },
- "check_sum_of_contributions": 354.6,
+ "check_sum_of_contributions": 356.7,
  "top_source_fsa_roofs": {
   "M3M": 58.6,
-  "M3K": 28.2,
+  "M3K": 28.7,
   "M3L": 12.7,
   "M9N": 0.4,
   "M3J": 0.3,
@@ -55,9 +55,9 @@
   "M3N": 0.0
  },
  "top_receiver_fsa": {
-  "M3M": 205.1,
-  "M3K": 102.6,
-  "M3L": 46.9,
+  "M3M": 205.3,
+  "M3K": 104.3,
+  "M3L": 47.0,
   "M1B": 0.0,
   "M1H": 0.0,
   "M1J": 0.0,
@@ -74,23 +74,23 @@
  "surface": {
   "low_spots": 34203,
   "low_spots_with_buildings": 3597,
-  "low_spots_receiving_water": 14331,
-  "low_spots_full": 5638,
+  "low_spots_receiving_water": 14493,
+  "low_spots_full": 5709,
   "water_on_surface_m3": {
-   "roof": 1005355,
-   "road": 574211,
-   "paved": 1604203,
-   "perv": 1929915
+   "roof": 1026543,
+   "road": 586697,
+   "paved": 1625902,
+   "perv": 1947553
   },
   "buildings_in_low_spots": 330,
-  "exposed_fill_weighted": 79.2,
+  "exposed_fill_weighted": 79.3,
   "contribution_share": {
    "road": 0.092,
    "paved": 0.496,
    "perv": 0.218,
    "roof": 0.194
   },
-  "check_sum_of_contributions": 79.2,
+  "check_sum_of_contributions": 79.3,
   "top_source_fsa_roofs": {
    "M3K": 11.6,
    "M3M": 2.0,
