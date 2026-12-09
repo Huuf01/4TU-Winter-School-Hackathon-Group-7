@@ -27,16 +27,14 @@ All coordinates are EPSG:2952 (metres) unless a field says `_lonlat`. Depths in 
 - `storm`: either `preset_id` (from `data/<area>/storms.json`) or the synthetic parameters, or a preset with overrides. `cell` omitted = uniform rain over the area.
 - `measures[].type`: one of `extensive_green_roof`, `blue_roof`, `blue_green_roof`, `cistern_disconnection` (project brief, Milestone 1). Retention depth per type belongs to the engine's configuration and must carry a source; the contract does not fix numbers.
 
-### Street and open-space interventions (GRO-5)
+### Street and sewer interventions (GRO-5 / GRO-6)
 
-Optional `interventions` next to `measures`; ids are those of `data/<area>/streets.gpkg`, `parks.gpkg` and `sewers.gpkg` (also served as EPSG:4326 GeoJSON at `GET /areas/{area}/layers/{streets|parks|sewers}`). Sizes are optional; the engine's defaults and their sources are in [[flood-engine|Flood engine]].
+Optional `interventions` next to `measures`; ids are those of `data/<area>/streets.gpkg` and `sewers.gpkg` (also served as EPSG:4326 GeoJSON at `GET /areas/{area}/layers/{streets|sewers}`). Sizes are optional; defaults and cost tiers are in [[flood-engine|Flood engine]].
 
 ```json
 "interventions": [
-  {"type": "wadi", "street_id": 1234567, "width_m": 2.0, "depth_m": 0.3},
-  {"type": "retention_pond", "park_id": 41878, "depth_m": 0.65, "area_share": 1.0},
-  {"type": "underground_tank", "street_id": 1234567, "volume_m3": 2000},
-  {"type": "underground_tank", "xy": [311700, 4833300], "volume_m3": 2000},
+  {"type": "green_infiltration_corridor", "street_id": 1234567, "width_m": 2.0, "depth_m": 0.3},
+  {"type": "underground_tank", "pipe_id": "SL1454782", "volume_m3": 2000},
   {"type": "sewer_relief", "pipe_id": "SL1454782", "diameter_mm": 900}
 ]
 ```
@@ -48,7 +46,9 @@ Optional `interventions` next to `measures`; ids are those of `data/<area>/stree
   "run_id": "2026-12-09T18:00:00Z-abc",
   "area": "area1",
   "grid": {"crs": "EPSG:2952", "cell_size_m": 5, "bbox": [310605, 4832560, 312870, 4834015],
-           "max_depth_url": "runs/abc/max_depth.tif", "delta_depth_url": "runs/abc/delta_depth.tif"},
+           "shape": [291, 453],
+           "max_depth_url": "runs/abc/max_depth.tif", "delta_depth_url": "runs/abc/delta_depth.tif",
+           "max_depth_bin_url": "runs/abc/max_depth.bin", "delta_depth_bin_url": "runs/abc/delta_depth.bin"},
   "buildings": [
     {"bldg_id": "TO3DM2025-123456",
      "depth_max_m": 0.42, "depth_mean_m": 0.18,
@@ -67,8 +67,9 @@ Optional `interventions` next to `measures`; ids are those of `data/<area>/stree
 }
 ```
 
-- `pipes` (GRO-5): one entry per sewer pipe, `{"pipe_id", "flow_type", "combined_sewer", "capacity_m3s", "status", "load_ratio", "inlet_ratio"}`. `status`, worst first: `surcharged` (carries more than its full-bore capacity), `inlets_full` (its street inlets ran full, water stays on the street), `high` (≥ 80 % of capacity), `ok`, `not_modelled` (sanitary and overflow pipes, which take no street water).
-- `interventions` (GRO-5): what was placed, with its storage (m³) or added capacity (m³/s) and the number of cells it covers.
+- `pipes` (GRO-5 / GRO-6): one entry per sewer pipe, `{"pipe_id", "flow_type", "combined_sewer", "capacity_m3s", "status", "load_ratio", "inlet_ratio"}`. `status`, worst first: `surcharged` (carries more than its effective capacity), `inlets_full` (its street inlets ran full, water stays on the street), `high` (≥ 80 % of capacity), `ok`, `not_modelled` (sanitary and overflow pipes, which take no street water).
+- `interventions` (GRO-5 / GRO-6): what was placed, with its storage (m³) or added capacity (m³/s), `cost_tier` (`low` | `medium` | `high`), `estimated_cost_cad`, and the number of cells it covers.
+- `kpis.cost_summary` (GRO-6): `{"total_cost_cad", "cost_by_tier": {"low", "medium", "high"}, "count_by_tier", "cost_per_m3_retained_cad"}`.
 - `flood_power_kwh`, `hub_hours` (GRO-8): energy from roof downspout micro-hydro over the storm, and the hours it runs a 150 W local triage hub. Method in [[flood-engine|Flood engine]].
 - `triage_tier`: `Critical | High | Moderate | Low` (project brief, four factors: depth, building use, people displacement, damage).
 - `factors`: each factor normalised to 0–1 so the viewer can explain the tier. How each factor is computed is the engine's decision and is documented there.

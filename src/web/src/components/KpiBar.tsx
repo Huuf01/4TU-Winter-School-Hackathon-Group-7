@@ -1,4 +1,5 @@
 import type { SimulateResponse, ViewMode } from '../types/contract';
+import { formatCad } from '../utils/costCatalog';
 
 interface KpiBarProps {
   baselineResponse: SimulateResponse | null;
@@ -40,6 +41,14 @@ export function KpiBar({
   const deltaHighCrit = formatDelta(delta?.buildings_high_or_critical);
   const deltaDisplaced = formatDelta(delta?.people_displaced_est);
   const deltaPipes = formatDelta(delta?.sewer_overloaded_pipes);
+
+  const totalRetainedM3 = Math.round(
+    (kpis?.runoff_retained_m3 ?? 0) +
+      (kpis?.intervention_storage_m3 ?? 0) +
+      (kpis?.relief_sewer_m3 ?? 0),
+  );
+  const totalCostCad = kpis?.total_cost_cad ?? kpis?.cost_summary?.total_cost_cad ?? 0;
+  const costPerM3 = kpis?.cost_summary?.cost_per_m3_retained_cad;
 
   return (
     <header className="glass-panel top-kpi-bar" data-testid="top-kpi-bar">
@@ -137,10 +146,10 @@ export function KpiBar({
           <div className="kpi-value-row">
             <span
               className="kpi-value"
-              style={{ color: (kpis?.runoff_retained_m3 ?? 0) > 0 ? '#34d399' : '#f8fafc' }}
+              style={{ color: totalRetainedM3 > 0 ? '#34d399' : '#f8fafc' }}
               data-testid="kpi-runoff-retained"
             >
-              {(kpis?.runoff_retained_m3 ?? 0).toLocaleString()} m³
+              {totalRetainedM3.toLocaleString()} m³
             </span>
           </div>
         </div>
@@ -161,6 +170,24 @@ export function KpiBar({
                 data-testid="kpi-delta-pipes"
               >
                 {deltaPipes}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="kpi-item">
+          <span className="kpi-label">Est. Cost (CAD)</span>
+          <div className="kpi-value-row">
+            <span
+              className="kpi-value"
+              style={{ color: totalCostCad > 0 ? '#fcd34d' : '#f8fafc' }}
+              data-testid="kpi-total-cost"
+            >
+              {formatCad(totalCostCad)}
+            </span>
+            {costPerM3 !== null && costPerM3 !== undefined && (
+              <span className="kpi-sub-note" data-testid="kpi-cost-per-m3">
+                ${Math.round(costPerM3).toLocaleString()}/m³
               </span>
             )}
           </div>
