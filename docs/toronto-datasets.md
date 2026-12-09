@@ -19,7 +19,7 @@ How sure we are:
 
 | Dataset | What is in it | Checked |
 |---|---|---|
-| `311-service-requests-customer-initiated` | 311 requests, one ZIP per year 2010–2026 (1–7 MB each). **There is no "basement flooding" type.** Flood-related types include "Sewer Service Line-Blocked", "Sewer main-Backup" and "Catch Basin – Blocked / Flooding". Location is only a **3-character postal area** (83 % of requests) or an intersection. In winter, catch-basin requests peak with snow and ice, not rain. | opened. A search hit (unverified) says the open file holds only part of all 311 requests. |
+| `311-service-requests-customer-initiated` | 311 requests, one ZIP per year 2010–2026 (1–7 MB each). **There is no "basement flooding" type.** Flood-related types include "Sewer Service Line-Blocked", "Sewer main-Backup" and "Catch Basin – Blocked / Flooding". Location is only a **3-character postal area** (83 % of requests) or an intersection. Each request also carries the **ward**: 44 wards in 2010–2017, 25 wards from 2018 (City ward reform). Splitting postal areas by ward gives finer units. In winter, catch-basin requests peak with snow and ice, not rain. | opened. A search hit (unverified) says the open file holds only part of all 311 requests. |
 | `basement-flooding-by-ward` | Basement flooding reports per ward per year, 2005–2023 (status 30 Jun 2023). A second sheet lists approved basement flooding protection subsidies per ward, 2013–2023. XLSX, < 0.1 MB. | opened |
 | `flood-reporting-noted-by-toronto-water-districts` | Flood reports by Toronto Water district. SHP, 0.3 MB. No longer maintained. | catalogue (time span not checked) |
 | `basement-flooding-study-areas` | The City's **67 basement flooding study areas**. Attributes are only an ID (BFA…). GPKG, 0.7 MB. | opened |
@@ -37,7 +37,7 @@ How sure we are:
 
 | Dataset | What is in it | Checked |
 |---|---|---|
-| `3d-massing` | Building volumes. SHP, 81 MB (2025 edition). | catalogue |
+| `3d-massing` | Building volumes. SHP, 81 MB (2025 edition). **Not CityGML** (LoD1, per [awesome-citygml](https://github.com/OloOcki/awesome-citygml)): Shapefile and Esri Multipatch in WGS84, one release per year 2016–2025; AutoCAD/SketchUp tiles via the City's tile locator. | catalogue |
 | `building-permits-green-roofs` | Building permits that include a green roof. CSV, 0.4 MB. | catalogue |
 | `topographic-mapping-impermeable-surface`, `forest-and-land-cover` | Sealed surfaces and land cover (2019/2022) | catalogue |
 | `property-boundaries` | Parcels | catalogue |
