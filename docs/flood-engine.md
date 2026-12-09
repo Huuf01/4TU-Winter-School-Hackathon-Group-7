@@ -49,7 +49,7 @@ An Easter egg, off by default. With `options.gpu_datacenter: true` in the reques
 
 In both historical presets the building floods to about 0.46 m (steam 0.92). The recommended 76 roofs bring it to 0.01 m: no steam, no alert.
 
-The viewer's in-browser surrogate engine applies the same rules to its own building depth, but its roofs lower the depth only to about 0.24 m, so the alert clears only with the live engine (`VITE_API_BASE_URL`).
+The viewer's in-browser surrogate engine applies the same thresholds to its own building depth (it has no ponded volume, so it approximates the boiled-off water as limit × intensity, and it recommends the roofs within 250 m instead of tracing drainage), but its roofs lower the depth only to about 0.24 m, so the alert clears only with the live engine (`VITE_API_BASE_URL`).
 
 ## Known limits
 
@@ -78,7 +78,6 @@ All in `src/flood_engine/config.py`, each with its source or marked ASSUMPTION.
 | Access lost, residents displaced | ≥ 0.3 m | AIDR H1 limit used as a proxy; no loss-of-access source found |
 | Floor area per person | 30.9 m² | City of Toronto, Housing Occupancy Trends 2001–2021: 61.8 m² condo unit ÷ 2 persons |
 | Depth–damage curves | JRC North America | Huizinga, de Moel & Szewczyk 2017 (EUR 28552 EN), read from the os-climate/physrisk transcription: check against the report |
-
 | GPU data centre IT load | 20 MW | ASSUMPTION (GRO-4 Easter egg) |
 | Latent heat of vaporization | 2.257 MJ/kg | physical constant |
 | Full steam plume depth | 0.5 m | ASSUMPTION |

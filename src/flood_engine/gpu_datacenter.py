@@ -90,8 +90,8 @@ def assess(area: Area, run: RunResult) -> dict:
             "title": "Blue Roof + Rack Elevation",
             "measures": s["measures"],
             "rack_elevation_m": math.ceil((depth + g["rack_freeboard_m"]) * 10) / 10,
-            "text": (f"Fit blue roofs on the data centre and roof storage on the {len(s['measures']) - 1} roofs "
-                     f"that drain to it, "
+            "text": (f"Fit a blue roof on the data centre and roof storage (blue roof where the roof allows, else "
+                     f"green roof or cistern) on the {len(s['measures']) - 1} roofs that drain to it, "
                      f"and raise the racks at least {math.ceil((depth + g['rack_freeboard_m']) * 10) / 10:.1f} m "
                      f"above the ground floor ({g['rack_freeboard_m']:.1f} m freeboard over the flood depth)."),
         }

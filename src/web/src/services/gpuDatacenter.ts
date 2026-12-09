@@ -1,8 +1,10 @@
 /**
  * GRO-4 Easter egg: a Liberty Village building plays a local AI / GPU data centre.
  * Off unless the user turns it on. With the live API the engine computes the block
- * (src/flood_engine/gpu_datacenter.py); with the in-browser surrogate the same rules are
- * applied here to the surrogate's building depth.
+ * (src/flood_engine/gpu_datacenter.py); with the in-browser surrogate the same thresholds are
+ * applied here to the surrogate's building depth. Two approximations: the surrogate has no ponded
+ * volume, so boiled-off water = heat limit x intensity; and the roofs within 250 m stand in for the
+ * roofs that drain to the building.
  */
 import type {
   BuildingGeoJsonFeature,

@@ -31,7 +31,7 @@ export function GpuDatacenterPanel({
               <strong>Recommended: {rec.title}</strong>
               <p>{rec.text}</p>
               <button type="button" className="gpu-apply-btn" onClick={onApplyRecommendation}>
-                Apply blue roofs ({rec.measures.length} roofs) and re-run
+                Apply roof storage ({rec.measures.length} roofs) and re-run
               </button>
             </div>
           )}
