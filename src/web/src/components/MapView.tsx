@@ -14,8 +14,9 @@ import type {
 } from '../types/contract';
 import {
   buildHotspotCircleGeoJson,
+  createWaveTileCanvas,
   lonLatToEpsg2952,
-  renderGridToDataUrl,
+  renderGridToCanvas,
 } from '../utils/depthOverlay';
 
 interface MapViewProps {
@@ -30,6 +31,7 @@ interface MapViewProps {
   deltaGrid: DepthGridData | null;
   viewMode: ViewMode;
   showSewerOverlay: boolean;
+  weatherFxEnabled: boolean;
   stagedMeasures: Record<string, MeasureType>;
   stagedStreetCorridors: Record<string, boolean>;
   stagedPipeTanks: Record<string, boolean>;
@@ -76,6 +78,7 @@ export function MapView({
   deltaGrid,
   viewMode,
   showSewerOverlay,
+  weatherFxEnabled,
   stagedMeasures,
   stagedStreetCorridors,
   stagedPipeTanks,
@@ -94,8 +97,26 @@ export function MapView({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const loadedRef = useRef(false);
 
+  // Offscreen canvas for MapLibre `canvas` flood depth source + animated water waves
+  const floodCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const baseFloodCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const waveTileRef = useRef<HTMLCanvasElement | null>(null);
+  if (!floodCanvasRef.current && typeof document !== 'undefined') {
+    const c = document.createElement('canvas');
+    c.width = 1;
+    c.height = 1;
+    floodCanvasRef.current = c;
+  }
+  if (!waveTileRef.current && typeof document !== 'undefined') {
+    waveTileRef.current = createWaveTileCanvas();
+  }
+
   const placingHotspotRef = useRef(placingHotspot);
   placingHotspotRef.current = placingHotspot;
+  const weatherFxRef = useRef(weatherFxEnabled);
+  weatherFxRef.current = weatherFxEnabled;
+  const viewModeRef = useRef(viewMode);
+  viewModeRef.current = viewMode;
   const showSewerOverlayRef = useRef(showSewerOverlay);
   showSewerOverlayRef.current = showSewerOverlay;
   const onSelectBuildingRef = useRef(onSelectBuilding);
@@ -168,19 +189,24 @@ export function MapView({
     };
   }, [sewersGeoJson, activePipeResults, stagedPipeTanks, stagedPipeReliefs]);
 
-  // Compute active raster image URL for flood depth / delta overlay
-  const overlayImageUrl = useMemo(() => {
+  // Build static base flood canvas when active grid or viewMode changes
+  const activeGridInfo = useMemo<{ grid: DepthGridData | null; mode: 'depth' | 'delta' }>(() => {
     if (viewMode === 'delta' && deltaGrid) {
-      return renderGridToDataUrl(deltaGrid, 'delta');
+      return { grid: deltaGrid, mode: 'delta' };
     }
     if (viewMode === 'with_measures' && currentGrid) {
-      return renderGridToDataUrl(currentGrid, 'depth');
+      return { grid: currentGrid, mode: 'depth' };
     }
     if (baselineGrid) {
-      return renderGridToDataUrl(baselineGrid, 'depth');
+      return { grid: baselineGrid, mode: 'depth' };
     }
-    return '';
+    return { grid: null, mode: 'depth' };
   }, [viewMode, baselineGrid, currentGrid, deltaGrid]);
+
+  const baseFloodCanvas = useMemo(() => {
+    if (!activeGridInfo.grid) return null;
+    return renderGridToCanvas(activeGridInfo.grid, activeGridInfo.mode);
+  }, [activeGridInfo]);
 
   const hotspotGeoJson = useMemo(() => {
     if (!syntheticHotspot) return EMPTY_FC;
@@ -197,8 +223,7 @@ export function MapView({
   latestStreetsRef.current = enrichedStreetsGeoJson;
   const latestSewersRef = useRef(enrichedSewersGeoJson);
   latestSewersRef.current = enrichedSewersGeoJson;
-  const latestOverlayUrlRef = useRef(overlayImageUrl);
-  latestOverlayUrlRef.current = overlayImageUrl;
+  baseFloodCanvasRef.current = baseFloodCanvas;
   const latestHotspotRef = useRef(hotspotGeoJson);
   latestHotspotRef.current = hotspotGeoJson;
   const latestSelectedIdRef = useRef(selectedBldgId);
@@ -258,12 +283,18 @@ export function MapView({
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
 
     map.on('load', () => {
-      // 1. Flood depth image overlay draped over Area 1 bbox
+      // 1. Flood depth canvas overlay draped over Area 1 bbox (supports animated water waves)
+      if (baseFloodCanvasRef.current && floodCanvasRef.current) {
+        floodCanvasRef.current.width = baseFloodCanvasRef.current.width;
+        floodCanvasRef.current.height = baseFloodCanvasRef.current.height;
+        const fctx = floodCanvasRef.current.getContext('2d');
+        fctx?.drawImage(baseFloodCanvasRef.current, 0, 0);
+      }
+
       map.addSource('flood-depth-source', {
-        type: 'image',
-        url:
-          latestOverlayUrlRef.current ||
-          'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        type: 'canvas',
+        canvas: floodCanvasRef.current!,
+        animate: true,
         coordinates: [
           [minLon, maxLat],
           [maxLon, maxLat],
@@ -277,8 +308,8 @@ export function MapView({
         type: 'raster',
         source: 'flood-depth-source',
         paint: {
-          'raster-opacity': 0.78,
-          'raster-fade-duration': 150,
+          'raster-opacity': 0.8,
+          'raster-fade-duration': 0,
         },
       });
 
@@ -636,24 +667,81 @@ export function MapView({
     }
   }, [showSewerOverlay]);
 
-  // Update flood depth image overlay
+  // Sync base flood canvas and animate gentle water waves over flooded pixels (~24 fps)
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !loadedRef.current || !overlayImageUrl) return;
-    const source = map.getSource('flood-depth-source') as maplibregl.ImageSource | undefined;
-    if (source) {
-      const [minLon, minLat, maxLon, maxLat] = manifest.lonlat_bbox;
-      source.updateImage({
-        url: overlayImageUrl,
-        coordinates: [
-          [minLon, maxLat],
-          [maxLon, maxLat],
-          [maxLon, minLat],
-          [minLon, minLat],
-        ],
-      });
+    const outCanvas = floodCanvasRef.current;
+    const baseCanvas = baseFloodCanvas;
+    if (!outCanvas || !baseCanvas) return;
+
+    if (outCanvas.width !== baseCanvas.width || outCanvas.height !== baseCanvas.height) {
+      outCanvas.width = baseCanvas.width;
+      outCanvas.height = baseCanvas.height;
     }
-  }, [overlayImageUrl, manifest]);
+
+    const ctx = outCanvas.getContext('2d');
+    if (!ctx) return;
+
+    const drawStatic = () => {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.clearRect(0, 0, outCanvas.width, outCanvas.height);
+      ctx.drawImage(baseCanvas, 0, 0);
+    };
+
+    drawStatic();
+
+    if (!weatherFxEnabled || viewMode === 'delta') {
+      return;
+    }
+
+    const tile = waveTileRef.current;
+    const pattern = tile ? ctx.createPattern(tile, 'repeat') : null;
+    if (!pattern) return;
+
+    let rafId = 0;
+    let lastDraw = 0;
+
+    const tick = (now: number) => {
+      if (now - lastDraw >= 42) {
+        lastDraw = now;
+        const t = now * 0.001;
+
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        ctx.clearRect(0, 0, outCanvas.width, outCanvas.height);
+        ctx.drawImage(baseCanvas, 0, 0);
+
+        // Clip animated wave crests strictly to flooded cells
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = pattern;
+
+        const ox1 = (t * 14) % 128;
+        const oy1 = (t * 8) % 128;
+        ctx.save();
+        ctx.globalAlpha = 0.24;
+        ctx.translate(ox1, oy1);
+        ctx.fillRect(-128, -128, outCanvas.width + 256, outCanvas.height + 256);
+        ctx.restore();
+
+        const ox2 = (-t * 9) % 128;
+        const oy2 = (t * 11) % 128;
+        ctx.save();
+        ctx.globalAlpha = 0.16;
+        ctx.translate(ox2, oy2);
+        ctx.fillRect(-128, -128, outCanvas.width + 256, outCanvas.height + 256);
+        ctx.restore();
+
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(rafId);
+    };
+  }, [baseFloodCanvas, weatherFxEnabled, viewMode]);
 
   // Update selection outline filters
   useEffect(() => {

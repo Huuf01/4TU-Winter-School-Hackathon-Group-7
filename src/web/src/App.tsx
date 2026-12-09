@@ -5,6 +5,7 @@ import { MapView } from './components/MapView';
 import { SewerDetailCard } from './components/SewerDetailCard';
 import { StormControlPanel } from './components/StormControlPanel';
 import { StreetDetailCard } from './components/StreetDetailCard';
+import { WeatherOverlay } from './components/WeatherOverlay';
 import { HISTORICAL_PRESETS } from './services/localSurrogateEngine';
 import { fetchAreaLayer, runSimulation } from './services/simulationApi';
 import type {
@@ -47,6 +48,7 @@ export default function App() {
 
   // Overlay & interventions state
   const [showSewerOverlay, setShowSewerOverlay] = useState<boolean>(false);
+  const [weatherFxEnabled, setWeatherFxEnabled] = useState<boolean>(true);
   const [stagedMeasures, setStagedMeasures] = useState<Record<string, MeasureType>>({});
   const [stagedStreetCorridors, setStagedStreetCorridors] = useState<Record<string, boolean>>({});
   const [stagedPipeTanks, setStagedPipeTanks] = useState<Record<string, boolean>>({});
@@ -457,6 +459,12 @@ export default function App() {
     Object.values(stagedPipeTanks).filter(Boolean).length +
     Object.values(stagedPipeReliefs).filter(Boolean).length;
 
+  const activePreset =
+    HISTORICAL_PRESETS.find((p) => p.id === selectedPresetId) ?? HISTORICAL_PRESETS[0];
+  const activeStormRainMm = stormMode === 'historical' ? activePreset.total_mm : syntheticTotalMm;
+  const activeStormDurationH =
+    stormMode === 'historical' ? activePreset.duration_h : syntheticDurationH;
+
   if (loadError) {
     return (
       <div
@@ -505,6 +513,7 @@ export default function App() {
         deltaGrid={simResult?.deltaGrid ?? null}
         viewMode={viewMode}
         showSewerOverlay={showSewerOverlay}
+        weatherFxEnabled={weatherFxEnabled}
         stagedMeasures={stagedMeasures}
         stagedStreetCorridors={stagedStreetCorridors}
         stagedPipeTanks={stagedPipeTanks}
@@ -524,6 +533,12 @@ export default function App() {
         onPlaceHotspot={handlePlaceHotspot}
       />
 
+      <WeatherOverlay
+        enabled={weatherFxEnabled}
+        rainfallMm={activeStormRainMm}
+        durationH={activeStormDurationH}
+      />
+
       <StormControlPanel
         stormMode={stormMode}
         selectedPresetId={selectedPresetId}
@@ -535,6 +550,7 @@ export default function App() {
         syntheticRadiusM={syntheticRadiusM}
         placingHotspot={placingHotspot}
         showSewerOverlay={showSewerOverlay}
+        weatherFxEnabled={weatherFxEnabled}
         overloadedPipeCount={activeKpis?.sewer_overloaded_pipes ?? 0}
         surchargedPipeCount={activeKpis?.sewer_surcharged_pipes ?? 0}
         stagedMeasures={stagedMeasures}
@@ -559,6 +575,7 @@ export default function App() {
         onChangeSyntheticRadiusM={setSyntheticRadiusM}
         onTogglePlacingHotspot={() => setPlacingHotspot((p) => !p)}
         onToggleSewerOverlay={() => setShowSewerOverlay((v) => !v)}
+        onToggleWeatherFx={() => setWeatherFxEnabled((v) => !v)}
         onAutoSelectTopFlooded={handleAutoSelectTopFlooded}
         onClearMeasures={handleClearMeasures}
         onRerunSimulation={() =>

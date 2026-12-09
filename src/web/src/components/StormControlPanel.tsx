@@ -1,4 +1,5 @@
 import {
+  CloudLightning,
   CloudRain,
   Crosshair,
   Layers,
@@ -38,6 +39,7 @@ interface StormControlPanelProps {
   syntheticRadiusM: number;
   placingHotspot: boolean;
   showSewerOverlay: boolean;
+  weatherFxEnabled: boolean;
   overloadedPipeCount: number;
   surchargedPipeCount: number;
   stagedMeasures: Record<string, MeasureType>;
@@ -59,6 +61,7 @@ interface StormControlPanelProps {
   onChangeSyntheticRadiusM: (val: number) => void;
   onTogglePlacingHotspot: () => void;
   onToggleSewerOverlay: () => void;
+  onToggleWeatherFx: () => void;
   onAutoSelectTopFlooded: () => void;
   onClearMeasures: () => void;
   onRerunSimulation: () => void;
@@ -75,6 +78,7 @@ export function StormControlPanel({
   syntheticRadiusM,
   placingHotspot,
   showSewerOverlay,
+  weatherFxEnabled,
   overloadedPipeCount,
   surchargedPipeCount,
   stagedMeasures,
@@ -96,6 +100,7 @@ export function StormControlPanel({
   onChangeSyntheticRadiusM,
   onTogglePlacingHotspot,
   onToggleSewerOverlay,
+  onToggleWeatherFx,
   onAutoSelectTopFlooded,
   onClearMeasures,
   onRerunSimulation,
@@ -188,7 +193,7 @@ export function StormControlPanel({
               onClick={() => onChangeStormMode('historical')}
               data-testid="tab-historical"
             >
-              Historical Presets
+              Historical Storms
             </button>
             <button
               type="button"
@@ -350,6 +355,15 @@ export function StormControlPanel({
             >
               <Layers size={14} />
               {showSewerOverlay ? 'Sewer Overlay: ON' : 'Show Sewer Surcharge Overlay'}
+            </button>
+            <button
+              type="button"
+              className={`btn ${weatherFxEnabled ? 'btn-weather-active' : 'btn-secondary'}`}
+              onClick={onToggleWeatherFx}
+              data-testid="toggle-weather-fx-btn"
+            >
+              <CloudLightning size={14} />
+              {weatherFxEnabled ? 'Storm Clouds, Rain & Waves: ON' : 'Storm & Water FX: OFF'}
             </button>
             <p style={{ margin: 0, fontSize: 11, color: '#94a3b8' }}>
               {showSewerOverlay

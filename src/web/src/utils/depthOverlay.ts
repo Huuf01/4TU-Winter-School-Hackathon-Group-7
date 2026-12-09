@@ -117,18 +117,17 @@ function deltaToRgba(deltaM: number): [number, number, number, number] {
 }
 
 /**
- * Renders a depth or delta grid (row 0 = north/top, col 0 = west/left) into a PNG data URL
- * suitable for a MapLibre `image` source.
+ * Renders a depth or delta grid (row 0 = north/top, col 0 = west/left) into an offscreen HTMLCanvasElement.
  */
-export function renderGridToDataUrl(
+export function renderGridToCanvas(
   grid: DepthGridData,
   mode: 'depth' | 'delta',
-): string {
+): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = grid.width;
   canvas.height = grid.height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return '';
+  if (!ctx) return canvas;
 
   const img = ctx.createImageData(grid.width, grid.height);
   const { data } = img;
@@ -145,5 +144,68 @@ export function renderGridToDataUrl(
   }
 
   ctx.putImageData(img, 0, 0);
-  return canvas.toDataURL('image/png');
+  return canvas;
+}
+
+/**
+ * Creates a seamless 128x128 translucent wave/caustic crest tile for animated floodwater shimmer.
+ */
+export function createWaveTileCanvas(): HTMLCanvasElement {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  ctx.clearRect(0, 0, size, size);
+  ctx.lineCap = 'round';
+
+  // Soft diagonal wave crests + subtle caustic highlights (wraps seamlessly at 128px)
+  const strokes = [
+    { x0: -16, y0: 24, x1: 48, y1: 10, w: 2.2, alpha: 0.48 },
+    { x0: 44, y0: 46, x1: 112, y1: 30, w: 2.0, alpha: 0.42 },
+    { x0: 104, y0: 24, x1: 168, y1: 10, w: 2.2, alpha: 0.48 },
+    { x0: 10, y0: 84, x1: 74, y1: 72, w: 2.4, alpha: 0.5 },
+    { x0: 76, y0: 106, x1: 142, y1: 92, w: 2.0, alpha: 0.42 },
+    { x0: -52, y0: 106, x1: 14, y1: 92, w: 2.0, alpha: 0.42 },
+  ];
+
+  for (const s of strokes) {
+    ctx.strokeStyle = `rgba(224, 242, 254, ${s.alpha})`;
+    ctx.lineWidth = s.w;
+    ctx.beginPath();
+    ctx.moveTo(s.x0, s.y0);
+    ctx.quadraticCurveTo((s.x0 + s.x1) * 0.5, s.y0 - 7, s.x1, s.y1);
+    ctx.stroke();
+  }
+
+  const sparkles = [
+    [22, 54, 9],
+    [88, 18, 8],
+    [106, 74, 10],
+    [48, 114, 8],
+  ];
+  for (const [cx, cy, r] of sparkles) {
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, 'rgba(186, 230, 253, 0.35)');
+    g.addColorStop(1, 'rgba(186, 230, 253, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  return canvas;
+}
+
+/**
+ * Renders a depth or delta grid (row 0 = north/top, col 0 = west/left) into a PNG data URL
+ * suitable for a MapLibre `image` source.
+ */
+export function renderGridToDataUrl(
+  grid: DepthGridData,
+  mode: 'depth' | 'delta',
+): string {
+  return renderGridToCanvas(grid, mode).toDataURL('image/png');
 }
