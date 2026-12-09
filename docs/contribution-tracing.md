@@ -5,16 +5,17 @@ Answers, for the whole city and any rain: **whose water loads the overloaded sew
 ## In short
 
 - **It is a calculation, not a trained model.** The "who drains to whom" part does not depend on the rain and is computed once (pipes 15 s, surface 32 s). The per-rain part is arithmetic on those tables: **about 0.03 s for the pipe route and 0.04 s for the surface route, for the whole city**, plus 0.2–0.4 s to load the tables and build the rain field. It can run inside the web application on every storm the planner sets.
-- **Pipe-network check:** Toronto's `sewer-gravity-mains` file works as a one-way graph. All 166,558 pipes name their upstream and downstream node; where both inverts are given (92 %), they agree with that direction in 99.3 %. Of the 107,399 storm, combined and overflow pipes, 93.4 % continue into another pipe; the rest end at trunk connections (4,406), outfalls (1,828) or dead ends (754).
-- **Check against 311, without any training:** per unit (postal area × ward) and storm, "buildings on overloaded pipes" separates hit from not-hit units with AUC 0.875 over all 14 storms (trained rain-only model of the screen: 0.852; the full screen model: 0.865). Per building, with size taken out, it is no better than the rain alone (rank correlation 0.28 against 0.30). So the pipe model is a plausible, untrained stand-in for "where it backs up", **not a proven one**.
-- **Two routes.** Through the pipes (main route: the reports are sewer backups) and over the surface (what does not fit into the pipes runs downhill into low spots). The surface route finds far fewer exposed buildings (about 1,600 against 20,000 for 16 July 2024) and adds nothing to the 311 check.
+- **Pipe-network check:** Toronto's `sewer-gravity-mains` file works as a one-way graph. All 166,558 pipes name their upstream and downstream node; where both inverts are given (92 %), they agree with that direction in 99.3 %. Of the 107,399 storm, combined and overflow pipes, 97.4 % continue into another pipe: 93.4 % through a shared maintenance hole and 4,285 through a junction between maintenance holes (see Method). The network ends at 1,826 outfalls, 637 maintenance holes (642 ends lie on a trunk sewer) and 334 other nodes.
+- **Check against 311, without any training:** per unit (postal area × ward) and storm, "buildings on overloaded pipes" separates hit from not-hit units with AUC 0.874 over all 14 storms (trained rain-only model of the screen: 0.852; the full screen model: 0.865). Per building, with size taken out, it is no better than the rain alone (rank correlation 0.27 against 0.30). So the pipe model is a plausible, untrained stand-in for "where it backs up", **not a proven one**.
+- **Two routes.** Through the pipes (main route: the reports are sewer backups) and over the surface (what does not fit into the pipes runs downhill into low spots). The surface route finds far fewer exposed buildings (about 1,700 against 21,000 for 16 July 2024) and adds nothing to the 311 check.
+- **Per area, not city-wide:** the shares of roofs, roads and ground differ strongly between parts of the city. Read them per drainage area in [[drainage-areas|Drainage areas]]; the city-wide rows below are reference lines.
 - **What it gives the planner:** a ranked list of contributing roofs (with coordinates), contributions of road, other paved and unpaved ground per pipe, and the exposed buildings per pipe, for all receivers or for a chosen receiving area.
 
 ## Method
 
 **Once (`network.py`)**
 
-1. **Graph.** Storm and combined pipes take street water (same rule as the flood engine); CSO/SCSO overflow pipes carry it on. Each pipe points to the main pipe leaving its downstream node. Where several leave (3,161 nodes), flow is not split: a non-overflow pipe is preferred, then the same flow type, then the largest diameter. 16 loops (data errors) are cut.
+1. **Graph.** Storm and combined pipes take street water (same rule as the flood engine); CSO/SCSO overflow pipes carry it on. Each pipe points to the main pipe leaving its downstream node. Where several leave (3,161 nodes), flow is not split: a non-overflow pipe is preferred, then the same flow type, then the largest diameter. **Junctions between maintenance holes (added in GRO-12):** 4,406 pipes end at a node of type "CN" where no pipe starts. They were first read as trunk connections. Measured on the file, 4,209 of the 7,081 pipes without a next pipe end within 0.01 m of another street-water pipe, between its two maintenance holes; such a pipe is now linked to the pipe it ends on (tolerance 0.1 m, 4,285 links). 17 loops (data errors) are cut.
 2. **Capacity.** Full-bore Manning from diameter and invert slope, as in the flood engine. Slope measured for 95,336 pipes, set to the minimum for 1,962, to the median (0.85 %) for 10,101 without inverts. 828 pipes without diameter have no capacity and never count as overloaded.
 3. **Subcatchments.** Every 10 m cell goes to the nearest storm or combined pipe within 150 m; Land Cover 2018 gives its road, other paved and unpaved area. Every building (3D Massing footprint = roof area) goes to the pipe of its cell: 424,959 of 428,181 buildings (99.2 %) are attached.
 
@@ -53,7 +54,7 @@ Coordinates are EPSG:2952. Output goes to `data/citywide/tracing/runs/<name>/`. 
 
 | File | Content |
 |---|---|
-| `tracing/network.npz` | the tables. Per pipe: `asset`, `ft`, `nxt` (index of the next pipe, −1 at an end), `level`, `intake`, `cap_m3s`, `d_mm`, `slope`, `len_m`, `px`, `py`, areas `a_roof`, `a_road`, `a_paved`, `a_perv` (m²), `n_bld`. Per building: `bx`, `by`, `bfp` (roof m²), `batom` (unit piece of the screen), `bpipe` (index of its pipe, −1 if none) |
+| `tracing/network.npz` | the tables. Per pipe: `asset`, `ft`, `ds` (downstream node), `nxt` (index of the next pipe, −1 at an end), `level`, `intake`, `cap_m3s`, `d_mm`, `slope`, `len_m`, `px`, `py` (centre), `sx`, `sy`, `ex`, `ey` (upstream and downstream end), areas `a_roof`, `a_road`, `a_paved`, `a_perv` (m²), `n_bld`. Per building: `bx`, `by`, `bfp` (roof m²), `batom` (unit piece of the screen), `bpipe` (index of its pipe, −1 if none) |
 | `tracing/surface.npz` | surface tables. Per low spot: `dep_vol` (m³), `dep_ncell`, `dep_nbld`, `dep_x`, `dep_y`. Per pair: `pair_pipe` (−1 = no pipe), `pair_dep`, `pair_road`, `pair_paved`, `pair_perv` (m²). Per building: `b_dep` (low spot it stands in, −1 if none), `b_reach` (low spot its roof water reaches), `b_depth` (fill at the building, m) |
 | `tracing/validation_311.json` | the check against 311 |
 | `tracing/runs/<name>/summary.json` | rain, runoff by surface type, overloaded pipes, exposed buildings, contribution shares, top source and receiver postal areas, run times, assumptions |
@@ -67,22 +68,22 @@ Not in the repo: the pipe geometry `pipes.gpkg` (30 MB), `subcatchment_10m.tif` 
 
 | Run | Overloaded pipes | Buildings on them | Exposed (severity-weighted) | Contribution by roofs / roads / other paved / unpaved |
 |---|---|---|---|---|
-| 16 July 2024, from gauges | 14,751 (13.8 %) | 66,582 | 20,014 | 30 / 14 / 29 / 28 % |
-| 8 July 2013, from gauges | 16,843 (15.8 %) | 76,890 | 25,802 | 31 / 14 / 30 / 25 % |
-| Block rain 80 mm in 120 min, city-wide | 18,624 (17.5 %) | 85,772 | 26,292 | 30 / 14 / 30 / 26 % |
-| Cell over Downtown West, 80 mm in 120 min | 1,671 (1.6 %) | 4,924 | 1,799 | 42 / 14 / 33 / 12 % |
-| Receivers = Area 1 only, storm of 8 July 2013 | – | 537 | 216 | 43 / 12 / 36 / 9 % |
-| Receivers = M3M, M3K, M3L (Downsview), storm of 16 July 2024 | – | 1,311 | 355 | 28 / 18 / 29 / 25 % |
+| 16 July 2024, from gauges | 15,423 (14.5 %) | 68,473 | 20,721 | 30 / 14 / 29 / 27 % |
+| 8 July 2013, from gauges | 17,536 (16.5 %) | 78,977 | 26,552 | 31 / 14 / 30 / 24 % |
+| Block rain 80 mm in 120 min, city-wide | 19,317 (18.1 %) | 87,997 | 27,107 | 30 / 14 / 30 / 25 % |
+| Cell over Downtown West, 80 mm in 120 min | 1,846 (1.7 %) | 5,304 | 1,973 | 42 / 14 / 33 / 12 % |
+| Receivers = Area 1 only, storm of 8 July 2013 | – | 573 | 239 | 42 / 12 / 37 / 9 % |
+| Receivers = M3M, M3K, M3L (Downsview), storm of 16 July 2024 | – | 1,328 | 357 | 28 / 18 / 29 / 25 % |
 
 Surface route in the same runs (exposed = buildings in low spots × how full the low spot gets):
 
 | Run | Water left on the surface | Low spots full | Exposed buildings | Contribution by roofs / roads / other paved / unpaved |
 |---|---|---|---|---|
-| 16 July 2024 | 5.1 million m³ | 5,638 | 1,586 | 34 / 14 / 33 / 20 % |
-| 8 July 2013 | 4.0 million m³ | 4,115 | 1,383 | 35 / 14 / 34 / 18 % |
-| Block rain 80 mm in 120 min | 5.2 million m³ | 6,020 | 1,655 | 33 / 14 / 34 / 19 % |
-| Cell over Downtown West | 0.33 million m³ | 324 | 152 | 45 / 13 / 35 / 8 % |
-| Receivers = Area 1 only, 8 July 2013 | – | – | 19 (of 117 buildings in low spots) | 37 / 21 / 28 / 15 % |
+| 16 July 2024 | 5.2 million m³ | 5,709 | 1,663 | 34 / 14 / 33 / 19 % |
+| 8 July 2013 | 4.0 million m³ | 4,174 | 1,448 | 35 / 14 / 34 / 17 % |
+| Block rain 80 mm in 120 min | 5.2 million m³ | 6,096 | 1,726 | 34 / 14 / 34 / 18 % |
+| Cell over Downtown West | 0.34 million m³ | 336 | 166 | 44 / 14 / 34 / 8 % |
+| Receivers = Area 1 only, 8 July 2013 | – | – | 21 (of 117 buildings in low spots) | 35 / 21 / 28 / 15 % |
 | Receivers = Downsview, 16 July 2024 | – | – | 79 (of 330) | 19 / 9 / 50 / 22 % |
 
 For Area 1 the contributing roofs lie mostly inside M5V, M6K and M6J, with a tail several kilometres to the north along the combined sewers (map in the run folder).
@@ -93,17 +94,17 @@ For Area 1 the contributing roofs lie mostly inside M5V, M6K and M6J, with a tai
 
 | Score per unit | AUC, all pairs | AUC, mean per storm | AUC, worst storm |
 |---|---|---|---|
-| **Exposed buildings (this model, no training)** | 0.875 | 0.860 | 0.62 |
-| Surface route: buildings in low spots that fill (no training) | 0.849 | 0.815 | 0.62 |
-| Pipes plus surface | 0.875 | 0.859 | 0.66 |
+| **Exposed buildings (this model, no training)** | 0.874 | 0.856 | 0.61 |
+| Surface route: buildings in low spots that fill (no training) | 0.848 | 0.812 | 0.62 |
+| Pipes plus surface | 0.874 | 0.855 | 0.64 |
 | Screen model, storm held out | 0.865 | 0.884 | 0.76 |
 | Rain-only model, storm held out | 0.852 | 0.872 | 0.75 |
 | Wettest 60 min × buildings (no training) | 0.847 | 0.859 | 0.75 |
 | Buildings only | 0.721 | 0.763 | 0.56 |
 
-- Best storm for the pipe model: 16 July 2024 (0.92 against 0.75 for rain only). Worst: 5 May 2017 (0.62), a long, low-intensity rain in which almost no pipe is overloaded.
+- Best storm for the pipe model: 16 July 2024 (0.92 against 0.75 for rain only). Worst: 5 May 2017 (0.61), a long, low-intensity rain in which almost no pipe is overloaded.
 - Across storms, the city-wide sum of exposed buildings follows the number of extra reports with a rank correlation of 0.66.
-- Per building (extra reports per building against the exposed share), the mean rank correlation per storm is 0.28; for the wettest 60 min alone it is 0.30.
+- Per building (extra reports per building against the exposed share), the mean rank correlation per storm is 0.27; for the wettest 60 min alone it is 0.30.
 
 ## Known limits
 
@@ -123,6 +124,7 @@ For Area 1 the contributing roofs lie mostly inside M5V, M6K and M6J, with a tai
 | Curve numbers | 98 roofs/paved, 74 unpaved | `flood_engine/config.py` (TR-55 Table 2-2a; soil group C assumed there) |
 | Pipes that take street water | Storm, Combined | `flood_engine/config.py` |
 | Largest distance from ground to its pipe | 150 m | proposal |
+| Pipe end counts as a junction on another pipe | within 0.1 m | measured on the file: 4,209 of 7,081 loose ends within 0.01 m, 4,301 within 0.1 m |
 | Low spot from | 0.10 m of fill | `flood_engine/config.py` `FLOODED_DEPTH_M` (an assumption there) |
 | Peak window | wettest 60 min | proposal |
 | Rain interpolation | inverse distance, power 2 | as in the screen (proposal there) |

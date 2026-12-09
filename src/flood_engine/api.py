@@ -21,6 +21,8 @@ engine = Engine()
 RUNS_DIR.mkdir(exist_ok=True)
 app.mount("/runs", StaticFiles(directory=RUNS_DIR), name="runs")
 app.mount("/data", StaticFiles(directory=REPO / "data"), name="data")
+from drainage_areas.api import router as drainage_router  # noqa: E402  /trace and /drainage-areas live in src/drainage_areas/
+app.include_router(drainage_router)
 
 
 @app.on_event("startup")

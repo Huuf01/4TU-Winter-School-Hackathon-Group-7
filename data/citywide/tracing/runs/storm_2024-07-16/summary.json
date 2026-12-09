@@ -9,10 +9,10 @@
  "name": "storm_2024-07-16",
  "receivers": "all buildings",
  "seconds": {
-  "load_tables": 0.15,
-  "rain_field": 0.2,
-  "tracing": 0.027,
-  "surface": 0.036
+  "load_tables": 0.17,
+  "rain_field": 0.18,
+  "tracing": 0.024,
+  "surface": 0.032
  },
  "rain_mm": {
   "total_median": 91.5,
@@ -28,41 +28,41 @@
  },
  "pipes": {
   "with_capacity": 106571,
-  "overloaded": 14751,
-  "overloaded_share": 0.138,
-  "overloaded_km": 941.8
+  "overloaded": 15423,
+  "overloaded_share": 0.145,
+  "overloaded_km": 993.1
  },
  "buildings": {
   "attached_to_a_pipe": 424959,
-  "on_overloaded_pipes": 66582,
-  "exposed_severity_weighted": 20013.5
+  "on_overloaded_pipes": 68473,
+  "exposed_severity_weighted": 20720.8
  },
  "contribution_share": {
-  "roof": 0.298,
+  "roof": 0.3,
   "road": 0.138,
-  "paved": 0.289,
-  "perv": 0.275
+  "paved": 0.29,
+  "perv": 0.272
  },
- "check_sum_of_contributions": 20013.5,
+ "check_sum_of_contributions": 20720.8,
  "top_source_fsa_roofs": {
-  "M1R": 179.2,
-  "M6N": 173.8,
-  "M4G": 164.2,
-  "M9B": 159.2,
-  "M9A": 158.3,
-  "M8V": 157.3,
-  "M6E": 155.9,
-  "M8Y": 155.4
+  "M1R": 181.0,
+  "M6N": 177.3,
+  "M4G": 166.0,
+  "M6E": 164.4,
+  "M9B": 160.0,
+  "M9A": 158.4,
+  "M8V": 157.8,
+  "M8Y": 155.7
  },
  "top_receiver_fsa": {
-  "M6N": 665.9,
-  "M9A": 629.5,
-  "M1R": 626.3,
-  "M4G": 597.3,
-  "M4B": 595.2,
-  "M9B": 585.1,
-  "M8Y": 573.7,
-  "M6E": 553.3
+  "M6N": 682.3,
+  "M1R": 632.8,
+  "M9A": 631.2,
+  "M4B": 624.7,
+  "M4G": 603.6,
+  "M9B": 587.2,
+  "M8Y": 574.4,
+  "M6E": 560.6
  },
  "assumptions": [
   "nearest storm/combined pipe takes the water of every roof and surface within 150 m",
@@ -74,32 +74,32 @@
  "surface": {
   "low_spots": 34203,
   "low_spots_with_buildings": 3597,
-  "low_spots_receiving_water": 14331,
-  "low_spots_full": 5638,
+  "low_spots_receiving_water": 14493,
+  "low_spots_full": 5709,
   "water_on_surface_m3": {
-   "roof": 1005355,
-   "road": 574211,
-   "paved": 1604203,
-   "perv": 1929915
+   "roof": 1026543,
+   "road": 586697,
+   "paved": 1625902,
+   "perv": 1947553
   },
   "buildings_in_low_spots": 17552,
-  "exposed_fill_weighted": 1586.0,
+  "exposed_fill_weighted": 1662.6,
   "contribution_share": {
-   "road": 0.135,
-   "paved": 0.332,
-   "perv": 0.197,
-   "roof": 0.336
+   "road": 0.138,
+   "paved": 0.328,
+   "perv": 0.194,
+   "roof": 0.34
   },
-  "check_sum_of_contributions": 1586.0,
+  "check_sum_of_contributions": 1662.6,
   "top_source_fsa_roofs": {
-   "M4M": 20.1,
-   "M6M": 19.3,
-   "M6E": 18.8,
-   "M5G": 16.0,
+   "M4M": 20.9,
+   "M6M": 19.6,
+   "M6E": 19.5,
+   "M5G": 16.1,
+   "M5V": 15.6,
    "M6N": 15.3,
-   "M5V": 14.5,
    "M9C": 14.2,
-   "M6B": 12.9
+   "M6B": 13.4
   },
   "assumptions": [
    "the share that does not fit into a pipe stays on the surface of that pipe's subcatchment",

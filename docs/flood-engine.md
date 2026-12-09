@@ -80,9 +80,9 @@ The area box is cut out of a larger sewer network. Water from outside reaches it
 
 **How the inflow is found** (`flood_engine/upstream.py`, `contribution_tracing/trace.boundary_inflows`):
 
-1. The tracing network and `sewers.gpkg` use the same Toronto asset id, so the box is the set of area pipe ids. Area 1 has 57 outside pipes draining into 44 pipes inside, all combined sewers.
+1. The tracing network and `sewers.gpkg` use the same Toronto asset id, so the box is the set of area pipe ids. Area 1 has 67 outside pipes draining into 46 pipes inside (29 combined, 11 storm, 6 SCSO); 4,761 city pipes lie upstream of the box. Before the junction fix in the tracing network (GRO-12, [[contribution-tracing|Contribution tracing]] step 1) it was 57 into 44, with 1,962 pipes upstream.
 2. The engine's own rain rule (same gauges, synthetic cell or total) is evaluated at every city pipe upstream of the box, and the tracing gives the wettest-hour peak (m³/s) and the runoff volume (m³) arriving at each entering pipe.
-3. Both are capped at what the entering pipe can carry (full-bore capacity; the volume over duration × hyetograph factor, as for every pipe here). The tracing adds the peaks of everything upstream without travel time, so uncapped peaks are often several times a pipe's capacity (SL1455941: 34 m³/s arriving, 4.4 m³/s through the entering pipe in July 2013). What does not fit stays upstream, outside the box.
+3. Both are capped at what the entering pipe can carry (full-bore capacity; the volume over duration × hyetograph factor, as for every pipe here). The tracing adds the peaks of everything upstream without travel time, so uncapped peaks are often several times a pipe's capacity (SL1455941: 85 m³/s arriving, 4.4 m³/s through the entering pipe in July 2013). What does not fit stays upstream, outside the box.
 
 **How the engine routes it** (`engine.apply_boundary_inflows`):
 
@@ -95,8 +95,10 @@ The area box is cut out of a larger sewer network. Water from outside reaches it
 
 | Storm | Inflow (m³) | Comes up at inlets (m³) | Flooded area (ha) | Critical + High | Overloaded pipes |
 |---|---|---|---|---|---|
-| 8 July 2013 | 109,000 | 18,300 | 13.8 → 14.5 | 288 → 295 | 65 → 113 |
-| 16 July 2024 | 171,000 | 29,700 | 15.7 → 16.3 | 320 → 327 | 58 → 102 |
+| 8 July 2013 | 197,000 | 18,650 | 13.8 → 14.5 | 288 → 295 | 65 → 116 |
+| 16 July 2024 | 301,000 | 30,300 | 15.7 → 16.3 | 320 → 327 | 58 → 106 |
+
+Numbers recomputed in GRO-12 with the junction-fixed network. With the network before the fix the inflow was 109,000 and 171,000 m³, the water coming up 18,300 and 29,700 m³, the overloaded pipes 113 and 102; flooded area and Critical + High did not change.
 
 A run with inflow takes about 0.3–1 s on a warm engine (under 2 s in every test); the first one in a process adds about 2 s to load the city network.
 

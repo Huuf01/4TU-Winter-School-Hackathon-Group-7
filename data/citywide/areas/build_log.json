@@ -1,0 +1,95 @@
+{
+ "parameters": {
+  "TARGET_KM2": 2.0,
+  "MIN_KM2": 1.0,
+  "MAX_KM2": 4.0,
+  "TRUNK_TOL_M": 5.0,
+  "SIMPLIFY_M": 10.0
+ },
+ "network": {
+  "pipes": 107399,
+  "ends": 2797,
+  "ends_by_node_type": {
+   "OF": 1826,
+   "MH": 637,
+   "CN": 266,
+   "JP": 41,
+   "CO": 15,
+   "CB": 9,
+   "SW": 2,
+   "TN": 1
+  },
+  "ground_assigned_km2": 572.9,
+  "tree_km2_quantiles_25_50_75_90_99_max": [
+   0.019,
+   0.068,
+   0.196,
+   0.491,
+   1.993,
+   8.553
+  ],
+  "trees_at_least_target": 28,
+  "ground_share_in_those": 0.171
+ },
+ "trunk": {
+  "trunk_pipes": 3211,
+  "named_trunk_sewers": 90,
+  "ends_within_m": {
+   "0.01": 115,
+   "1": 642,
+   "5": 705,
+   "10": 791,
+   "25": 1031
+  }
+ },
+ "blocks": {
+  "blocks": 2827,
+  "from_cuts": 35,
+  "leftover_or_small_tree": 2792,
+  "without_ground": 61,
+  "below_min": 2695,
+  "largest_cut_block_km2": 3.74
+ },
+ "merging": {
+  "same_tree": 10,
+  "same_trunk": 536,
+  "border_only": 1938,
+  "no_neighbour": 5,
+  "neighbours_too_large": 0
+ },
+ "areas": {
+  "areas": 282,
+  "km2_min_q10_median_q90_max": [
+   0.07,
+   1.14,
+   1.9,
+   3.33,
+   3.94
+  ],
+  "below_min": 5,
+  "ground_in_areas_below_min_km2": 1.0,
+  "above_max": 0,
+  "in_one_piece": 204,
+  "largest_part_share_median": 1.0,
+  "neighbourhoods_used": 130,
+  "neighbourhood_share_median": 0.7415,
+  "by_end": {
+   "outfall": 223,
+   "trunk sewer": 55,
+   "other end": 4
+  },
+  "with_upstream_areas": 21
+ },
+ "cross_check_study_areas": {
+  "study_areas": 67,
+  "areas_with_90pct_in_one_study_area": 98,
+  "areas_with_50pct_in_one_study_area": 261,
+  "share_of_area_in_its_main_study_area_median": 0.815,
+  "ground_weighted_share_in_main_study_area": 0.783,
+  "drainage_areas_per_study_area_median_max": [
+   3.5,
+   16
+  ]
+ },
+ "seconds": 41
+}
