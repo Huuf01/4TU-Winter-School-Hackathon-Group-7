@@ -1,0 +1,77 @@
+# Flood engine
+
+The Python cloudburst engine behind `POST /simulate` ([[api-contract|API contract]]), built in GRO-2. Code: `src/flood_engine/`. Parameters and their sources: `src/flood_engine/config.py`. It reads an area bundle ([[data-layer|Data layer]]).
+
+## Run it
+
+```bash
+python -m venv .venv && .venv/Scripts/pip install -r requirements-data.txt -r requirements-engine.txt
+.venv/Scripts/python -m pytest                                   # tests
+.venv/Scripts/uvicorn --app-dir src flood_engine.api:app --port 8000
+```
+
+Loading `area1` takes a few seconds (the drainage structure is built once); after that, one `/simulate` call takes well under 2 s, including the baseline run used for the before/after comparison. Depth grids are written to `runs/<run_id>/` (gitignored) and served at `/runs/...`.
+
+## Method
+
+A **static volume model** on the 5 m grid: it answers "where does the storm's water end up", not "how fast does it get there".
+
+1. **Terrain**: the bundle's DEM with every building footprint raised to its roof level. Water runs around buildings; rain on a roof drains onto the ground next to it.
+2. **Drainage tree**: a priority flood (Barnes, Lehman & Mulla 2014, *Computers & Geosciences* 62:117–127, [doi:10.1016/j.cageo.2013.04.024](https://doi.org/10.1016/j.cageo.2013.04.024)) from the area edge gives each cell a receiver and a spill level. Connected cells below their spill level form a **depression**, with a storage volume.
+3. **Rain**: synthetic storms are uniform or a Gaussian storm cell (`radius_m` = 2σ), optionally moving along a track (the footprint averaged over the event). Historical presets interpolate the gauge totals in `storms.json` (inverse distance, 6 nearest gauges).
+4. **Losses and roofs**: SCS curve-number runoff (USDA-SCS 1986, TR-55, Table 2-2a): CN 98 on the paved share of each cell and on roofs, CN 74 on the pervious share (open space, good condition, soil group C: an assumption, the bundle has no soil data). On roofs, the storage of existing green roofs and of the requested measures holds runoff back.
+5. **Routing**: runoff is passed down the tree, upstream first. Sewer inlets on the way take water up to their pipe's capacity over the storm. A depression keeps what fits (its water level found by bisection); the rest spills on. Water reaching the edge leaves the area.
+6. **Sewer capacity**: full-bore Manning capacity per pipe from diameter and slope (from the inverts). Only `Storm` and `Combined` pipes take street water; a pipe's **intake** is its capacity minus that of the pipes feeding its upstream manhole, spread over the 5 m cells it runs under. Intake volume = intake × duration × a hyetograph factor (with a peaked storm, a pipe cannot take the peak). A pipe is **overloaded** when its inlets ran full. `options.sewer_capacity: false` spreads the same network total evenly over the area instead.
+7. **Triage**: per building, the deepest and mean water in the ring of cells around it, then the four factors and the tier (below).
+
+## Triage
+
+Factors, each 0–1 (contract `factors`):
+
+- **depth**: piecewise linear in the deepest water around the building (`DEPTH_FACTOR_*`).
+- **use**: from the bundle's `building_use` (zoning proxy): civic 1.0 > residential 0.75 > mixed 0.7 > unknown 0.5 > commercial 0.4 > industrial 0.35 > open space 0.1.
+- **displacement**: residents = floor area (footprint × estimated storeys) × residential share ÷ floor area per person; displaced once the water reaches `ACCESS_LOSS_DEPTH_M`; the factor reaches 1 at 100 people.
+- **damage**: depth–damage curve by building class, as a fraction of the building's value; `damage_index_m2` = fraction × footprint area.
+
+Tier: `score = depth × (0.4 + 0.6 × max(use, displacement, damage))`; Critical ≥ 0.60, High ≥ 0.35, Moderate ≥ 0.15, else Low; below 5 cm of water always Low.
+
+## Response fields beyond the contract
+
+Per building: `existing_green_roof`, `roof_retained_m3`, `damage_index_m2`. KPIs: `ponded_volume_m3`, `damage_index_m2`, `sewer_drained_m3`, `outflow_m3`, `rain_m3`; `delta_vs_baseline` adds `buildings_deescalated`, `buildings_escalated`, `people_displaced_avoided`, `damage_index_reduced_m2`, `stormwater_retained_added_m3`. Top level: `storm` (what was run), `water_balance_m3`, `warnings`, `elapsed_s`.
+
+## Known limits
+
+- **No flow depth or timing**: water on slopes is not shown, only where it ponds; no velocities, no hazard to people from flow.
+- **Depressions fill as one bathtub**: within a connected depression the water level is flat, even if at low volumes the water would sit in separate sub-pools.
+- **No inflow from outside the area**: the edge is open; water from upstream of the box is ignored.
+- **Pipes are treated as round and full-bore**; non-round shapes use their listed diameter. Network surcharging and backwater are not modelled; the intake rule is a capacity budget, not hydraulics.
+- **Roof shape is unknown** (3D Massing is LoD1), so eligibility uses footprint size.
+- **Building use is a zoning proxy**, `unknown` for about half of area1.
+
+## Parameters and sources
+
+All in `src/flood_engine/config.py`, each with its source or marked ASSUMPTION.
+
+| Parameter | Value | Source |
+|---|---|---|
+| Extensive green roof | 20 mm / event | Berretta, Poë & Stovin 2014 (ICUD), ~20 mm max for 80 mm substrate |
+| Blue roof | 102 mm | Philadelphia Water Dept. SMGM v3.4 §4.6.3: 4–6 in max ponding (lower bound) |
+| Blue-green roof | 122 mm | ASSUMPTION: green 20 mm + blue 102 mm add up |
+| Cistern / downspout disconnection | 5 mm | City of Toronto: retain the first 5 mm of each rainfall (WWFM Guidelines 2006; TGS v4 WQ 1.1) |
+| Manning's n | 0.013 | City of Toronto Design Criteria for Sewers and Watermains (2026), Tables 7 and 22 |
+| Curve numbers | 98 paved/roof, 74 pervious | TR-55 Table 2-2a; soil group C assumed |
+| 8 July 2013 duration | 1.8 h | Sills et al. 2016 (AMS SLS): heaviest rain 2020–2210 UTC |
+| 16 July 2024 duration | 3.0 h | CP24 16 Jul 2024 quoting ECCC: three storms in three hours (news source) |
+| Depth factor breakpoints | 0.3 / 0.5 / 1.2 m | AIDR 2017 Guideline 7-3, hazard classes H1–H3 depth limits; factor values assumed |
+| Access lost, residents displaced | ≥ 0.3 m | AIDR H1 limit used as a proxy; no loss-of-access source found |
+| Floor area per person | 30.9 m² | City of Toronto, Housing Occupancy Trends 2001–2021: 61.8 m² condo unit ÷ 2 persons |
+| Depth–damage curves | JRC North America | Huizinga, de Moel & Szewczyk 2017 (EUR 28552 EN), read from the os-climate/physrisk transcription: check against the report |
+
+## Decisions
+
+- **Static volume model, not a 2D shallow-water model**: the ticket asks for runs under 2 s so planners can re-run live; a priority-flood drainage tree with depression filling runs in about 0.15 s on area1. *Ruled out:* time-stepped 2D flow (minutes per run).
+- **Sewer intake = pipe capacity minus upstream capacity**: summing every pipe's full capacity would count the same trunk capacity many times. *Ruled out:* uniform drainage everywhere as the default (kept as `sewer_capacity: false` for comparison).
+- **Only Storm and Combined pipes take street water**; sanitary pipes and CSO/SCSO overflow outlets do not.
+- **Triage tier rule and its weights are a team rule for the prototype** (score formula, tier cut-offs, use factors, 100-person reference, 5 cm floor). They are set in one place to be argued with, not taken from a standard.
+- **Roof eligibility by footprint size** (≥ 200 m² for blue and blue-green roofs, ≥ 50 m² for green roofs, cistern below 200 m²), because 3D Massing has no roof shape. Existing green roofs are never offered a green or blue-green roof again, and count as 20 mm storage in every run.
+- **Measures stack on an existing green roof**: a blue roof added to a building with a green roof adds its storage.

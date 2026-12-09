@@ -1,5 +1,6 @@
 # Created by the skills
 /verify/
+/runs/
 docs/personal/*
 !docs/personal/.gitkeep
 

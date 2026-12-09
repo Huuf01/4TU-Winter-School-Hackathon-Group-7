@@ -1,0 +1,49 @@
+"""FastAPI service for the viewer (GRO-3). Run from the repo root:
+
+    uvicorn --app-dir src flood_engine.api:app --port 8000
+"""
+
+from __future__ import annotations
+
+import json
+
+import jsonschema
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from .engine import REPO
+from .service import RUNS_DIR, Engine
+
+app = FastAPI(title="Toronto cloudburst flood engine (GRO-2)")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+engine = Engine()
+RUNS_DIR.mkdir(exist_ok=True)
+app.mount("/runs", StaticFiles(directory=RUNS_DIR), name="runs")
+app.mount("/data", StaticFiles(directory=REPO / "data"), name="data")
+
+
+@app.on_event("startup")
+def _warm():
+    engine.area("area1")  # the drainage structure takes a few seconds to build; do it once
+
+
+@app.post("/simulate")
+def simulate(req: dict):
+    try:
+        return engine.simulate(req)
+    except jsonschema.ValidationError as e:
+        raise HTTPException(422, f"request does not match the contract: {e.message}")
+    except (ValueError, FileNotFoundError) as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/areas/{area}")
+def area(area: str):
+    path = REPO / "data" / area / "manifest.json"
+    if not path.exists():
+        raise HTTPException(404, f"no bundle for {area}")
+    return {"manifest": json.loads(path.read_text()),
+            "buildings_url": f"data/{area}/web/buildings_4326.geojson",
+            "dem_url": f"data/{area}/dem_5m.tif",
+            "storm_presets": [p["id"] for p in json.loads((REPO / "data" / area / "storms.json").read_text())["presets"]]}

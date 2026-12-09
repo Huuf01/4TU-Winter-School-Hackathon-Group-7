@@ -1,0 +1,125 @@
+"""Engine parameters. Every number carries its source or is marked ASSUMPTION.
+
+The API contract (docs/api-contract.md) asks that retention depths and design storms
+carry a cited source. Values the team set itself are marked ASSUMPTION and listed in
+docs/flood-engine.md so they can be replaced. "opened" = the source text was read;
+"secondary" = read from a transcription, check against the original before relying on it.
+"""
+
+# ---------------------------------------------------------------- rain losses: SCS curve number
+# USDA-SCS (1986) TR-55 "Urban Hydrology for Small Watersheds", 2nd ed., Table 2-2a, p. 2-5
+# (https://ponce.sdsu.edu/tr55.pdf, opened). Runoff Q = (P - 0.2 S)^2 / (P + 0.8 S), S = 25400/CN - 254 (mm).
+CN_IMPERVIOUS = 98  # TR-55: paved parking lots, roofs, driveways
+CN_ROOF = 98  # TR-55: roofs
+CN_PERVIOUS = 74  # TR-55: open space, good condition (>75 % grass), hydrologic soil group C.
+# ASSUMPTION: soil group C; the bundle has no soil data.
+
+# ---------------------------------------------------------------- roof measures (storage per event, mm over the roof)
+ROOF_MEASURES = {
+    "extensive_green_roof": {
+        "storage_mm": 20.0,
+        "source": "Berretta, Poe & Stovin (2014), ICUD 2014, https://eprints.whiterose.ac.uk/104493/: about 20 mm "
+                  "maximum per event for an 80 mm extensive substrate (observed 20.2 and 22.3 mm); opened",
+    },
+    "blue_roof": {
+        "storage_mm": 102.0,
+        "source": "Philadelphia Water Department, Stormwater Management Guidance Manual v3.4, s. 4.6.3 Blue roof "
+                  "design standards, items 2-3, p. 6 (https://water.phila.gov/pool/files/smgm-4-6-blue-roofs.pdf): "
+                  "maximum ponding 4-6 in (102-152 mm); lower bound used; opened. No Toronto value found",
+    },
+    "blue_green_roof": {
+        "storage_mm": 122.0,
+        "source": "ASSUMPTION: green-roof substrate (20 mm, Berretta et al. 2014) plus blue-roof storage below it "
+                  "(102 mm, Philadelphia WD 2024) add up. Richter & Dickhaut (2023), Water 15:2806, "
+                  "doi:10.3390/w15152806 measured 64-74 % of annual rain retained on blue-green roofs",
+    },
+    "cistern_disconnection": {
+        "storage_mm": 5.0,
+        "source": "City of Toronto target to retain the first 5 mm of every rainfall on site: Wet Weather Flow "
+                  "Management Guidelines (2006) p. 13 and Toronto Green Standard v4 WQ 1.1; opened. Used as the "
+                  "storage a cistern or disconnected downspout provides (no cistern sizing source found)",
+    },
+}
+# Eligibility. 3D Massing is LoD1 (flat blocks, no roof shape). ASSUMPTION: a footprint of at least this
+# size stands in for a flat roof that can carry storage; smaller buildings get the cistern / disconnection.
+MIN_ROOF_AREA_GREEN_M2 = 50.0
+MIN_ROOF_AREA_BLUE_M2 = 200.0
+DEFAULT_BUILDING_HEIGHT_M = 6.0  # ASSUMPTION: for the few footprints without a roof level
+
+# ---------------------------------------------------------------- sewers
+# City of Toronto, Design Criteria for Sewers and Watermains, 3rd ed. (July 2026), Table 22 p. 104 (storm),
+# Table 7 p. 56 (sanitary): n = 0.013 for concrete, PVC and HDPE; opened.
+MANNING_N = 0.013
+MIN_SLOPE = 0.001  # ASSUMPTION: slopes below 0.1 % (or adverse) are set to 0.1 %
+# Pipes that take street runoff. 'SAN' (sanitary) does not; CSO / SCSO are overflow outlets, not street inlets.
+SURFACE_RUNOFF_FLOW_TYPES = ("Storm", "Combined")
+
+# ---------------------------------------------------------------- historical storms (rain totals: gauges in storms.json)
+HISTORICAL = {
+    "hist-2013-07-08": {
+        "duration_h": 1.8, "hyetograph": "chicago",
+        "duration_source": "Sills et al. (2016), AMS 28th Conf. Severe Local Storms, paper 5B.5A, p. 1: heaviest rain "
+                           "2020-2210 UTC (1.8 h); opened",
+    },
+    "hist-2024-07-16": {
+        "duration_h": 3.0, "hyetograph": "chicago",
+        "duration_source": "CP24, 16 Jul 2024, quoting D. Phillips (ECCC): 'three thunderstorms in three hours', "
+                           "rain from just before 9 a.m. to about 1 p.m.; opened (news source)",
+    },
+}
+
+# ---------------------------------------------------------------- flood outputs
+FLOODED_DEPTH_M = 0.10  # ASSUMPTION: a cell counts as flooded from 10 cm (KPI flooded_area_m2)
+
+# ---------------------------------------------------------------- triage
+MIN_TRIAGE_DEPTH_M = 0.05  # ASSUMPTION: below 5 cm around the building it is Low, no damage, nobody displaced
+# Depth factor: breakpoints at the depth limits of hazard classes H1 (0.3 m), H2 (0.5 m) and H3 (1.2 m),
+# AIDR (2017) Guideline 7-3 Flood Hazard, Table 2 (https://knowledge.aidr.org.au/media/3518/adr-guideline-7-3.pdf, opened).
+# The factor values at the breakpoints are an ASSUMPTION.
+DEPTH_FACTOR_M = [0.0, 0.05, 0.30, 0.50, 1.20]
+DEPTH_FACTOR_F = [0.0, 0.10, 0.50, 0.75, 1.00]
+# From this depth the entrance is treated as lost and residents displaced. AIDR H1 (<= 0.3 m) is "generally
+# safe for vehicles, people and buildings"; used as a proxy, no loss-of-access threshold source was found.
+ACCESS_LOSS_DEPTH_M = 0.30
+USE_FACTOR = {  # ASSUMPTION: order from the project brief: civic > residential > commercial/industrial
+    "institutional_civic": 1.0,
+    "residential": 0.75,
+    "mixed_residential_commercial": 0.7,
+    "utility_transportation": 0.6,
+    "unknown": 0.5,
+    "commercial": 0.4,
+    "employment_industrial": 0.35,
+    "open_space": 0.1,
+}
+RESIDENTIAL_SHARE_BY_USE = {  # ASSUMPTION: share of floor area that is homes
+    "residential": 1.0,
+    "mixed_residential_commercial": 0.5,
+}
+# 61.8 m2 per unit (average Toronto condo unit 2017, 665 sq ft) / 2.0 persons per unit (mid/high-rise households
+# fell "below 2 persons" in 2021): City of Toronto, Housing Occupancy Trends 2001-2021; opened. Unit area, not gross.
+FLOOR_AREA_PER_PERSON_M2 = 30.9
+DISPLACEMENT_REF_PEOPLE = 100.0  # ASSUMPTION: displacement factor reaches 1 at 100 people
+W_FLOOR = 0.4  # ASSUMPTION: weight the depth keeps when use, people and damage are all zero
+TIER_CUTS = [(0.60, "Critical"), (0.35, "High"), (0.15, "Moderate")]  # ASSUMPTION
+
+# Depth-damage, fraction of building value: Huizinga, de Moel & Szewczyk (2017), Global flood depth-damage
+# functions, JRC, EUR 28552 EN, doi:10.2760/16510, North America. Secondary: read from the os-climate/physrisk
+# CSV transcription (https://raw.githubusercontent.com/os-climate/physrisk/main/docs/user_guide/vulnerability/
+# vulnerability_functions/inundation_jrc/raw.csv); check against the JRC report. Non-zero at 0 m = basements (HAZUS).
+DAMAGE_DEPTH_M = [0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0]
+DAMAGE_CURVES = {
+    "residential": [0.202, 0.443, 0.583, 0.683, 0.784, 0.854, 0.924, 0.959, 1.0],
+    "commercial": [0.018, 0.239, 0.374, 0.466, 0.552, 0.687, 0.822, 0.908, 1.0],
+    "industrial": [0.026, 0.323, 0.511, 0.637, 0.740, 0.860, 0.937, 0.980, 1.0],
+}
+DAMAGE_CLASS_BY_USE = {  # ASSUMPTION
+    "residential": "residential",
+    "mixed_residential_commercial": "residential",
+    "unknown": "residential",
+    "institutional_civic": "commercial",
+    "commercial": "commercial",
+    "utility_transportation": "industrial",
+    "employment_industrial": "industrial",
+    "open_space": "commercial",
+}
+DAMAGE_BANDS = [(0.01, "none"), (0.25, "low"), (0.45, "moderate"), (0.65, "high")]  # ASSUMPTION
