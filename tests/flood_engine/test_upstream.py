@@ -103,7 +103,7 @@ def test_area1_with_tracing_inflow_is_fast_never_drier_and_balanced(area1, prese
     elapsed = time.perf_counter() - t
     dry = simulate(area1, storm, none)
     assert elapsed < 2.0, elapsed
-    assert 30 <= len(items) <= 60  # 44 receiving pipes in the July 2013 check
+    assert 30 <= len(items) <= 60  # 46 receiving pipes in the July 2013 check (44 before the junction fix, GRO-12)
     assert all(x["peak_m3s"] <= x["uncapped_peak_m3s"] + 1e-9 for x in items)
     assert (wet.depth >= dry.depth - 1e-9).all()
     assert wet.balance["stored_m3"] > dry.balance["stored_m3"]
