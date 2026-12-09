@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BlackoutIndicator } from './components/BlackoutIndicator';
 import { BuildingDetailCard } from './components/BuildingDetailCard';
+import { DrainageAreaProfileCard } from './components/DrainageAreaProfileCard';
+import {
+  DrainageAreasPanel,
+  TOP_3_AREA_IDS,
+  bundleForAreaId,
+} from './components/DrainageAreasPanel';
 import { FloodPowerPanel } from './components/FloodPowerPanel';
 import { GpuDatacenterPanel } from './components/GpuDatacenterPanel';
 import { KpiBar } from './components/KpiBar';
@@ -12,11 +18,22 @@ import { WeatherOverlay } from './components/WeatherOverlay';
 import { HISTORICAL_PRESETS } from './services/localSurrogateEngine';
 import { floodPowerFor } from './services/floodPower';
 import { GPU_DC, featureCentroid, gpuDatacenterState } from './services/gpuDatacenter';
+import {
+  fetchDrainageAreasGeoJson,
+  fetchDrainageAreasMeta,
+  fetchDrainageProfiles,
+  runDrainageTrace,
+} from './services/drainageAreasApi';
 import { fetchAreaLayer, runSimulation } from './services/simulationApi';
 import type {
   AreaManifest,
   BuildingGeoJsonCollection,
   BuildingResult,
+  DrainageAreaGeoJsonCollection,
+  DrainageAreaProfile,
+  DrainageAreasMeta,
+  DrainageColorMode,
+  DrainageReference,
   HyetographType,
   MeasureType,
   PipeResult,
@@ -26,6 +43,7 @@ import type {
   SimulationBundleResult,
   StormConfig,
   StreetGeoJsonCollection,
+  TraceResponse,
   ViewMode,
 } from './types/contract';
 
@@ -93,19 +111,40 @@ export default function App() {
   const [selectedStreetId, setSelectedStreetId] = useState<string | null>(null);
   const [selectedPipeId, setSelectedPipeId] = useState<string | null>(null);
 
-  // Load Area 1 bundle assets + street/sewer layers on mount
+  // GRO-14: Top 3 most affected drainage areas, source profiles & /trace
+  const [activeAreaId, setActiveAreaId] = useState<string>(TOP_3_AREA_IDS[0]);
+  const activeBundle = bundleForAreaId(activeAreaId);
+  const [showDrainageAreas, setShowDrainageAreas] = useState<boolean>(true);
+  const [showAreaProfileCard, setShowAreaProfileCard] = useState<boolean>(true);
+  const [drainageColorMode, setDrainageColorMode] = useState<DrainageColorMode>('leading_source');
+  const [drainageMeta, setDrainageMeta] = useState<DrainageAreasMeta | null>(null);
+  const [drainageProfiles, setDrainageProfiles] = useState<DrainageAreaProfile[]>([]);
+  const [drainageReference, setDrainageReference] = useState<DrainageReference | null>(null);
+  const [drainageGeoJson, setDrainageGeoJson] = useState<DrainageAreaGeoJsonCollection | null>(null);
+  const [drainageLoading, setDrainageLoading] = useState<boolean>(false);
+  const [drainageError, setDrainageError] = useState<string | null>(null);
+  const [traceResult, setTraceResult] = useState<TraceResponse | null>(null);
+  const [isTracing, setIsTracing] = useState<boolean>(false);
+  const [traceError, setTraceError] = useState<string | null>(null);
+  const [cameraRequest, setCameraRequest] = useState<{
+    kind: 'top3' | 'bundle';
+    nonce: number;
+  } | null>(null);
+
+  // Load active area bundle assets + street/sewer layers whenever activeAreaId changes
   useEffect(() => {
     let cancelled = false;
+    setLoadError(null);
     async function loadAssets() {
       try {
         const [manifestRes, buildingsRes, streetsRes, sewersRes] = await Promise.all([
-          fetch('/data/area1/manifest.json'),
-          fetch('/data/area1/web/buildings_4326.geojson'),
-          fetchAreaLayer<StreetGeoJsonCollection>('area1', 'streets'),
-          fetchAreaLayer<SewerGeoJsonCollection>('area1', 'sewers'),
+          fetch(`/data/${activeBundle}/manifest.json`),
+          fetch(`/data/${activeBundle}/web/buildings_4326.geojson`),
+          fetchAreaLayer<StreetGeoJsonCollection>(activeBundle, 'streets'),
+          fetchAreaLayer<SewerGeoJsonCollection>(activeBundle, 'sewers'),
         ]);
         if (!manifestRes.ok || !buildingsRes.ok) {
-          throw new Error('Failed to load Area 1 geospatial bundle');
+          throw new Error(`Failed to load ${activeBundle} geospatial bundle`);
         }
         const manifestData = (await manifestRes.json()) as AreaManifest;
         const buildingsData = (await buildingsRes.json()) as BuildingGeoJsonCollection;
@@ -114,6 +153,19 @@ export default function App() {
           setBuildingsGeoJson(buildingsData);
           setStreetsGeoJson(streetsRes);
           setSewersGeoJson(sewersRes);
+          setSimResult(null);
+          setStagedMeasures({});
+          setStagedStreetCorridors({});
+          setStagedPipeTanks({});
+          setStagedPipeReliefs({});
+          setAppliedActionsCount(0);
+          setSelectedBldgId(null);
+          setSelectedStreetId(null);
+          setSelectedPipeId(null);
+          setViewMode('baseline');
+          const [minX, minY, maxX, maxY] = manifestData.bbox;
+          setSyntheticHotspotXY([(minX + maxX) / 2, (minY + maxY) / 2]);
+          setCameraRequest({ kind: 'bundle', nonce: Date.now() });
         }
       } catch (err) {
         if (!cancelled) {
@@ -121,11 +173,11 @@ export default function App() {
         }
       }
     }
-    loadAssets();
+    void loadAssets();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [activeBundle]);
 
   const buildStormConfig = useCallback((): StormConfig => {
     if (stormMode === 'historical') {
@@ -136,7 +188,7 @@ export default function App() {
         total_mm: preset.total_mm,
         duration_h: preset.duration_h,
         hyetograph: preset.hyetograph,
-        cell: preset.hotspot ? { ...preset.hotspot } : undefined,
+        cell: activeBundle === 'area1' && preset.hotspot ? { ...preset.hotspot } : undefined,
       };
     }
     return {
@@ -151,6 +203,7 @@ export default function App() {
   }, [
     stormMode,
     selectedPresetId,
+    activeBundle,
     syntheticTotalMm,
     syntheticDurationH,
     syntheticHyetograph,
@@ -246,12 +299,12 @@ export default function App() {
     ],
   );
 
-  // Run initial baseline simulation as soon as Area 1 data is loaded
+  // Run initial baseline simulation as soon as the active bundle is loaded
   useEffect(() => {
-    if (manifest && buildingsGeoJson && !simResult) {
+    if (manifest && buildingsGeoJson && manifest.area === activeBundle && !simResult) {
       void executeSimulation(undefined, {}, {}, {}, {}, false);
     }
-  }, [manifest, buildingsGeoJson, simResult, executeSimulation]);
+  }, [manifest, buildingsGeoJson, activeBundle, simResult, executeSimulation]);
 
   const handleSelectPreset = (presetId: string) => {
     setSelectedPresetId(presetId);
@@ -263,7 +316,7 @@ export default function App() {
           total_mm: preset.total_mm,
           duration_h: preset.duration_h,
           hyetograph: preset.hyetograph,
-          cell: preset.hotspot ? { ...preset.hotspot } : undefined,
+          cell: activeBundle === 'area1' && preset.hotspot ? { ...preset.hotspot } : undefined,
         },
         stagedMeasures,
         stagedStreetCorridors,
@@ -286,7 +339,7 @@ export default function App() {
           total_mm: preset.total_mm,
           duration_h: preset.duration_h,
           hyetograph: preset.hyetograph,
-          cell: preset.hotspot ? { ...preset.hotspot } : undefined,
+          cell: activeBundle === 'area1' && preset.hotspot ? { ...preset.hotspot } : undefined,
         },
         stagedMeasures,
         stagedStreetCorridors,
@@ -339,6 +392,7 @@ export default function App() {
     if (bldgId) {
       setSelectedStreetId(null);
       setSelectedPipeId(null);
+      setShowAreaProfileCard(false);
     }
   };
 
@@ -347,6 +401,7 @@ export default function App() {
     if (streetId) {
       setSelectedBldgId(null);
       setSelectedPipeId(null);
+      setShowAreaProfileCard(false);
     }
   };
 
@@ -355,8 +410,109 @@ export default function App() {
     if (pipeId) {
       setSelectedBldgId(null);
       setSelectedStreetId(null);
+      setShowAreaProfileCard(false);
     }
   };
+
+  const handleSelectTopArea = useCallback(
+    (areaId: string | null) => {
+      if (!areaId || !TOP_3_AREA_IDS.includes(areaId)) return;
+      setSelectedBldgId(null);
+      setSelectedStreetId(null);
+      setSelectedPipeId(null);
+      setShowAreaProfileCard(true);
+      if (areaId === activeAreaId) {
+        setCameraRequest({ kind: 'bundle', nonce: Date.now() });
+      } else {
+        setActiveAreaId(areaId);
+      }
+    },
+    [activeAreaId],
+  );
+
+  // Load Top 3 drainage profiles & outlines once on mount
+  useEffect(() => {
+    let cancelled = false;
+    setDrainageLoading(true);
+    setDrainageError(null);
+
+    async function loadDrainageData() {
+      try {
+        const [meta, profilesRes] = await Promise.all([
+          fetchDrainageAreasMeta(),
+          fetchDrainageProfiles(),
+        ]);
+        const geo = await fetchDrainageAreasGeoJson(meta.geojson_url);
+        const top3Set = new Set(TOP_3_AREA_IDS);
+        const top3Geo: DrainageAreaGeoJsonCollection = {
+          type: 'FeatureCollection',
+          features: geo.features.filter((f) => top3Set.has(f.properties.area_id)),
+        };
+        if (!cancelled) {
+          setDrainageMeta(meta);
+          setDrainageProfiles(profilesRes.areas);
+          setDrainageReference(profilesRes.reference);
+          setDrainageGeoJson(top3Geo);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setDrainageError(
+            err instanceof Error ? err.message : 'Failed to load drainage area profiles',
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setDrainageLoading(false);
+        }
+      }
+    }
+
+    void loadDrainageData();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Run POST /trace whenever activeAreaId or active storm changes
+  const activeTraceStorm = useMemo(() => buildStormConfig(), [buildStormConfig]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setIsTracing(true);
+    setTraceError(null);
+
+    runDrainageTrace(
+      activeAreaId,
+      activeTraceStorm,
+      drainageMeta?.storms ?? [],
+      controller.signal,
+    )
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setTraceResult(res);
+          setIsTracing(false);
+        }
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) {
+          setTraceError(err instanceof Error ? err.message : 'Trace request failed');
+          setIsTracing(false);
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [activeAreaId, activeTraceStorm, drainageMeta]);
+
+  const drainageProfileMap = useMemo(() => {
+    const map = new Map<string, DrainageAreaProfile>();
+    for (const area of drainageProfiles) {
+      map.set(area.area_id, area);
+    }
+    return map;
+  }, [drainageProfiles]);
+
+  const activeAreaProfile = drainageProfileMap.get(activeAreaId) ?? null;
 
   const handleSelectBuildingMeasure = (bldgId: string, measure: MeasureType | null) => {
     setStagedMeasures((prev) => {
@@ -633,6 +789,14 @@ export default function App() {
         gpuSite={gpuSite}
         steamIntensity={gpuState?.steam_intensity ?? 0}
         offlineBasemap={offline}
+        showDrainageAreas={showDrainageAreas}
+        drainageColorMode={drainageColorMode}
+        drainageGeoJson={drainageGeoJson}
+        drainageProfileMap={drainageProfileMap}
+        selectedAreaId={activeAreaId}
+        traceResult={traceResult}
+        onSelectArea={handleSelectTopArea}
+        cameraRequest={cameraRequest}
       />
 
       <WeatherOverlay
@@ -718,6 +882,31 @@ export default function App() {
             totalStagedNow > 0,
           )
         }
+        areaName={manifest.name}
+        drainagePanel={
+          <DrainageAreasPanel
+            activeAreaId={activeAreaId}
+            areas={drainageProfiles}
+            showDrainageAreas={showDrainageAreas}
+            showAreaProfileCard={showAreaProfileCard}
+            drainageColorMode={drainageColorMode}
+            isLoading={drainageLoading}
+            loadError={drainageError}
+            onSelectTopArea={handleSelectTopArea}
+            onFlyToTop3={() => {
+              setShowDrainageAreas(true);
+              setCameraRequest({ kind: 'top3', nonce: Date.now() });
+            }}
+            onToggleProfileCard={() => {
+              setSelectedBldgId(null);
+              setSelectedStreetId(null);
+              setSelectedPipeId(null);
+              setShowAreaProfileCard((v) => !v);
+            }}
+            onToggleDrainageAreas={() => setShowDrainageAreas((v) => !v)}
+            onChangeColorMode={setDrainageColorMode}
+          />
+        }
       />
 
       <KpiBar
@@ -766,6 +955,17 @@ export default function App() {
           hasCorridor={Boolean(stagedStreetCorridors[String(selectedStreetFeature.properties.street_id)])}
           onToggleCorridor={handleToggleStreetCorridor}
           onClose={() => setSelectedStreetId(null)}
+        />
+      )}
+
+      {showAreaProfileCard && activeAreaProfile && (
+        <DrainageAreaProfileCard
+          area={activeAreaProfile}
+          reference={drainageReference}
+          traceResult={traceResult}
+          isTracing={isTracing}
+          traceError={traceError}
+          onClose={() => setShowAreaProfileCard(false)}
         />
       )}
 

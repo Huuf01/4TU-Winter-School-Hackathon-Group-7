@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   CloudLightning,
   CloudRain,
@@ -65,6 +66,8 @@ interface StormControlPanelProps {
   onAutoSelectTopFlooded: () => void;
   onClearMeasures: () => void;
   onRerunSimulation: () => void;
+  areaName?: string;
+  drainagePanel?: ReactNode;
 }
 
 export function StormControlPanel({
@@ -104,6 +107,8 @@ export function StormControlPanel({
   onAutoSelectTopFlooded,
   onClearMeasures,
   onRerunSimulation,
+  areaName,
+  drainagePanel,
 }: StormControlPanelProps) {
   // Group staged interventions + roof measures by Cost Tier ($ / $$ / $$$)
   const tierBuckets: Record<CostTier, { count: number; costCad: number; items: string[] }> = {
@@ -175,12 +180,14 @@ export function StormControlPanel({
             {engineMode === 'live-api' ? 'Live API' : 'Local Engine'} · {runtimeMs} ms
           </span>
         </div>
-        <p className="panel-subtitle">
-          Area 1 — Downtown West (Liberty Village / King West / Fort York)
+        <p className="panel-subtitle" data-testid="active-area-subtitle">
+          {areaName ?? 'Loading area...'}
         </p>
       </div>
 
       <div className="panel-scroll">
+        {drainagePanel}
+
         {/* Storm Scenario Mode */}
         <div>
           <div className="section-label">

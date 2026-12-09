@@ -1,0 +1,108 @@
+{
+ "area": "da034",
+ "name": "Birchcliffe-Cliffside 2 (drainage area DA034)",
+ "lonlat_bbox": [
+  -79.26690626574975,
+  43.693240255628545,
+  -79.24782511211379,
+  43.717323162514106
+ ],
+ "crs": "EPSG:2952",
+ "bbox": [
+  323580.0,
+  4839280.0,
+  325130.0,
+  4841965.0
+ ],
+ "cell_size_m": 5.0,
+ "vertical_datum": "CGVD2013 (TIN/DEM); building ground and roof elevations taken from the DEM; 3D Massing SURF_ELEV kept as massing_surf_elev_m (datum not stated)",
+ "created": "2026-12-09T19:13:51",
+ "runtime_s": 30.2,
+ "files": {
+  "dem_5m.tif": "5 m DEM from the city TIN (linear on triangles), float32, m",
+  "impervious_fraction_5m.tif": "share of building/road/other-paved per 5 m cell (Land Cover 2018)",
+  "buildings.gpkg": "3D Massing 2025 footprints with heights, storeys (estimate), use (zoning proxy), green-roof flag",
+  "green_roof_permits.gpkg": "green-roof permits located by address interpolation, with matched bldg_id",
+  "streets.gpkg": "street centrelines",
+  "parks.gpkg": "green spaces / parks",
+  "sewers.gpkg": "gravity sewer mains with diameter, inverts, slope, flow type",
+  "storms.json": "historical storm presets (gauges) and the synthetic storm parameter list",
+  "citymodel.city.json": "CityJSON 2.0 (CityGML 3.0 model): LoD1.2 buildings, TIN relief, roads, parks, sewer pipes",
+  "web/buildings_4326.geojson": "derived copy in EPSG:4326 for MapLibre (not part of the one-CRS check)",
+  "web/streets_4326.geojson": "derived copy in EPSG:4326 for the viewer's offline basemap",
+  "web/parks_4326.geojson": "derived copy in EPSG:4326 for the viewer's offline basemap",
+  "web/sewers_4326.geojson": "derived copy in EPSG:4326 for the viewer's offline basemap"
+ },
+ "summary": {
+  "dem": {
+   "shape": [
+    537,
+    310
+   ],
+   "cells_filled_nearest": 0,
+   "min": 74.5999984741211,
+   "max": 168.82119750976562
+  },
+  "buildings": {
+   "count": 3774,
+   "existing_green_roof": 2,
+   "green_roof_permits_located_in_area": 2,
+   "green_roof_permits_matched_to_building": 2,
+   "massing_ground_minus_dem_m_median": 0.46,
+   "massing_ground_minus_dem_m_p05_p95": [
+    -23.48,
+    6.28
+   ],
+   "building_use_counts": {
+    "residential": 3435,
+    "unknown": 182,
+    "employment_industrial": 72,
+    "mixed_residential_commercial": 39,
+    "institutional_civic": 23,
+    "commercial": 11,
+    "utility_transportation": 7,
+    "open_space": 5
+   }
+  },
+  "impervious": {
+   "mean_fraction": 0.452,
+   "pixels_1m_without_class": 269822,
+   "classes_counted": {
+    "5": "building",
+    "6": "road",
+    "7": "other"
+   }
+  },
+  "streets": 543,
+  "parks": 29,
+  "sewers": {
+   "count": 1114,
+   "flow_type": {
+    "Storm": 526,
+    "Combined": 382,
+    "SAN": 151,
+    "SCSO": 43,
+    "CSO": 12
+   },
+   "with_both_inverts": 1011
+  },
+  "cityjson": {
+   "city_objects": 5447,
+   "vertices": 80509,
+   "buildings_skipped_no_height": 14,
+   "tin_triangles": 13922
+  },
+  "web_layers": {
+   "streets": 543,
+   "parks": 29,
+   "sewers": 1114
+  }
+ },
+ "drainage_area": {
+  "area_id": "DA034",
+  "name": "Birchcliffe-Cliffside 2",
+  "outline": "drainage_area.gpkg",
+  "outline_web": "web/drainage_area_4326.geojson",
+  "note": "The bundle is the bounding box of the main parts of the drainage area; the outline marks the area inside it."
+ }
+}
