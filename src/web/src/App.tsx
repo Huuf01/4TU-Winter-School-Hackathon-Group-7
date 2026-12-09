@@ -643,8 +643,6 @@ export default function App() {
         durationH={activeStormDurationH}
       />
 
-
-
       <StormControlPanel
         stormMode={stormMode}
         selectedPresetId={selectedPresetId}

@@ -193,23 +193,23 @@ export function KpiBar({
         </div>
 
         {(totalCostCad > 0 || hasMeasuresApplied) && (
-        <div className="kpi-item">
-          <span className="kpi-label">Cost (CAD)</span>
-          <div className="kpi-value-row">
-            <span
-              className="kpi-value"
-              style={{ color: totalCostCad > 0 ? '#fcd34d' : '#f8fafc' }}
-              data-testid="kpi-total-cost"
-            >
-              {formatCad(totalCostCad)}
-            </span>
-            {costPerM3 !== null && costPerM3 !== undefined && (
-              <span className="kpi-sub-note" data-testid="kpi-cost-per-m3">
-                ${Math.round(costPerM3).toLocaleString()}/m³
+          <div className="kpi-item">
+            <span className="kpi-label">Cost (CAD)</span>
+            <div className="kpi-value-row">
+              <span
+                className="kpi-value"
+                style={{ color: totalCostCad > 0 ? '#fcd34d' : '#f8fafc' }}
+                data-testid="kpi-total-cost"
+              >
+                {formatCad(totalCostCad)}
               </span>
-            )}
+              {costPerM3 !== null && costPerM3 !== undefined && (
+                <span className="kpi-sub-note" data-testid="kpi-cost-per-m3">
+                  ${Math.round(costPerM3).toLocaleString()}/m³
+                </span>
+              )}
+            </div>
           </div>
-        </div>
         )}
       </div>
       {children}

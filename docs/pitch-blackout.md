@@ -9,7 +9,7 @@ The organizers' twist: no Internet, no cloud, no APIs, no streaming data. These 
 - **Everything.** The flood engine is a Python service on one laptop (`localhost:8000`). A run takes under 1 s and needs no GPU and no cloud.
 - **The 3D viewer** is a static web app served from the same laptop (`localhost:5173`, or a USB stick). It can be shown on any screen on the local network.
 - **Fallback:** if the engine laptop is down, the viewer switches to its built-in in-browser engine (`localSurrogateEngine`). It gives coarser numbers, but triage still works.
-- **Blackout mode** (the **Offline** toggle in the top bar) draws the map from our own street, park and sewer layers, not OpenStreetMap. Measured with Blackout mode on: **0 requests leave the laptop**, against 163 OpenStreetMap tile requests without it.
+- **Blackout mode** draws the map from our own street, park and sewer layers, not OpenStreetMap. Measured with Blackout mode on: **0 requests leave the laptop**, against 163 OpenStreetMap tile requests without it.
 
 ## 2. What data is stored?
 
