@@ -359,9 +359,11 @@ def _take(w, cap):
 
 
 def simulate(area: Area, storm: dict, roof_storage_mm: np.ndarray, sewer_capacity: bool = True,
-             sinks: Sinks | None = None) -> RunResult:
+             sinks: Sinks | None = None, boundary_inflows: list | None = None) -> RunResult:
     """One run. roof_storage_mm: storage depth per building (existing + selected measures).
-    sinks: street and open-space interventions (optional)."""
+    sinks: street and open-space interventions (optional).
+    boundary_inflows: water arriving through the pipes from upstream of the box (GRO-11, optional), as
+    [{"pipe_id", "volume_m3"} or {"pipe_id", "peak_m3s"}]; see apply_boundary_inflows."""
     st = R.resolve(storm, area.presets, area.xx, area.yy)
     P = st.rain_mm
     A = area.cell_area
@@ -391,6 +393,13 @@ def simulate(area: Area, storm: dict, roof_storage_mm: np.ndarray, sewer_capacit
     else:  # same network total, spread evenly over the ground cells (the brief's uniform baseline drainage)
         g = (~is_roof).ravel()
         cap = np.where(g, area.cell_intake_m3s.sum() / max(g.sum(), 1), 0.0) * dur_s * tf
+    ext = np.zeros(len(area.pipes))
+    bnd_in = bnd_sur = 0.0
+    if boundary_inflows and sewer_capacity:
+        cap = cap.copy()
+        ext, surcharge = apply_boundary_inflows(area, boundary_inflows, cap, dur_s * tf)
+        bnd_in, bnd_sur = float(ext.sum() + surcharge.sum()), float(surcharge.sum())
+        runoff = runoff + surcharge
     stor = sinks.storage_m3 if sinks is not None else np.zeros(n)
     rel = sinks.relief_m3s * dur_s * tf if sinks is not None else np.zeros(n)
 
@@ -474,7 +483,7 @@ def simulate(area: Area, storm: dict, roof_storage_mm: np.ndarray, sewer_capacit
             depth[cells] = _component_level(zf[cells], ff[cells], comp_store[k] / A)
     depth = depth.reshape(area.shape)
 
-    load = pipe_load(area, cap, used_sw, offered, dur_s * tf) if sewer_capacity else None
+    load = pipe_load(area, cap, used_sw, offered, dur_s * tf, ext) if sewer_capacity else None
     over = load["inlets_full"] if load is not None else np.zeros(len(area.pipes), bool)
     stored = float((depth * A).sum())
     kinds = sinks.storage_kind if sinks is not None else None
@@ -484,12 +493,72 @@ def simulate(area: Area, storm: dict, roof_storage_mm: np.ndarray, sewer_capacit
             held_by[name] = float(used_st[kinds == kk].sum())
     bal = {"rain_m3": rain_m3, "losses_m3": losses_m3, "runoff_m3": runoff_m3, "roof_retained_m3": float(held_m3.sum()),
            "intervention_storage_m3": tot[0], "sewer_m3": tot[1], "relief_sewer_m3": tot[2],
-           "stored_m3": stored, "outflow_m3": float(out)}
+           "stored_m3": stored, "outflow_m3": float(out),
+           "boundary_inflow_m3": bnd_in, "boundary_surcharge_m3": bnd_sur}
     return RunResult(depth=depth, balance=bal, roof_retained_bldg=roof_ret_b, pipe_overloaded=over, storm=st,
                      pipe_load=load, held_by_kind=held_by)
 
 
-def pipe_load(area: Area, cap: np.ndarray, used: np.ndarray, offered: np.ndarray, sec: float) -> dict:
+def pipe_downstream(area: Area) -> np.ndarray:
+    """pipe row -> row of the pipe it drains into (-1: none, or it leaves the box). First link where there are several."""
+    if "pipe_down" not in area.cache:
+        down = np.full(len(area.pipes), -1)
+        for k, ups in enumerate(area.pipe_upstream):
+            for u in ups:
+                if down[u] < 0:
+                    down[u] = k
+        area.cache["pipe_down"] = down
+    return area.cache["pipe_down"]
+
+
+def apply_boundary_inflows(area: Area, items: list, cap: np.ndarray, sec: float):
+    """Route inflow from upstream of the box (GRO-11). cap: street-inlet volume per ground cell, lowered in place.
+
+    Per item, the volume (volume_m3, else peak_m3s x sec) enters the receiving pipe. What exceeds that pipe's full-bore
+    capacity over the storm (capacity_m3s x sec) comes up at its street inlets (surcharge). The rest takes room in the
+    pipe and, where the pipe's own inlet room is used up, in the pipes downstream: their street inlets take less.
+    ASSUMPTION: the pipes inside the box upstream of the receiving pipe run full, so the outside water competes with the
+    receiving pipe's own street intake first (a worst case); water still left at the box edge leaves with the pipe.
+    Returns (volume conveyed into each pipe, surcharge volume per ground cell)."""
+    p = area.pipes
+    row = {pid: k for k, pid in enumerate(p["pipe_id"].astype(str))}
+    capv = p["capacity_m3s"].to_numpy() * sec
+    intake = p["intake_m3s"].to_numpy() * sec
+    down = pipe_downstream(area)
+    ext = np.zeros(len(p))
+    surcharge = np.zeros(cap.shape)
+    for it in items:
+        k = row.get(str(it["pipe_id"]))
+        if k is None:
+            continue
+        v = it.get("volume_m3")
+        v = float(v) if v is not None else float(it.get("peak_m3s", 0.0)) * sec
+        if v <= 0:
+            continue
+        conv = min(v, capv[k])
+        cells = area.pipe_cells[k]
+        if v > conv and len(cells):
+            surcharge[cells] += (v - conv) / len(cells)
+        else:
+            conv = v  # no inlet to come up at: it stays in the pipe
+        ext[k] += conv
+        rem, j, seen = conv, k, set()
+        while rem > 1e-9 and j >= 0 and j not in seen:
+            seen.add(j)
+            cj = area.pipe_cells[j]
+            if len(cj) and intake[j] > 0:
+                room = np.minimum(cap[cj], intake[j] / len(cj))  # this pipe's share of each inlet cell
+                t = min(rem, float(room.sum()))
+                if t > 0:
+                    cap[cj] -= room * (t / room.sum())
+                    intake[j] -= t
+                    rem -= t
+            j = down[j]
+    return ext, surcharge
+
+
+def pipe_load(area: Area, cap: np.ndarray, used: np.ndarray, offered: np.ndarray, sec: float,
+              ext: np.ndarray | None = None) -> dict:
     """Per-pipe load over the storm.
 
     inlet_ratio: water offered to the pipe's own street inlets / what they can take (can exceed 1 where one
@@ -510,7 +579,7 @@ def pipe_load(area: Area, cap: np.ndarray, used: np.ndarray, offered: np.ndarray
         own[k] = (used[cells] * share).sum()
         inlet_ratio[k] = (offered[cells] * share).sum() / mine if mine > 0 else 0.0
         full[k] = mine > 0 and own[k] >= 0.999 * mine  # every inlet of the pipe took all it could
-    conveyed = own.copy()
+    conveyed = own.copy() if ext is None else own + ext  # GRO-11: water from upstream of the box
     order = area.pipe_order  # upstream pipes before downstream ones
     up = area.pipe_upstream
     for k in order:

@@ -116,6 +116,43 @@ def run(net: Net, p_mm, pk_mm, recv_b=None):
                 b_sev=sev[net.bpipe] * net.bhas)
 
 
+def entry_links(net: Net, area_pipe_ids):
+    """Pipes outside an area box whose next pipe is inside it: (index of the outside pipe, index of the receiving pipe)."""
+    inside = np.isin(net.asset.astype(str), np.asarray(list(area_pipe_ids), dtype=str))
+    has = net.nxt >= 0
+    k = np.flatnonzero(has & ~inside & inside[np.where(has, net.nxt, 0)])
+    return k, net.nxt[k]
+
+
+def boundary_inflows(net: Net, p_mm, pk_mm, area_pipe_ids, storm_s=None, time_factor=1.0, peak_share=None):
+    """Inflow from upstream into an area box (GRO-11), for the flood engine.
+
+    p_mm, pk_mm: event total and wettest 60 min at each pipe, as for run(). For every pipe outside the box that drains
+    into a pipe inside it: the peak flow arriving there (m3/s) and the runoff volume of everything upstream (m3).
+    Both are capped at what the entering pipe can carry (full-bore capacity; volume over storm_s x time_factor, as the
+    engine counts pipe capacity); the rest stays upstream, where run() counts it as overloaded.
+    Returns [{"pipe_id": receiving area pipe, "peak_m3s", "volume_m3", "uncapped_peak_m3s", "n_entry"}], largest first.
+    """
+    out, recv = entry_links(net, area_pipe_ids)
+    if len(out) == 0:
+        return []
+    r = run(net, p_mm, pk_mm)
+    vacc = net.accumulate(sum(r["v"].values()))
+    peak, vol = r["acc"][out], vacc[out]
+    cap = np.where(net.cap_ok[out], net.cap_m3s[out], np.inf)
+    peak_c = np.minimum(peak, cap)
+    vol_c = np.minimum(vol, cap * storm_s * time_factor) if storm_s else vol
+    ids = net.asset.astype(str)[recv]
+    res = {}
+    for i, pid in enumerate(ids):
+        d = res.setdefault(pid, {"pipe_id": pid, "peak_m3s": 0.0, "volume_m3": 0.0, "uncapped_peak_m3s": 0.0, "n_entry": 0})
+        d["peak_m3s"] += float(peak_c[i])
+        d["volume_m3"] += float(vol_c[i])
+        d["uncapped_peak_m3s"] += float(peak[i])
+        d["n_entry"] += 1
+    return sorted(res.values(), key=lambda d: -d["volume_m3"])
+
+
 class Surf:
     """Tables from surface.py: depressions (low spots), and which ground and which roofs drain to them."""
 

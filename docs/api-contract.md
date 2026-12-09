@@ -41,6 +41,20 @@ Optional `interventions` next to `measures`; ids are those of `data/<area>/stree
 ]
 ```
 
+### Inflow from upstream of the box (GRO-11)
+
+`"options": {"upstream_inflow": true}` computes the sewer inflow into the box from the storm (needs `data/citywide/tracing/network.npz`). Or send a list yourself; it then takes precedence:
+
+```json
+"boundary_inflows": [
+  {"pipe_id": "SL1455941", "peak_m3s": 4.40, "volume_m3": 21369}
+]
+```
+
+- `pipe_id`: Toronto sewer asset id of the **area pipe the water enters** (the same id in `sewers.gpkg` and the tracing network, so no coordinates are needed; positions elsewhere are EPSG:2952).
+- `volume_m3`: inflow over the storm; if missing, `peak_m3s` (wettest-hour peak, m³/s) × duration × hyetograph factor.
+- The computed list also gives `uncapped_peak_m3s` (what arrives before the entering pipe's capacity cap) and `n_entry` (outside pipes joining there). Unknown pipe ids are skipped with a warning. Method: [[flood-engine|Flood engine]].
+
 ## `POST /simulate` — response
 
 ```json
@@ -68,6 +82,7 @@ Optional `interventions` next to `measures`; ids are those of `data/<area>/stree
 ```
 
 - `pipes` (GRO-5): one entry per sewer pipe, `{"pipe_id", "flow_type", "combined_sewer", "capacity_m3s", "status", "load_ratio", "inlet_ratio"}`. `status`, worst first: `surcharged` (carries more than its full-bore capacity), `inlets_full` (its street inlets ran full, water stays on the street), `high` (≥ 80 % of capacity), `ok`, `not_modelled` (sanitary and overflow pipes, which take no street water).
+- `boundary_inflows` (GRO-11): the inflow list used in the run (empty without it); `water_balance_m3` then has `boundary_inflow_m3` and `boundary_surcharge_m3`.
 - `interventions` (GRO-5): what was placed, with its storage (m³) or added capacity (m³/s) and the number of cells it covers.
 - `flood_power_kwh`, `hub_hours` (GRO-8): energy from roof downspout micro-hydro over the storm, and the hours it runs a 150 W local triage hub. Method in [[flood-engine|Flood engine]].
 - `triage_tier`: `Critical | High | Moderate | Low` (project brief, four factors: depth, building use, people displacement, damage).

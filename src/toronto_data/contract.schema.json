@@ -4,6 +4,14 @@
   "title": "Flood engine <-> viewer contract (GRO-1; interventions and pipes added in GRO-5)",
   "$defs": {
     "xy": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+    "boundaryInflow": {"type": "object", "required": ["pipe_id"],
+      "description": "GRO-11: water arriving through a pipe from upstream of the area box; volume_m3 is used if given, else peak_m3s x storm duration x hyetograph factor",
+      "properties": {
+        "pipe_id": {"type": "string", "description": "Toronto sewer asset id of the area pipe the water enters (same id in sewers.gpkg and the tracing network)"},
+        "peak_m3s": {"type": "number", "minimum": 0, "description": "wettest-hour peak flow (m3/s), capped at the entering pipe's capacity"},
+        "volume_m3": {"type": "number", "minimum": 0, "description": "inflow volume over the storm (m3), capped the same way"},
+        "uncapped_peak_m3s": {"type": "number", "minimum": 0},
+        "n_entry": {"type": "integer", "minimum": 0}}},
     "measureType": {"enum": ["extensive_green_roof", "blue_roof", "blue_green_roof", "cistern_disconnection"]},
     "tier": {"enum": ["Critical", "High", "Moderate", "Low"]},
     "interventionType": {"enum": ["wadi", "retention_pond", "underground_tank", "sewer_relief"]},
@@ -80,9 +88,11 @@
           "properties": {"bldg_id": {"type": "string"}, "type": {"$ref": "#/$defs/measureType"}},
           "required": ["bldg_id", "type"]}},
         "interventions": {"type": "array", "items": {"$ref": "#/$defs/intervention"}},
+        "boundary_inflows": {"type": "array", "items": {"$ref": "#/$defs/boundaryInflow"}},
         "options": {"type": "object", "properties": {
           "sewer_capacity": {"type": "boolean"}, "return_grid": {"type": "boolean"},
-          "gpu_datacenter": {"type": "boolean", "default": false}}}
+          "gpu_datacenter": {"type": "boolean", "default": false},
+          "upstream_inflow": {"type": "boolean", "default": false, "description": "GRO-11: compute boundary_inflows from the storm with the city-wide tracing network"}}}
       },
       "required": ["area", "storm"]
     },
@@ -121,6 +131,7 @@
         "buildings": {"type": "array", "items": {"$ref": "#/$defs/building"}},
         "pipes": {"type": "array", "items": {"$ref": "#/$defs/pipe"}},
         "gpu_datacenter": {"$ref": "#/$defs/gpuDatacenter"},
+        "boundary_inflows": {"type": "array", "items": {"$ref": "#/$defs/boundaryInflow"}},
         "kpis": {"type": "object", "properties": {
           "flooded_area_m2": {"type": "number"},
           "buildings_by_tier": {"type": "object", "additionalProperties": {"type": "integer"}},

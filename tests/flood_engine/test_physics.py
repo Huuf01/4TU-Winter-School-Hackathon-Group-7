@@ -26,7 +26,8 @@ def balance_closes(run, tol=1e-6):
     split = b["losses_m3"] + b["roof_retained_m3"] + b["runoff_m3"]
     routed = b["sewer_m3"] + b["stored_m3"] + b["outflow_m3"] + b["intervention_storage_m3"] + b["relief_sewer_m3"]
     scale = max(b["rain_m3"], 1.0)
-    return abs(split - b["rain_m3"]) <= tol * scale and abs(routed - b["runoff_m3"]) <= tol * scale
+    street = b["runoff_m3"] + b.get("boundary_surcharge_m3", 0.0)  # GRO-11: inflow that comes up at the inlets
+    return abs(split - b["rain_m3"]) <= tol * scale and abs(routed - street) <= tol * scale
 
 
 def test_bowl_ponds_at_the_lowest_point_and_balance_closes(tmp_path):
