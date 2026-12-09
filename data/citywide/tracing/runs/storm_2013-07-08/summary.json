@@ -1,0 +1,110 @@
+{
+ "type": "replay",
+ "storm": "2013-07-07",
+ "shift_m": [
+  0.0,
+  0.0
+ ],
+ "scale": 1.0,
+ "name": "storm_2013-07-08",
+ "receivers": "all buildings",
+ "seconds": {
+  "load_tables": 0.15,
+  "rain_field": 0.15,
+  "tracing": 0.027,
+  "surface": 0.037
+ },
+ "rain_mm": {
+  "total_median": 62.8,
+  "total_max": 138.6,
+  "peak60_median": 39.4,
+  "peak60_max": 78.7
+ },
+ "runoff_m3": {
+  "roof": 5835705,
+  "road": 3070395,
+  "paved": 6743871,
+  "perv": 3797588
+ },
+ "pipes": {
+  "with_capacity": 106571,
+  "overloaded": 16843,
+  "overloaded_share": 0.158,
+  "overloaded_km": 1076.0
+ },
+ "buildings": {
+  "attached_to_a_pipe": 424959,
+  "on_overloaded_pipes": 76890,
+  "exposed_severity_weighted": 25801.8
+ },
+ "contribution_share": {
+  "roof": 0.313,
+  "road": 0.144,
+  "paved": 0.297,
+  "perv": 0.246
+ },
+ "check_sum_of_contributions": 25801.8,
+ "top_source_fsa_roofs": {
+  "M9B": 440.3,
+  "M9R": 434.5,
+  "M9A": 396.2,
+  "M8Z": 343.1,
+  "M9C": 313.5,
+  "M9P": 295.4,
+  "M9W": 293.6,
+  "M8Y": 233.9
+ },
+ "top_receiver_fsa": {
+  "M9B": 1559.2,
+  "M9R": 1533.6,
+  "M9A": 1500.0,
+  "M8Z": 1232.4,
+  "M9W": 1182.9,
+  "M9P": 1094.6,
+  "M9C": 1090.0,
+  "M8Y": 800.3
+ },
+ "assumptions": [
+  "nearest storm/combined pipe takes the water of every roof and surface within 150 m",
+  "no travel time: peak-hour flows of everything upstream add up",
+  "full-bore Manning capacity, no surcharge or backwater",
+  "tracing ends where the local network meets a trunk sewer or an outfall",
+  "block rain and linearly tapering cell (synthetic only)"
+ ],
+ "surface": {
+  "low_spots": 34203,
+  "low_spots_with_buildings": 3597,
+  "low_spots_receiving_water": 13856,
+  "low_spots_full": 4115,
+  "water_on_surface_m3": {
+   "roof": 938564,
+   "road": 543455,
+   "paved": 1401431,
+   "perv": 1101538
+  },
+  "buildings_in_low_spots": 17552,
+  "exposed_fill_weighted": 1383.1,
+  "contribution_share": {
+   "road": 0.135,
+   "paved": 0.339,
+   "perv": 0.177,
+   "roof": 0.349
+  },
+  "check_sum_of_contributions": 1383.1,
+  "top_source_fsa_roofs": {
+   "M9B": 21.1,
+   "M9C": 18.3,
+   "M6M": 17.3,
+   "M9N": 17.0,
+   "M9A": 16.7,
+   "M9P": 16.3,
+   "M5G": 15.1,
+   "M4M": 14.0
+  },
+  "assumptions": [
+   "the share that does not fit into a pipe stays on the surface of that pipe's subcatchment",
+   "water runs to the first low spot of the 10 m terrain; a full low spot does not spill on",
+   "low spot = connected cells with at least 0.10 m of fill"
+  ]
+ }
+}
