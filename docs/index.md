@@ -2,10 +2,11 @@
 
 ## Mission or project
 
-<!-- One paragraph: what the team builds, for whom, and when it is done. -->
+Build an interactive 3D web GIS cloudburst flood simulation and building triage sandbox for City of Toronto urban planners, using Toronto open geospatial data and a fast Python overland-flow model in Downtown West (Liberty Village / King West / Fort York). Done means planners can run synthetic cloudburst scenarios, inspect building triage (water depth, building use, potential people displacement, and estimated building damage), toggle roof-level measures (M1), activate a toggleable superheated GPU Data Center steam Easter egg (M2), and extend to surface/subsurface street retention with real sewer capacity data (M3) to compare before-and-after urban flood impacts live.
 
 ## Pages
 
 <!-- One line per page, added by promote: [[Page name]]: what it holds. -->
 
 [[toronto-datasets|Toronto datasets]]: open Toronto data for rain, flood events, sewers, terrain and measures; what we checked; prior work using it.
+[[project-brief|Project brief]]: refined concept, pilot area (Area 1), 4-factor triage criteria, 3-milestone roadmap, and key decisions.
