@@ -1,0 +1,73 @@
+{
+ "type": "replay",
+ "storm": "2024-07-16",
+ "shift_m": [
+  0.0,
+  0.0
+ ],
+ "scale": 1.0,
+ "name": "receivers_downsview_storm2024",
+ "receivers": "8269 buildings (FSA M3M M3K M3L)",
+ "seconds": {
+  "load_tables": 0.19,
+  "rain_field": 0.21,
+  "tracing": 0.032
+ },
+ "rain_mm": {
+  "total_median": 91.5,
+  "total_max": 122.4,
+  "peak60_median": 34.8,
+  "peak60_max": 50.2
+ },
+ "runoff_m3": {
+  "roof": 9015401,
+  "road": 4766262,
+  "paved": 10342292,
+  "perv": 7813527
+ },
+ "pipes": {
+  "with_capacity": 106571,
+  "overloaded": 14751,
+  "overloaded_share": 0.138,
+  "overloaded_km": 941.8
+ },
+ "buildings": {
+  "attached_to_a_pipe": 424959,
+  "on_overloaded_pipes": 1311,
+  "exposed_severity_weighted": 354.6
+ },
+ "contribution_share": {
+  "roof": 0.282,
+  "road": 0.177,
+  "paved": 0.29,
+  "perv": 0.251
+ },
+ "check_sum_of_contributions": 354.6,
+ "top_source_fsa_roofs": {
+  "M3M": 58.6,
+  "M3K": 28.2,
+  "M3L": 12.7,
+  "M9N": 0.4,
+  "M3J": 0.3,
+  "M3H": 0.0,
+  "M9M": 0.0,
+  "M3N": 0.0
+ },
+ "top_receiver_fsa": {
+  "M3M": 205.1,
+  "M3K": 102.6,
+  "M3L": 46.9,
+  "M1B": 0.0,
+  "M1H": 0.0,
+  "M1J": 0.0,
+  "M1E": 0.0,
+  "M1C": 0.0
+ },
+ "assumptions": [
+  "nearest storm/combined pipe takes the water of every roof and surface within 150 m",
+  "no travel time: peak-hour flows of everything upstream add up",
+  "full-bore Manning capacity, no surcharge or backwater",
+  "tracing ends where the local network meets a trunk sewer or an outfall",
+  "block rain and linearly tapering cell (synthetic only)"
+ ]
+}

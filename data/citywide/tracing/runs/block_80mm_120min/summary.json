@@ -1,0 +1,72 @@
+{
+ "type": "block",
+ "total_mm": 80.0,
+ "duration_min": 120.0,
+ "cell": null,
+ "azimuth": 90.0,
+ "track_km": 0.0,
+ "name": "block_80mm_120min",
+ "receivers": "all buildings",
+ "seconds": {
+  "load_tables": 0.15,
+  "rain_field": 0.0,
+  "tracing": 0.033
+ },
+ "rain_mm": {
+  "total_median": 80.0,
+  "total_max": 80.0,
+  "peak60_median": 40.0,
+  "peak60_max": 40.0
+ },
+ "runoff_m3": {
+  "roof": 8290659,
+  "road": 4404219,
+  "paved": 9645012,
+  "perv": 6925223
+ },
+ "pipes": {
+  "with_capacity": 106571,
+  "overloaded": 18624,
+  "overloaded_share": 0.175,
+  "overloaded_km": 1201.3
+ },
+ "buildings": {
+  "attached_to_a_pipe": 424959,
+  "on_overloaded_pipes": 85772,
+  "exposed_severity_weighted": 26292.0
+ },
+ "contribution_share": {
+  "roof": 0.299,
+  "road": 0.144,
+  "paved": 0.302,
+  "perv": 0.256
+ },
+ "check_sum_of_contributions": 26292.0,
+ "top_source_fsa_roofs": {
+  "M1R": 265.4,
+  "M8Z": 246.8,
+  "M6N": 227.3,
+  "M9B": 209.7,
+  "M8Y": 206.3,
+  "M8V": 202.5,
+  "M9A": 202.3,
+  "M1L": 200.7
+ },
+ "top_receiver_fsa": {
+  "M1R": 927.6,
+  "M8Z": 886.5,
+  "M6N": 827.3,
+  "M1N": 791.9,
+  "M9A": 761.3,
+  "M4B": 751.3,
+  "M8Y": 724.7,
+  "M9B": 695.6
+ },
+ "assumptions": [
+  "nearest storm/combined pipe takes the water of every roof and surface within 150 m",
+  "no travel time: peak-hour flows of everything upstream add up",
+  "full-bore Manning capacity, no surcharge or backwater",
+  "tracing ends where the local network meets a trunk sewer or an outfall",
+  "block rain and linearly tapering cell (synthetic only)"
+ ]
+}
