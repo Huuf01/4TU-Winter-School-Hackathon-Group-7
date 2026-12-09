@@ -1,0 +1,24 @@
+{
+ "name": "replay2013",
+ "type": "replay",
+ "storm": "2013-07-07",
+ "shift_m": [
+  0.0,
+  0.0
+ ],
+ "scale": 1.0,
+ "sum_expected_extra_reports": 2209.2,
+ "share_buildings_beyond_observed": 0.0,
+ "vorregen_mm": {
+  "ante7": 22.0,
+  "ante30": 119.7
+ },
+ "regen_max": {
+  "pk5_mm": 12.2,
+  "pk15_mm": 26.9,
+  "pk60_mm": 68.5,
+  "pk120_mm": 96.2,
+  "pk24h_mm": 117.3
+ },
+ "hinweis": "Regen innerhalb des Trainingsbereichs."
+}

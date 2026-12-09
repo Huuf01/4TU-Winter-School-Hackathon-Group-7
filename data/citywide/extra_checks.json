@@ -1,0 +1,109 @@
+{
+ "strenge_rueckrechnung_2024": {
+  "n_train_storms": 11,
+  "n": 264,
+  "hits": 64,
+  "AUC_gesamt_m1": 0.911,
+  "AUC_je_Sturm_m1": {
+   "2024-07-16": 0.874,
+   "2024-08-17": 0.968
+  },
+  "AUC_gesamt_rain_only": 0.907,
+  "AUC_je_Sturm_rain_only": {
+   "2024-07-16": 0.819,
+   "2024-08-17": 0.967
+  },
+  "AUC_gesamt_past_unit_B": 0.689,
+  "AUC_je_Sturm_past_unit_B": {
+   "2024-07-16": 0.731,
+   "2024-08-17": 0.791
+  },
+  "mehr_beob": {
+   "2024-07-16": 808.0,
+   "2024-08-17": 114.0
+  },
+  "mehr_m1": {
+   "2024-07-16": 1389.0,
+   "2024-08-17": 519.0
+  }
+ },
+ "abstimmung": [
+  {
+   "rounds": 100,
+   "eta": 0.05,
+   "max_delta_step": 0.7,
+   "AUC_gesamt": 0.865,
+   "AUC_je_Sturm": 0.884,
+   "AUC_min": 0.762,
+   "log_fehler_summe": 0.63,
+   "pred_2013_ausgelassen": 470.0,
+   "pred_2013_im_training": 2336.0
+  },
+  {
+   "rounds": 300,
+   "eta": 0.05,
+   "max_delta_step": 0.7,
+   "AUC_gesamt": 0.878,
+   "AUC_je_Sturm": 0.893,
+   "AUC_min": 0.807,
+   "log_fehler_summe": 0.747,
+   "pred_2013_ausgelassen": 487.0,
+   "pred_2013_im_training": 3972.0
+  },
+  {
+   "rounds": 600,
+   "eta": 0.05,
+   "max_delta_step": 0.7,
+   "AUC_gesamt": 0.879,
+   "AUC_je_Sturm": 0.887,
+   "AUC_min": 0.778,
+   "log_fehler_summe": 0.819,
+   "pred_2013_ausgelassen": 479.0,
+   "pred_2013_im_training": 4119.0
+  },
+  {
+   "rounds": 300,
+   "eta": 0.1,
+   "max_delta_step": 0.7,
+   "AUC_gesamt": 0.874,
+   "AUC_je_Sturm": 0.885,
+   "AUC_min": 0.785,
+   "log_fehler_summe": 0.833,
+   "pred_2013_ausgelassen": 440.0,
+   "pred_2013_im_training": 4130.0
+  },
+  {
+   "rounds": 100,
+   "eta": 0.3,
+   "max_delta_step": 0.7,
+   "AUC_gesamt": 0.878,
+   "AUC_je_Sturm": 0.88,
+   "AUC_min": 0.734,
+   "log_fehler_summe": 0.735,
+   "pred_2013_ausgelassen": 519.0,
+   "pred_2013_im_training": 4165.0
+  },
+  {
+   "rounds": 100,
+   "eta": 0.05,
+   "max_delta_step": 2.0,
+   "AUC_gesamt": 0.803,
+   "AUC_je_Sturm": 0.85,
+   "AUC_min": 0.758,
+   "log_fehler_summe": 0.853,
+   "pred_2013_ausgelassen": 458.0,
+   "pred_2013_im_training": 1984.0
+  },
+  {
+   "rounds": 300,
+   "eta": 0.05,
+   "max_delta_step": 2.0,
+   "AUC_gesamt": 0.859,
+   "AUC_je_Sturm": 0.885,
+   "AUC_min": 0.767,
+   "log_fehler_summe": 0.668,
+   "pred_2013_ausgelassen": 548.0,
+   "pred_2013_im_training": 3273.0
+  }
+ ]
+}

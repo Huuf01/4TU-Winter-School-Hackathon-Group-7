@@ -1,0 +1,24 @@
+{
+ "name": "replay2013_8km_ost",
+ "type": "replay",
+ "storm": "2013-07-07",
+ "shift_m": [
+  8000.0,
+  0.0
+ ],
+ "scale": 1.0,
+ "sum_expected_extra_reports": 2476.0,
+ "share_buildings_beyond_observed": 0.026,
+ "vorregen_mm": {
+  "ante7": 28.4,
+  "ante30": 131.2
+ },
+ "regen_max": {
+  "pk5_mm": 14.3,
+  "pk15_mm": 26.7,
+  "pk60_mm": 75.9,
+  "pk120_mm": 109.0,
+  "pk24h_mm": 133.3
+ },
+ "hinweis": "Wo beyond_observed wahr ist, liegt der Regen ueber dem groessten Trainingswert: das Modell extrapoliert nicht und antwortet wie beim groessten beobachteten Sturm (08.07.2013)."
+}
