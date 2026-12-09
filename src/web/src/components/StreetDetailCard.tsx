@@ -27,12 +27,12 @@ export function StreetDetailCard({
   const tierMeta = COST_TIER_META[meta.tier];
 
   return (
-    <aside className="glass-panel right-building-card" data-testid="street-detail-card">
+    <aside className="glass-panel right-building-card compact-card" data-testid="street-detail-card">
       <div className="panel-header">
         <div className="panel-title-row">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+          <div className="card-title">
             <Trees size={16} color="#10b981" />
-            <h2 className="panel-title" data-testid="detail-street-name">
+            <h2 className="panel-title" data-testid="detail-street-name" title={`Street id ${streetIdStr}`}>
               {streetProps.name || `Street #${streetIdStr}`}
             </h2>
           </div>
@@ -46,59 +46,33 @@ export function StreetDetailCard({
             <X size={14} />
           </button>
         </div>
-
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginTop: 8,
-            gap: 8,
-          }}
-        >
-          <span style={{ fontSize: 11, color: '#94a3b8' }}>
-            {streetProps.road_class || 'Right-of-Way'} · {Math.round(lengthM)} m
-          </span>
-          <span className={`cost-tier-badge cost-tier-${meta.tier}`}>
-            {tierMeta.label}
+        <div className="card-meta">
+          <span>
+            {streetProps.road_class || 'Right-of-way'} · {Math.round(lengthM)} m
           </span>
         </div>
       </div>
 
       <div className="panel-scroll">
-        <div className="sandbox-box">
-          <div style={{ fontSize: 11, color: '#cbd5e1', lineHeight: 1.45 }}>
-            Street corridor ID <code>{streetIdStr}</code> is eligible for right-of-way surface
-            stormwater retention and infiltration.
+        <button
+          type="button"
+          className={`measure-option ${hasCorridor ? 'selected' : ''}`}
+          onClick={() => onToggleCorridor(streetIdStr)}
+          title={`${meta.description} ${meta.defaultSpecs}`}
+          data-testid="toggle-green-corridor-btn"
+        >
+          <div className="control-row">
+            <span className="measure-name">
+              {hasCorridor && <CheckCircle2 size={14} color="#34d399" />}
+              {meta.label}
+              <span className={`cost-tier-pill cost-tier-${meta.tier}`}>{tierMeta.symbol}</span>
+            </span>
+            <span className="measure-cost" style={{ color: tierMeta.color }}>
+              ~{formatCad(estCost)}
+            </span>
           </div>
-        </div>
-
-        <div>
-          <div className="section-label">
-            <span>Street Corridor Intervention</span>
-            <span style={{ color: tierMeta.color }}>{tierMeta.symbol}</span>
-          </div>
-
-          <button
-            type="button"
-            className={`measure-option ${hasCorridor ? 'selected' : ''}`}
-            onClick={() => onToggleCorridor(streetIdStr)}
-            data-testid="toggle-green-corridor-btn"
-          >
-            <div className="control-row">
-              <span style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
-                {hasCorridor && <CheckCircle2 size={14} color="#34d399" />}
-                {meta.label}
-                <span className={`cost-tier-pill cost-tier-${meta.tier}`}>{tierMeta.symbol}</span>
-              </span>
-              <span style={{ fontSize: 11, color: '#fcd34d', fontWeight: 700 }}>
-                ~{formatCad(estCost)}
-              </span>
-            </div>
-            <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 4 }}>{meta.description}</div>
-            <div style={{ fontSize: 10, color: '#6ee7b7', marginTop: 4 }}>{meta.defaultSpecs}</div>
-          </button>
-        </div>
+          <div className="measure-spec">{meta.defaultSpecs}</div>
+        </button>
       </div>
     </aside>
   );

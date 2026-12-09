@@ -1,3 +1,4 @@
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { SimulateResponse, ViewMode } from '../types/contract';
 import { formatCad } from '../utils/costCatalog';
 
@@ -7,6 +8,8 @@ interface KpiBarProps {
   hasMeasuresApplied: boolean;
   viewMode: ViewMode;
   onChangeViewMode: (mode: ViewMode) => void;
+  /** GRO-13: the overlay and mode toggles, at the end of the bar */
+  children?: ReactNode;
 }
 
 function formatDelta(val: number | undefined, suffix = ''): string | null {
@@ -21,7 +24,21 @@ export function KpiBar({
   hasMeasuresApplied,
   viewMode,
   onChangeViewMode,
+  children,
 }: KpiBarProps) {
+  // GRO-13: publish the bar's bottom edge so the cards below it never overlap it when it wraps
+  const barRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const set = () =>
+      el.parentElement?.style.setProperty('--kpi-bottom', `${Math.round(el.getBoundingClientRect().bottom)}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const activeResponse =
     viewMode === 'baseline' || !hasMeasuresApplied ? baselineResponse : currentResponse;
 
@@ -51,7 +68,7 @@ export function KpiBar({
   const costPerM3 = kpis?.cost_summary?.cost_per_m3_retained_cad;
 
   return (
-    <header className="glass-panel top-kpi-bar" data-testid="top-kpi-bar">
+    <header ref={barRef} className="glass-panel top-kpi-bar" data-testid="top-kpi-bar">
       <div className="view-mode-switcher" role="group" aria-label="Comparison view mode">
         <button
           type="button"
@@ -68,7 +85,7 @@ export function KpiBar({
           onClick={() => onChangeViewMode('with_measures')}
           data-testid="view-mode-with-measures"
         >
-          With Measures
+          With measures
         </button>
         <button
           type="button"
@@ -77,7 +94,7 @@ export function KpiBar({
           onClick={() => onChangeViewMode('delta')}
           data-testid="view-mode-delta"
         >
-          Δ Depth
+          Δ depth
         </button>
       </div>
 
@@ -104,7 +121,7 @@ export function KpiBar({
         </div>
 
         <div className="kpi-item">
-          <span className="kpi-label">Flooded Area</span>
+          <span className="kpi-label">Flooded</span>
           <div className="kpi-value-row">
             <span className="kpi-value" data-testid="kpi-flooded-area">
               {floodedHa} ha
@@ -123,7 +140,7 @@ export function KpiBar({
         </div>
 
         <div className="kpi-item">
-          <span className="kpi-label">People Displaced</span>
+          <span className="kpi-label">Displaced</span>
           <div className="kpi-value-row">
             <span className="kpi-value" data-testid="kpi-people-displaced">
               {(kpis?.people_displaced_est ?? 0).toLocaleString()}
@@ -142,7 +159,7 @@ export function KpiBar({
         </div>
 
         <div className="kpi-item">
-          <span className="kpi-label">Runoff Retained</span>
+          <span className="kpi-label">Retained</span>
           <div className="kpi-value-row">
             <span
               className="kpi-value"
@@ -155,7 +172,7 @@ export function KpiBar({
         </div>
 
         <div className="kpi-item">
-          <span className="kpi-label">Overloaded Pipes</span>
+          <span className="kpi-label">Overloaded pipes</span>
           <div className="kpi-value-row">
             <span className="kpi-value" data-testid="kpi-overloaded-pipes">
               {kpis?.sewer_overloaded_pipes ?? 0}
@@ -175,8 +192,9 @@ export function KpiBar({
           </div>
         </div>
 
+        {(totalCostCad > 0 || hasMeasuresApplied) && (
         <div className="kpi-item">
-          <span className="kpi-label">Est. Cost (CAD)</span>
+          <span className="kpi-label">Cost (CAD)</span>
           <div className="kpi-value-row">
             <span
               className="kpi-value"
@@ -192,7 +210,9 @@ export function KpiBar({
             )}
           </div>
         </div>
+        )}
       </div>
+      {children}
     </header>
   );
 }
