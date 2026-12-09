@@ -6,6 +6,7 @@ This repository is one team's hackathon project. The team works in it together, 
 
 - **Code**: `src/`.
 - **Data**: `data/`. Large files go through Git LFS.
+- **Toronto data**: before using any Toronto data, read `docs/data-layer.md` (area bundles under `data/<area>/`, CityGML/CityJSON city model, known limits; built by `src/toronto_data/`). Until GRO-1 is merged it is on branch `staussphilipp/gro-1-m1-area-1-toronto-geospatial-data`.
 - **Knowledge**: `docs/`, an Obsidian vault. Start at `docs/index.md`; the mission or project is at its top.
 - **Tasks**: Linear, team `GRO`. See `docs/agents/issue-tracker.md`.
 
