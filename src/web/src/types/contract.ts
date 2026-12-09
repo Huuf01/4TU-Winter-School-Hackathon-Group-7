@@ -78,6 +78,10 @@ export interface BuildingResult {
   triage_tier: TriageTier;
   factors: TriageFactors;
   eligible_measures: MeasureType[];
+  /** GRO-8: roof downspout micro-hydro energy over the storm (live engine only) */
+  flood_power_kwh?: number;
+  /** GRO-8: hours that energy runs a 150 W local triage hub (live engine only) */
+  hub_hours?: number;
 }
 
 export interface SimulationKpis {

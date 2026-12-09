@@ -168,3 +168,13 @@ GPU_DC = {
     "full_plume_depth_m": 0.5,  # ASSUMPTION: plume at full strength from 0.5 m
     "rack_freeboard_m": 0.3,  # FEMA freeboard of 1 ft (0.3 m) above the flood level
 }
+
+# ---------------------------------------------------------------- "Don't waste a good flood!" (GRO-8)
+# Micro-hydro turbines in the roof downspouts: E = eta * rho * g * V * H, with V the roof runoff over the
+# storm and H the building height. Sewer-outfall turbines are mentioned in the pitch, not computed.
+FLOOD_POWER = {
+    "turbine_efficiency": 0.6,  # ASSUMPTION: small/pico hydro turbines run at roughly 50-70 %
+    "rho_kg_m3": 1000.0,  # density of water
+    "g_m_s2": 9.81,
+    "hub_power_w": 150.0,  # ASSUMPTION: local edge triage hub = laptop running the engine + mesh radio + router + light
+}

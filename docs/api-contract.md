@@ -69,6 +69,7 @@ Optional `interventions` next to `measures`; ids are those of `data/<area>/stree
 
 - `pipes` (GRO-5): one entry per sewer pipe, `{"pipe_id", "flow_type", "combined_sewer", "capacity_m3s", "status", "load_ratio", "inlet_ratio"}`. `status`, worst first: `surcharged` (carries more than its full-bore capacity), `inlets_full` (its street inlets ran full, water stays on the street), `high` (≥ 80 % of capacity), `ok`, `not_modelled` (sanitary and overflow pipes, which take no street water).
 - `interventions` (GRO-5): what was placed, with its storage (m³) or added capacity (m³/s) and the number of cells it covers.
+- `flood_power_kwh`, `hub_hours` (GRO-8): energy from roof downspout micro-hydro over the storm, and the hours it runs a 150 W local triage hub. Method in [[flood-engine|Flood engine]].
 - `triage_tier`: `Critical | High | Moderate | Low` (project brief, four factors: depth, building use, people displacement, damage).
 - `factors`: each factor normalised to 0–1 so the viewer can explain the tier. How each factor is computed is the engine's decision and is documented there.
 - `delta_*`: difference to the same storm without measures; `null` when the request has no measures.

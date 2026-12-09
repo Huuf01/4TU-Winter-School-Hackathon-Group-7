@@ -703,3 +703,98 @@ select.dark-select {
   color: #86efac;
   font-weight: 600;
 }
+
+/* GRO-8: blackout mode and flood power */
+.blackout-toggle {
+  position: absolute;
+  top: 88px;
+  left: 470px;
+  z-index: 5;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.82);
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.blackout-toggle.on {
+  color: #a5f3fc;
+  border-color: rgba(34, 211, 238, 0.6);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.25);
+}
+.blackout-indicator {
+  position: absolute;
+  top: 124px;
+  left: 360px;
+  z-index: 5;
+  width: 380px;
+  padding: 10px 12px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+.blackout-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: #a5f3fc;
+  margin-bottom: 6px;
+}
+.blackout-tag {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.2);
+  color: #fecaca;
+  font-size: 10px;
+}
+.blackout-indicator ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.blackout-indicator li {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  line-height: 1.35;
+}
+.power-panel {
+  margin-bottom: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.75);
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  font-size: 11px;
+  color: #e2e8f0;
+}
+.power-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: #a5f3fc;
+  margin-bottom: 6px;
+}
+.power-big {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+.power-sub {
+  font-size: 11px;
+  font-weight: 500;
+  color: #94a3b8;
+}
+.power-note {
+  margin: 6px 0 0;
+  color: #94a3b8;
+  line-height: 1.4;
+}

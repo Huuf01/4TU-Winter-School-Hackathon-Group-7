@@ -64,6 +64,15 @@ In both historical presets the building floods to about 0.46 m (steam 0.92). The
 
 The viewer's in-browser surrogate engine applies the same thresholds to its own building depth (it has no ponded volume, so it approximates the boiled-off water as limit × intensity, and it recommends the roofs within 250 m instead of tracing drainage), but its roofs lower the depth only to about 0.24 m, so the alert clears only with the live engine (`VITE_API_BASE_URL`).
 
+## Flood power: "Don't waste a good flood!" (GRO-8)
+
+Each building in the response carries `flood_power_kwh` and `hub_hours`. These are the energy that micro-hydro turbines in the roof downspouts would make over the storm: E = η · ρ · g · V · H, where:
+- V is the roof runoff (rain on the roof cells after the curve-number-98 losses, before roof storage, since a blue roof only delays the water);
+- H is the building height;
+- η = 0.6 (an assumption: small hydro turbines run at 50–70%).
+
+Hub hours = E ÷ 150 W, for a local triage hub of a laptop, mesh radio, router and light (an assumption). The July 2024 storm gives about 2,900 kWh over Area 1. The viewer shows this on the building card. Its in-browser engine estimates it from the storm total over the whole footprint. Pitch talking points: [[pitch-blackout|Pitch: when the Internet goes down]].
+
 ## Known limits
 
 - **No flow depth or timing**: water on slopes is not shown, only where it ponds; no velocities, no hazard to people from flow.
@@ -95,6 +104,8 @@ All in `src/flood_engine/config.py`, each with its source or marked ASSUMPTION.
 | Latent heat of vaporization | 2.257 MJ/kg | physical constant |
 | Full steam plume depth | 0.5 m | ASSUMPTION |
 | Rack freeboard | 0.3 m | FEMA freeboard of 1 ft |
+| Downspout turbine efficiency | 0.6 | ASSUMPTION (GRO-8) |
+| Local triage hub power | 150 W | ASSUMPTION: laptop + mesh radio + router + light |
 
 ## Decisions
 

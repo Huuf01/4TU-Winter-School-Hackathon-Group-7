@@ -18,7 +18,7 @@ import numpy as np
 import rasterio
 from rasterio.transform import from_origin
 
-from . import cityjson, layers
+from . import cityjson, layers, web_layers
 from .areas import AREAS, CELL, CRS, box_2952
 
 
@@ -84,6 +84,7 @@ def main(argv=None):
     web = bld.to_crs("EPSG:4326")[["bldg_id", "height_avg_m", "base_above_ground_m", "storeys_est", "building_use",
                                    "existing_green_roof", "footprint_area_m2", "geometry"]]
     web.to_file(out / "web" / "buildings_4326.geojson", driver="GeoJSON")
+    log["web_layers"] = web_layers.write(out)  # offline basemap for the viewer (GRO-8)
 
     manifest = {
         "area": a.area, "name": area["name"], "lonlat_bbox": list(area["lonlat"]),
@@ -99,6 +100,9 @@ def main(argv=None):
             "storms.json": "historical storm presets (gauges) and the synthetic storm parameter list",
             "citymodel.city.json": "CityJSON 2.0 (CityGML 3.0 model): LoD1.2 buildings, TIN relief, roads, parks, sewer pipes",
             "web/buildings_4326.geojson": "derived copy in EPSG:4326 for MapLibre (not part of the one-CRS check)",
+            "web/streets_4326.geojson": "derived copy in EPSG:4326 for the viewer's offline basemap",
+            "web/parks_4326.geojson": "derived copy in EPSG:4326 for the viewer's offline basemap",
+            "web/sewers_4326.geojson": "derived copy in EPSG:4326 for the viewer's offline basemap",
         },
         "summary": log,
     }
