@@ -127,6 +127,9 @@ class Area:
     xx: np.ndarray
     yy: np.ndarray
     notes: dict = field(default_factory=dict)
+    pipe_upstream: list = field(default_factory=list)  # pipe row -> rows of the pipes draining into it
+    pipe_order: list = field(default_factory=list)  # pipe rows, upstream before downstream
+    cache: dict = field(default_factory=dict)  # lazily built intervention lookups (street / park cells)
 
     @property
     def cell_area(self) -> float:
@@ -181,6 +184,40 @@ def _pipe_capacity(p: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     return p
 
 
+def pipe_network(p: gpd.GeoDataFrame):
+    """Upstream links between the pipes that carry street water (same manhole: ds of one = us of the next),
+    and an upstream-first order. Cycles in the data (should not exist) are broken where they are met."""
+    acc = p["accepts_surface_runoff"].to_numpy()
+    by_ds = {}
+    for k in np.flatnonzero(acc):
+        by_ds.setdefault(p["ds_manhole"].iat[k], []).append(int(k))
+    up = [[] for _ in range(len(p))]
+    for k in np.flatnonzero(acc):
+        mh = p["us_manhole"].iat[k]
+        if mh is not None and mh == mh:  # skip missing manholes
+            up[k] = [u for u in by_ds.get(mh, []) if u != k]
+    order, state = [], [0] * len(p)
+    for k0 in range(len(p)):
+        if state[k0]:
+            continue
+        stack = [(k0, 0)]
+        while stack:
+            k, i = stack.pop()
+            if i == 0:
+                if state[k]:
+                    continue
+                state[k] = 1
+            if i < len(up[k]):
+                stack.append((k, i + 1))
+                u = up[k][i]
+                if not state[u]:
+                    stack.append((u, 0))
+            else:
+                state[k] = 2
+                order.append(k)
+    return up, order
+
+
 def load_area(name: str = "area1", data_dir: Path | None = None) -> Area:
     bundle = (data_dir or REPO / "data") / name
     with rasterio.open(bundle / "dem_5m.tif") as src:
@@ -230,6 +267,7 @@ def load_area(name: str = "area1", data_dir: Path | None = None) -> Area:
         if q > 0 and len(cells):
             intake[cells] += q / len(cells)
 
+    pup, porder = pipe_network(pipes)
     filled, recv, popped = priority_flood(z)
     dep = (filled - z) > 1e-6
     lab, ncomp = ndimage.label(dep, structure=np.ones((3, 3), int))
@@ -260,7 +298,8 @@ def load_area(name: str = "area1", data_dir: Path | None = None) -> Area:
         recv=recv.tolist(), order_rev=popped[::-1].tolist(), comp_of=labf.tolist(),
         comp_pour=comp_pour, comp_cells=comp_cells, comp_cap_m3=comp_cap,
         presets=presets, xx=xx, yy=yy,
-        notes={"depressions": int(ncomp), "filled": filled})
+        notes={"depressions": int(ncomp), "filled": filled},
+        pipe_upstream=pup, pipe_order=porder)
 
 
 # ------------------------------------------------------------------ one run
@@ -269,8 +308,10 @@ class RunResult:
     depth: np.ndarray  # max ponding depth per cell, m
     balance: dict  # m3: rain, losses, roof_retained, sewer, stored, outflow
     roof_retained_bldg: np.ndarray  # m3 per building held by roof storage
-    pipe_overloaded: np.ndarray  # bool per pipe
+    pipe_overloaded: np.ndarray  # bool per pipe: its street inlets ran full
     storm: R.Storm
+    pipe_load: dict | None = None
+    held_by_kind: dict = field(default_factory=dict)
 
 
 def _component_level(zc: np.ndarray, top: np.ndarray, vol_cells: float) -> np.ndarray:
@@ -286,14 +327,48 @@ def _component_level(zc: np.ndarray, top: np.ndarray, vol_cells: float) -> np.nd
     return np.clip(hi - zc, 0, top - zc)
 
 
-def simulate(area: Area, storm: dict, roof_storage_mm: np.ndarray, sewer_capacity: bool = True) -> RunResult:
-    """One run. roof_storage_mm: storage depth per building (existing + selected measures)."""
+def upstream_mask(area: Area, cells) -> np.ndarray:
+    """Cells whose water drains into `cells` (themselves included), following the drainage tree."""
+    n = area.shape[0] * area.shape[1]
+    m = np.zeros(n, bool)
+    m[np.asarray(cells, dtype=np.int64)] = True
+    recv = area.recv
+    for i in area.order_rev[::-1]:  # downstream first: a cell's receiver is decided before the cell
+        j = recv[i]
+        if j >= 0 and m[j]:
+            m[i] = True
+    return m.reshape(area.shape)
+
+
+@dataclass
+class Sinks:
+    """Extra per-cell sinks from street and open-space interventions (GRO-5).
+
+    storage_m3: volume a wadi, pond or tank can hold over the event (filled before the sewer inlets).
+    relief_m3s: extra pipe capacity from relief sewers, which take what the existing inlets cannot,
+    and discharge straight to the trunk or outfall (not counted as load on the downstream pipes).
+    """
+    storage_m3: np.ndarray
+    relief_m3s: np.ndarray
+    storage_kind: np.ndarray  # per cell: index into KINDS of the intervention that owns the storage, -1 none
+    KINDS = ("wadi", "retention_pond", "underground_tank")
+
+
+def _take(w, cap):
+    return w if w < cap else cap
+
+
+def simulate(area: Area, storm: dict, roof_storage_mm: np.ndarray, sewer_capacity: bool = True,
+             sinks: Sinks | None = None) -> RunResult:
+    """One run. roof_storage_mm: storage depth per building (existing + selected measures).
+    sinks: street and open-space interventions (optional)."""
     st = R.resolve(storm, area.presets, area.xx, area.yy)
     P = st.rain_mm
     A = area.cell_area
     imp = area.impervious
     bidx = area.bldg_index
     is_roof = bidx >= 0
+    n = area.shape[0] * area.shape[1]
 
     # effective rain (SCS curve number) on the paved and the pervious share of each ground cell
     eff = imp * scs_runoff_mm(P, C.CN_IMPERVIOUS) + (1 - imp) * scs_runoff_mm(P, C.CN_PERVIOUS)
@@ -310,68 +385,85 @@ def simulate(area: Area, storm: dict, roof_storage_mm: np.ndarray, sewer_capacit
     losses_m3 = float(((P - np.where(is_roof, roof_avail, eff)) * A / 1000.0).sum())  # infiltration + wetting
 
     dur_s = st.duration_h * 3600.0
+    tf = R.sewer_time_factor(st.hyetograph)
     if sewer_capacity:
-        cap = area.cell_intake_m3s * dur_s * R.sewer_time_factor(st.hyetograph)
+        cap = area.cell_intake_m3s * dur_s * tf
     else:  # same network total, spread evenly over the ground cells (the brief's uniform baseline drainage)
         g = (~is_roof).ravel()
-        cap = np.where(g, area.cell_intake_m3s.sum() / max(g.sum(), 1), 0.0) * dur_s * R.sewer_time_factor(st.hyetograph)
+        cap = np.where(g, area.cell_intake_m3s.sum() / max(g.sum(), 1), 0.0) * dur_s * tf
+    stor = sinks.storage_m3 if sinks is not None else np.zeros(n)
+    rel = sinks.relief_m3s * dur_s * tf if sinks is not None else np.zeros(n)
 
     inflow = runoff.tolist()
-    sink = cap.tolist()
-    used = [0.0] * len(inflow)
+    s_st, s_sw, s_rl = stor.tolist(), cap.tolist(), rel.tolist()
+    used_st, used_sw, used_rl, offered = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
     recv, comp_of = area.recv, area.comp_of
-    pour = area.comp_pour
     ncomp = len(area.comp_cells)
     comp_in = [0.0] * ncomp
-    comp_sink = [0.0] * ncomp
+    comp_s = [[0.0, 0.0, 0.0] for _ in range(ncomp)]
     comp_store = np.zeros(ncomp)
-    pour_set = {int(p): k for k, p in enumerate(pour)}
+    pour_set = {int(p): k for k, p in enumerate(area.comp_pour)}
     out = 0.0
-    drained = 0.0
+    tot = [0.0, 0.0, 0.0]  # storage, sewer, relief
+    caps_arr = (stor, cap, rel)
+    used_arr = (used_st, used_sw, used_rl)
     for i in area.order_rev:
         w = inflow[i]
         c = comp_of[i]
         if c >= 0:
             comp_in[c] += w
-            comp_sink[c] += sink[i]
+            cs = comp_s[c]
+            cs[0] += s_st[i]
+            cs[1] += s_sw[i]
+            cs[2] += s_rl[i]
             k = pour_set.get(i)
             if k is None:
                 continue
             W = comp_in[k]
-            s = comp_sink[k]
-            if s > 0 and W > 0:
-                take = W if W < s else s
-                W -= take
-                drained += take
-                cells = area.comp_cells[k]
-                caps = cap[cells]
-                tot = caps.sum()
-                if tot > 0:
-                    for cell, share in zip(cells.tolist(), (caps / tot * take).tolist()):
-                        used[cell] += share
+            cells = area.comp_cells[k]
+            for m in range(3):  # storage, then sewer inlets, then relief sewers
+                s = comp_s[k][m]
+                if s <= 0 or W <= 0:
+                    continue
+                cc = caps_arr[m][cells]
+                if m == 1:  # what reached the inlets, shared by inlet capacity
+                    offered[cells] += cc / s * W
+                t = _take(W, s)
+                W -= t
+                tot[m] += t
+                used_arr[m][cells] += cc / s * t
             V = area.comp_cap_m3[k]
             keep = W if W < V else V
             comp_store[k] = keep
             w = W - keep
-            j = recv[i]
-            if j < 0:
-                out += w
-            else:
-                inflow[j] += w
-            continue
-        s = sink[i]
-        if s > 0 and w > 0:
-            take = w if w < s else s
-            w -= take
-            drained += take
-            used[i] = take
+        else:
+            if w > 0:
+                s = s_st[i]
+                if s > 0:
+                    t = _take(w, s)
+                    w -= t
+                    tot[0] += t
+                    used_st[i] = t
+                s = s_sw[i]
+                if s > 0:
+                    offered[i] = w
+                    t = _take(w, s)
+                    w -= t
+                    tot[1] += t
+                    used_sw[i] = t
+                s = s_rl[i]
+                if s > 0:
+                    t = _take(w, s)
+                    w -= t
+                    tot[2] += t
+                    used_rl[i] = t
         j = recv[i]
         if j < 0:
             out += w
         else:
             inflow[j] += w
 
-    depth = np.zeros(area.shape[0] * area.shape[1])
+    depth = np.zeros(n)
     zf = area.z.ravel()
     ff = area.notes["filled"].ravel()
     for k in np.flatnonzero(comp_store > 1e-9):
@@ -382,17 +474,49 @@ def simulate(area: Area, storm: dict, roof_storage_mm: np.ndarray, sewer_capacit
             depth[cells] = _component_level(zf[cells], ff[cells], comp_store[k] / A)
     depth = depth.reshape(area.shape)
 
-    used = np.array(used)
-    over = np.zeros(len(area.pipes), bool)
-    if sewer_capacity:  # a pipe is overloaded when its inlets ran full: the street offered more than it could take
-        intake = area.pipes["intake_m3s"].to_numpy()
-        for p, cells in enumerate(area.pipe_cells):
-            if intake[p] <= 0 or len(cells) == 0:
-                continue
-            share = (intake[p] / len(cells)) / area.cell_intake_m3s[cells]  # this pipe's share of each cell's inlet
-            mine = (cap[cells] * share).sum()
-            over[p] = (used[cells] * share).sum() >= 0.999 * mine
+    load = pipe_load(area, cap, used_sw, offered, dur_s * tf) if sewer_capacity else None
+    over = load["inlets_full"] if load is not None else np.zeros(len(area.pipes), bool)
     stored = float((depth * A).sum())
+    kinds = sinks.storage_kind if sinks is not None else None
+    held_by = {}
+    if kinds is not None:
+        for kk, name in enumerate(Sinks.KINDS):
+            held_by[name] = float(used_st[kinds == kk].sum())
     bal = {"rain_m3": rain_m3, "losses_m3": losses_m3, "runoff_m3": runoff_m3, "roof_retained_m3": float(held_m3.sum()),
-           "sewer_m3": float(drained), "stored_m3": stored, "outflow_m3": float(out)}
-    return RunResult(depth=depth, balance=bal, roof_retained_bldg=roof_ret_b, pipe_overloaded=over, storm=st)
+           "intervention_storage_m3": tot[0], "sewer_m3": tot[1], "relief_sewer_m3": tot[2],
+           "stored_m3": stored, "outflow_m3": float(out)}
+    return RunResult(depth=depth, balance=bal, roof_retained_bldg=roof_ret_b, pipe_overloaded=over, storm=st,
+                     pipe_load=load, held_by_kind=held_by)
+
+
+def pipe_load(area: Area, cap: np.ndarray, used: np.ndarray, offered: np.ndarray, sec: float) -> dict:
+    """Per-pipe load over the storm.
+
+    inlet_ratio: water offered to the pipe's own street inlets / what they can take (can exceed 1 where one
+    inlet is swamped). inlets_full: every inlet of the pipe took all it could, the rest stayed on the street. conveyed: the pipe's own intake plus everything its upstream pipes carry in.
+    load_ratio: conveyed / full-bore capacity over the storm (> 1: surcharged, the pipe runs over capacity).
+    """
+    p = area.pipes
+    npipe = len(p)
+    intake = p["intake_m3s"].to_numpy()
+    own = np.zeros(npipe)
+    inlet_ratio = np.zeros(npipe)
+    full = np.zeros(npipe, bool)
+    for k, cells in enumerate(area.pipe_cells):
+        if intake[k] <= 0 or len(cells) == 0:
+            continue
+        share = (intake[k] / len(cells)) / area.cell_intake_m3s[cells]
+        mine = (cap[cells] * share).sum()
+        own[k] = (used[cells] * share).sum()
+        inlet_ratio[k] = (offered[cells] * share).sum() / mine if mine > 0 else 0.0
+        full[k] = mine > 0 and own[k] >= 0.999 * mine  # every inlet of the pipe took all it could
+    conveyed = own.copy()
+    order = area.pipe_order  # upstream pipes before downstream ones
+    up = area.pipe_upstream
+    for k in order:
+        for u in up[k]:
+            conveyed[k] += conveyed[u]
+    capv = p["capacity_m3s"].to_numpy() * sec
+    load_ratio = np.where(capv > 0, conveyed / np.maximum(capv, 1e-9), 0.0)
+    return {"own_m3": own, "conveyed_m3": conveyed, "inlet_ratio": inlet_ratio, "load_ratio": load_ratio,
+            "inlets_full": full}

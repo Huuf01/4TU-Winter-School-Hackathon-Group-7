@@ -14,6 +14,8 @@ import rasterio
 
 from . import config as C
 from . import triage as T
+from . import interventions as I
+from . import rain as R
 from . import gpu_datacenter as GPU
 from .engine import REPO, Area, RunResult, load_area, simulate
 
@@ -88,6 +90,10 @@ class Engine:
             "runoff_retained_m3": round(run.balance["roof_retained_m3"], 1),
             "sewer_drained_m3": round(run.balance["sewer_m3"], 1),
             "sewer_overloaded_pipes": int(run.pipe_overloaded.sum()),
+            "sewer_surcharged_pipes": int((run.pipe_load["load_ratio"] > 1.0).sum()) if run.pipe_load else 0,
+            "intervention_storage_m3": round(run.balance["intervention_storage_m3"], 1),
+            "relief_sewer_m3": round(run.balance["relief_sewer_m3"], 1),
+            "intervention_storage_by_type_m3": {kk: round(v, 1) for kk, v in run.held_by_kind.items()},
             "outflow_m3": round(run.balance["outflow_m3"], 1),
             "rain_m3": round(run.balance["rain_m3"], 1),
         }
@@ -108,7 +114,33 @@ class Engine:
             "damage_index_reduced_m2": round(before["damage_index_m2"] - after["damage_index_m2"], 1),
             "stormwater_retained_added_m3": round(after["runoff_retained_m3"] - before["runoff_retained_m3"], 1),
             "sewer_overloaded_pipes": after["sewer_overloaded_pipes"] - before["sewer_overloaded_pipes"],
+            "sewer_surcharged_pipes": after["sewer_surcharged_pipes"] - before["sewer_surcharged_pipes"],
+            "intervention_storage_added_m3": round(after["intervention_storage_m3"] - before["intervention_storage_m3"], 1),
+            "relief_sewer_added_m3": round(after["relief_sewer_m3"] - before["relief_sewer_m3"], 1),
         }
+
+    @staticmethod
+    def pipes(a: Area, run: RunResult) -> list[dict]:
+        """Per-pipe load for the viewer's sewer overlay (GRO-6). Status, worst first:
+        surcharged (carries more than full-bore capacity), inlets_full (street inlets ran full, water left on
+        the street), high (>= PIPE_HIGH_LOAD of capacity), ok; not_modelled for pipes that take no street water."""
+        p = a.pipes
+        L = run.pipe_load
+        out = []
+        for k in range(len(p)):
+            acc = bool(p["accepts_surface_runoff"].iat[k])
+            rec = {"pipe_id": str(p["pipe_id"].iat[k]), "flow_type": p["flow_type"].iat[k],
+                   "combined_sewer": bool(p["combined_sewer"].iat[k]),
+                   "capacity_m3s": round(float(p["capacity_m3s"].iat[k]), 4)}
+            if not acc or L is None:
+                rec.update(status="not_modelled", load_ratio=None, inlet_ratio=None)
+            else:
+                lr, ir = float(L["load_ratio"][k]), float(L["inlet_ratio"][k])
+                status = "surcharged" if lr > 1.0 else "inlets_full" if bool(L["inlets_full"][k]) else "high" if lr >= C.PIPE_HIGH_LOAD else "ok"
+                rec.update(status=status, load_ratio=round(lr, 3), inlet_ratio=round(ir, 3),
+                           conveyed_m3=round(float(L["conveyed_m3"][k]), 1))
+            out.append(rec)
+        return out
 
     def _write_tif(self, a: Area, arr: np.ndarray, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -124,6 +156,7 @@ class Engine:
         opts = req.get("options") or {}
         sewer = opts.get("sewer_capacity", True)
         measures = req.get("measures") or []
+        items = req.get("interventions") or []
         base_mm, _ = self.roof_storage(a, [])
         run = simulate(a, req["storm"], base_mm, sewer)
         bl = self.per_building(a, run)
@@ -131,9 +164,14 @@ class Engine:
         k["delta_vs_baseline"] = None
         warnings = []
         delta_grid = None
-        if measures:
+        placed = []
+        if measures or items:
             mm, warnings = self.roof_storage(a, measures)
-            after = simulate(a, req["storm"], mm, sewer)
+            sinks = None
+            if items:
+                dur = R.resolve(req["storm"], a.presets, a.xx[:1, :1], a.yy[:1, :1]).duration_h
+                sinks, placed = I.build(a, items, dur)
+            after = simulate(a, req["storm"], mm, sewer, sinks)
             bl_after = self.per_building(a, after)
             k_after = self.kpis(a, after, bl_after)
             k_after["delta_vs_baseline"] = self.delta(k_after, k, bl_after, bl)
@@ -150,6 +188,7 @@ class Engine:
         for x in bl:  # internal fields not in the contract
             x.pop("score", None)
         resp = {"run_id": run_id, "area": a.name, "grid": grid, "buildings": bl, "kpis": k,
+                "pipes": self.pipes(a, run), "interventions": placed,
                 "storm": {"label": run.storm.label, "duration_h": run.storm.duration_h, "hyetograph": run.storm.hyetograph,
                           "rain_mm_min": round(float(run.storm.rain_mm.min()), 1), "rain_mm_max": round(float(run.storm.rain_mm.max()), 1),
                           "source": run.storm.source},
