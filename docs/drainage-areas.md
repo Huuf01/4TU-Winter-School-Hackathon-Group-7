@@ -1,6 +1,6 @@
 # Drainage areas and source profiles
 
-Answers, **per area and not for the whole city**: whose water loads the overloaded sewers here: roofs, roads, other paved ground or unpaved ground? The answer depends on how densely an area is built and on its risk, so one city-wide figure hides it (Philipp, 9 Dec 2026). Built in GRO-XX. Code: `src/drainage_areas/`. Results: `data/citywide/areas/`. It builds on the [[contribution-tracing|Contribution tracing]] and the [[citywide-screen|City-wide screen]]; the viewer reads it through `POST /trace` and `GET /drainage-areas/profiles` ([[api-contract|API contract]]).
+Answers, **per area and not for the whole city**: whose water loads the overloaded sewers here: roofs, roads, other paved ground or unpaved ground? The answer depends on how densely an area is built and on its risk, so one city-wide figure hides it (Philipp, 9 Dec 2026). Built in GRO-12. Code: `src/drainage_areas/`. Results: `data/citywide/areas/`. It builds on the [[contribution-tracing|Contribution tracing]] and the [[citywide-screen|City-wide screen]]; the viewer reads it through `POST /trace` and `GET /drainage-areas/profiles` ([[api-contract|API contract]]).
 
 ## In short
 

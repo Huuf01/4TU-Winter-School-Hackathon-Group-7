@@ -106,7 +106,7 @@ Optional, off by default: `"options": {"gpu_datacenter": true}`. The response th
 
 `alert` and `recommendation` are `null` when the building is dry (below 5 cm). Without the option the key is absent. Method in [[flood-engine|Flood engine]].
 
-## `POST /trace` — whose water loads the overloaded sewers (GRO-XX)
+## `POST /trace` — whose water loads the overloaded sewers (GRO-12)
 
 City-wide screening arithmetic of the [[contribution-tracing|Contribution tracing]], answered in 0.1–0.3 s. It does not need an area bundle. Code: `src/drainage_areas/service.py`.
 
@@ -161,7 +161,7 @@ Response:
 - `top_roofs`: roofs anywhere upstream, ranked by the exposed buildings attributed to them. A roof with a high value is where storage relieves the receivers most.
 - Errors: 400 with a message for an unknown storm, area or bundle.
 
-## `GET /drainage-areas` and `GET /drainage-areas/profiles` (GRO-XX)
+## `GET /drainage-areas` and `GET /drainage-areas/profiles` (GRO-12)
 
 - `GET /drainage-areas` → `{"count": 282, "geojson_url": "data/citywide/areas/areas_4326.geojson", "profiles_url": "drainage-areas/profiles", "id_field": "area_id", "storms": ["2010-06-27", …], "design_storm": {"total_mm": 80.0, "duration_min": 120.0}}`. The GeoJSON (EPSG:4326, 2.3 MB) is served by the existing `/data` mount; its properties are `area_id`, `name`, `neighbourhood`, `area_km2`, `n_buildings`, `buildings_per_ha`, `roof_share`, `impervious_share`, `combined_share`, `drains_to`, `end_kind`, `study_area`, `upstream`, `downstream`.
 - `GET /drainage-areas/profiles` → `{"reference": {…}, "areas": [{…}, …]}`: one object per area with every field of `profiles.csv` (source shares, type, risk; two rain columns, suffix `_hist` and `_design`), joined to the GeoJSON by `area_id`. `reference` holds the city-wide line and the Area 1 box; show them as reference lines only, never as a general statement. `?area_id=DA036` returns one area. Fields: [[drainage-areas|Drainage areas]].
