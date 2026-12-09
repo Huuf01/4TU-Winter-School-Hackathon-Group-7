@@ -27,6 +27,15 @@ Every building in the pilot area receives a transparent **Triage Tier** (*Critic
 
 ## Milestones
 
+### Milestone 0 — City-wide Flood Susceptibility Screen (Kaur 2025 rerun)
+- **Goal:** Rerun the flood-susceptibility approach of Kaur et al. (2025) on the whole City of Toronto with our open data, to see where cloudburst flooding repeats and to choose the study area.
+- **Learning data:** 14 summer storms 2010–2026, identified from spikes in 311 sewer-backup reports; each report carries a postal area (3 characters) and a ward, so the model learns on postal area × ward units. Rain per storm from the City's rain gauges.
+- **Improvements over Kaur et al. (2025):** many storms instead of one (2013), and the real `sewer-gravity-mains` network instead of distance to roads as a proxy for sewers. Weakness: coarser locations than Kaur's point data, which is not open.
+- **Input → output:** a rain field (past or synthetic storm) → expected extra basement-flooding reports and hit probability per area (GeoPackage + map).
+- **Checks:** compared with two simple baselines ("past hits only", "rain only"); test design chosen by Philipp.
+- **Result for the team:** a ranked list of candidate study areas (~2 km²), with Area 1 (Downtown West) placed in it.
+- **Owner:** Philipp (simulation PC). Linear ticket in team GRO.
+
 ### Milestone 1 — Cloudburst Roof-Measure Prototype (with Sewer Capacity)
 - **Fast Python simulation:** 5 m × 5 m gridded overland-flow and depression ponding model built from Toronto TIN/DEM (`triangular-irregular-network-tin`), building footprints (`3d-massing`), and spatially varying pipe conveyance capacity derived from `sewer-gravity-mains` (Manning's equation using pipe diameter, invert slope, and combined vs. separate sewer flags; excess runoff beyond pipe capacity remains on the surface as overland flooding), with a pluggable sink array ready for Milestone 3.
 - **Synthetic & historical storm controls:** Adjustable rainfall total (mm), duration (h), and optional spatial storm-cell centre/track (with presets anchored to Toronto's 100-year 3h = 79 mm design storm, Kaur et al.'s >78 mm / 2h high-risk threshold, and historical events such as July 2013, Aug 2005, and July 2024).
@@ -56,6 +65,6 @@ Every building in the pilot area receives a transparent **Triage Tier** (*Critic
 
 - **Synthetic cloudburst storms over historic-only replays:** Cloudbursts are spatially and temporally inconsistent; Kaur et al. (2025) demonstrated that single-storm maps are storm-track dependent. Synthetic storm controls let planners stress-test arbitrary tracks, intensities, and durations. *Ruled out:* hardcoding only the 2005/2013/2024 historical footprints.
 - **Urban planner audience without budget optimization:** Prioritizes physical measure suitability, triage clarity, and hydrological before/after feedback over financial optimization. *Ruled out:* cost-constrained knapsack/budget allocation in the core loop.
-- **Pilot Area 1 (Liberty Village / King West / Fort York):** Selected over Humber Bay Shores and North York Centre because it combines high 2013 flood susceptibility (Kaur et al. 2025), combined-sewer coverage, dense newer flat-roof buildings for Milestone 1, adjacent open spaces for Milestone 3, and a tech-hub context for Milestone 2.
+- **Pilot Area 1 (Liberty Village / King West / Fort York):** *Provisional until the city-wide screen (Milestone 0) — this contradicts the earlier choice below, because the team agreed on 9 Dec 2026 that the city-wide result picks the study area and Area 1 is a candidate.* Selected over Humber Bay Shores and North York Centre because it combines high 2013 flood susceptibility (Kaur et al. 2025), combined-sewer coverage, dense newer flat-roof buildings for Milestone 1, adjacent open spaces for Milestone 3, and a tech-hub context for Milestone 2.
 - **3-milestone sequence (Roofs + Sewers → Easter Egg → Surface/Subsurface Retention & Sewer Overlay):** Includes real `sewer-gravity-mains` pipe conveyance capacity directly in Milestone 1 alongside roof-scale measures for a physically grounded baseline, isolates the Milestone 2 jury Easter egg behind an opt-in button so the baseline demo stays serious, and puts street/park retention measures (wadis, retention ponds, underground tanks, sewer relief) and the sewer surcharge overlay into Milestone 3.
 - **Four-factor triage (water depth, building use, people displacement, building damage):** Provides immediate planner-relevant prioritization from open data while leaving room for additional criteria later.
