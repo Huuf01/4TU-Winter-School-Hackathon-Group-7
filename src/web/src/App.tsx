@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BuildingDetailCard } from './components/BuildingDetailCard';
+import { GpuDatacenterPanel } from './components/GpuDatacenterPanel';
 import { KpiBar } from './components/KpiBar';
 import { MapView } from './components/MapView';
 import { StormControlPanel } from './components/StormControlPanel';
 import { HISTORICAL_PRESETS } from './services/localSurrogateEngine';
+import { GPU_DC, featureCentroid, gpuDatacenterState } from './services/gpuDatacenter';
 import { runSimulation } from './services/simulationApi';
 import type {
   AreaManifest,
@@ -44,6 +46,8 @@ export default function App() {
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<ViewMode>('baseline');
   const [selectedBldgId, setSelectedBldgId] = useState<string | null>(null);
+  // GRO-4 Easter egg: GPU data centre mode, off by default
+  const [gpuMode, setGpuMode] = useState<boolean>(false);
 
   // Load Area 1 bundle assets on mount
   useEffect(() => {
@@ -112,6 +116,7 @@ export default function App() {
       stormOverride?: StormConfig,
       measuresOverride?: Record<string, MeasureType>,
       switchToWithMeasures = false,
+      gpuOverride?: boolean,
     ) => {
       if (!manifest || !buildingsGeoJson) return;
       setIsRunning(true);
@@ -125,7 +130,11 @@ export default function App() {
           area: manifest.area,
           storm: stormOverride ?? buildStormConfig(),
           measures: measureArray,
-          options: { sewer_capacity: true, return_grid: true },
+          options: {
+            sewer_capacity: true,
+            return_grid: true,
+            ...((gpuOverride ?? gpuMode) ? { gpu_datacenter: true } : {}),
+          },
         };
         const res = await runSimulation(req, manifest, buildingsGeoJson.features);
         setSimResult(res);
@@ -139,7 +148,7 @@ export default function App() {
         setIsRunning(false);
       }
     },
-    [manifest, buildingsGeoJson, stagedMeasures, buildStormConfig],
+    [manifest, buildingsGeoJson, stagedMeasures, buildStormConfig, gpuMode],
   );
 
   // Run initial baseline simulation as soon as Area 1 data is loaded
@@ -293,6 +302,50 @@ export default function App() {
     ? currentBuildingMap.get(selectedBldgId) ?? baselineBuildingMap.get(selectedBldgId) ?? null
     : null;
 
+  // GRO-4: GPU data centre state for the view being shown
+  const activeResponse =
+    simResult &&
+    (viewMode === 'baseline' || appliedMeasuresCount === 0
+      ? simResult.baselineResponse
+      : simResult.currentResponse);
+  const gpuState = useMemo(
+    () =>
+      gpuDatacenterState(
+        gpuMode,
+        activeResponse,
+        buildingsGeoJson?.features ?? [],
+        buildStormConfig().duration_h ?? 1,
+      ),
+    [gpuMode, activeResponse, buildingsGeoJson, buildStormConfig],
+  );
+  const gpuSite = useMemo(() => {
+    if (!gpuMode || !buildingsGeoJson) return null;
+    const f = buildingsGeoJson.features.find((x) => x.properties.bldg_id === GPU_DC.bldgId);
+    if (!f) return null;
+    return {
+      lonLat: featureCentroid(f),
+      roofHeightM: f.properties.height_avg_m ?? 10,
+      label: 'GPU Data Center · Critical Compute',
+    };
+  }, [gpuMode, buildingsGeoJson]);
+
+  const handleToggleGpu = () => {
+    const next = !gpuMode;
+    setGpuMode(next);
+    if (next && buildingsGeoJson) setSelectedBldgId(GPU_DC.bldgId);
+    if (!next && selectedBldgId === GPU_DC.bldgId) setSelectedBldgId(null);
+    void executeSimulation(undefined, stagedMeasures, appliedMeasuresCount > 0, next);
+  };
+
+  const handleApplyGpuRecommendation = () => {
+    const rec = gpuState?.recommendation;
+    if (!rec) return;
+    const next = { ...stagedMeasures };
+    for (const m of rec.measures) next[m.bldg_id] = m.type;
+    setStagedMeasures(next);
+    void executeSimulation(undefined, next, true);
+  };
+
   if (loadError) {
     return (
       <div
@@ -347,7 +400,20 @@ export default function App() {
         }
         onSelectBuilding={setSelectedBldgId}
         onPlaceHotspot={handlePlaceHotspot}
+        gpuSite={gpuSite}
+        steamIntensity={gpuState?.steam_intensity ?? 0}
       />
+
+      <button
+        type="button"
+        className={`gpu-toggle ${gpuMode ? 'on' : ''}`}
+        onClick={handleToggleGpu}
+        aria-pressed={gpuMode}
+        data-testid="gpu-toggle"
+        title="Easter egg: a GPU data centre in Liberty Village"
+      >
+        {gpuMode ? 'GPU mode: ON' : 'GPU mode'}
+      </button>
 
       <StormControlPanel
         stormMode={stormMode}
@@ -401,6 +467,14 @@ export default function App() {
           stagedMeasure={stagedMeasures[selectedFeature.properties.bldg_id] ?? null}
           onSelectMeasure={handleSelectBuildingMeasure}
           onClose={() => setSelectedBldgId(null)}
+          extra={
+            gpuState && selectedFeature.properties.bldg_id === GPU_DC.bldgId ? (
+              <GpuDatacenterPanel
+                state={gpuState}
+                onApplyRecommendation={handleApplyGpuRecommendation}
+              />
+            ) : null
+          }
         />
       )}
     </main>

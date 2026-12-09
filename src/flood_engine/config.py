@@ -123,3 +123,17 @@ DAMAGE_CLASS_BY_USE = {  # ASSUMPTION
     "open_space": "commercial",
 }
 DAMAGE_BANDS = [(0.01, "none"), (0.25, "low"), (0.45, "moderate"), (0.65, "high")]  # ASSUMPTION
+
+# ---------------------------------------------------------------- GPU data centre Easter egg (GRO-4)
+# Off by default (request options.gpu_datacenter). The building is a large flat-roofed Liberty Village
+# block that floods in both historical presets and that blue roofs upstream can clear.
+GPU_DC = {
+    "bldg_id": "TO3DM2025-101157",
+    "label": "Local AI / GPU Data Center (Critical Compute)",
+    "alert": "GPU Cluster at risk — involuntary liquid cooling detected",
+    "it_load_w": 20e6,  # ASSUMPTION: a 20 MW AI hall
+    "latent_heat_j_kg": 2.257e6,  # latent heat of vaporization of water at 100 °C
+    "min_depth_m": MIN_TRIAGE_DEPTH_M,  # same 5 cm floor as triage: below it the building counts as dry
+    "full_plume_depth_m": 0.5,  # ASSUMPTION: plume at full strength from 0.5 m
+    "rack_freeboard_m": 0.3,  # FEMA freeboard of 1 ft (0.3 m) above the flood level
+}
