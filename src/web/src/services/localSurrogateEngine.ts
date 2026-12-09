@@ -195,11 +195,11 @@ function indexBuildings(
 
 // Coherent Downtown West low-lying ponding corridors (Liberty Village basin, King West sag, Fort York / Lake Shore)
 const TOPOGRAPHIC_BASINS = [
-  { x: 311180, y: 4833280, rx: 320, ry: 210, weight: 1.05 }, // Liberty Village rail corridor depression
-  { x: 311780, y: 4833020, rx: 360, ry: 220, weight: 0.95 }, // Fort York / Garrison Common low ground
-  { x: 312320, y: 4833420, rx: 280, ry: 190, weight: 0.92 }, // Bathurst / Front sag
-  { x: 311560, y: 4833720, rx: 300, ry: 170, weight: 0.72 }, // King West pocket
-  { x: 310940, y: 4832950, rx: 270, ry: 190, weight: 0.85 }, // Dufferin / Exhibition underpass
+  { x: 311180, y: 4833280, rx: 320, ry: 210, weight: 1.2 }, // Liberty Village rail corridor depression
+  { x: 311780, y: 4833020, rx: 360, ry: 220, weight: 1.1 }, // Fort York / Garrison Common low ground
+  { x: 312320, y: 4833420, rx: 280, ry: 190, weight: 1.06 }, // Bathurst / Front sag
+  { x: 311560, y: 4833720, rx: 300, ry: 170, weight: 0.85 }, // King West pocket
+  { x: 310940, y: 4832950, rx: 270, ry: 190, weight: 0.98 }, // Dufferin / Exhibition underpass
 ];
 
 function resolveStormParams(storm: SimulateRequest['storm']) {
@@ -311,7 +311,7 @@ function buildFloodGrid(
       }
 
       const rawDepthM =
-        (baseExcessMm / 1000) * basinFactor * northToSouthSlopeFactor * spatialRainWeight * 2.45;
+        (baseExcessMm / 1000) * basinFactor * northToSouthSlopeFactor * spatialRainWeight * 3.35;
       const netDepthM = Math.max(0, rawDepthM - retentionDepthGrid[idx]);
       values[idx] = netDepthM;
       if (rawDepthM > 0.03) {
@@ -391,11 +391,11 @@ function scoreBuildings(
     const peopleDisplaced = Math.round(estResidents * displacementFraction);
     peopleDisplacedTotal += peopleDisplaced;
 
-    const depthFactor = Math.min(1, maxD / 0.6);
+    const depthFactor = Math.min(1, maxD / 0.45);
     const useFactor = b.useFactor;
     const displacementFactor = Math.min(1, peopleDisplaced / 40);
     const damageBand = classifyDamageBand(maxD);
-    const damageFactor = Math.min(1, (maxD / 0.55) * (0.65 + 0.35 * useFactor));
+    const damageFactor = Math.min(1, (maxD / 0.42) * (0.65 + 0.35 * useFactor));
 
     // Composite triage score weighted heavily toward flood depth & exposure
     const composite =
@@ -404,11 +404,11 @@ function scoreBuildings(
         : 0.48 * depthFactor + 0.18 * useFactor + 0.18 * displacementFactor + 0.16 * damageFactor;
 
     let triageTier: TriageTier = 'Low';
-    if (maxD >= 0.45 || composite >= 0.66) {
+    if (maxD >= 0.35 || composite >= 0.56) {
       triageTier = 'Critical';
-    } else if (maxD >= 0.25 || composite >= 0.45) {
+    } else if (maxD >= 0.20 || composite >= 0.38) {
       triageTier = 'High';
-    } else if (maxD >= 0.10 || composite >= 0.24) {
+    } else if (maxD >= 0.08 || composite >= 0.20) {
       triageTier = 'Moderate';
     }
 
