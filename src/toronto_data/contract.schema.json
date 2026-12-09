@@ -1,11 +1,40 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "toronto-cloudburst/contract.schema.json",
-  "title": "Flood engine <-> viewer contract (GRO-1)",
+  "title": "Flood engine <-> viewer contract (GRO-1; interventions and pipes added in GRO-5)",
   "$defs": {
     "xy": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
     "measureType": {"enum": ["extensive_green_roof", "blue_roof", "blue_green_roof", "cistern_disconnection"]},
     "tier": {"enum": ["Critical", "High", "Moderate", "Low"]},
+    "interventionType": {"enum": ["wadi", "retention_pond", "underground_tank", "sewer_relief"]},
+    "intervention": {
+      "type": "object",
+      "properties": {
+        "type": {"$ref": "#/$defs/interventionType"},
+        "street_id": {"type": ["integer", "string"]}, "park_id": {"type": ["integer", "string"]}, "pipe_id": {"type": "string"},
+        "xy": {"$ref": "#/$defs/xy"},
+        "width_m": {"type": "number", "exclusiveMinimum": 0}, "depth_m": {"type": "number", "exclusiveMinimum": 0},
+        "area_share": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}, "volume_m3": {"type": "number", "exclusiveMinimum": 0},
+        "diameter_mm": {"type": "number", "exclusiveMinimum": 0}, "added_capacity_m3s": {"type": "number", "exclusiveMinimum": 0}
+      },
+      "required": ["type"],
+      "allOf": [
+        {"if": {"properties": {"type": {"const": "wadi"}}}, "then": {"required": ["street_id"]}},
+        {"if": {"properties": {"type": {"const": "retention_pond"}}}, "then": {"required": ["park_id"]}},
+        {"if": {"properties": {"type": {"const": "underground_tank"}}}, "then": {"anyOf": [{"required": ["street_id"]}, {"required": ["xy"]}]}},
+        {"if": {"properties": {"type": {"const": "sewer_relief"}}}, "then": {"required": ["pipe_id"]}}
+      ]
+    },
+    "pipe": {
+      "type": "object",
+      "properties": {
+        "pipe_id": {"type": "string"}, "flow_type": {"type": ["string", "null"]}, "combined_sewer": {"type": "boolean"},
+        "capacity_m3s": {"type": "number"},
+        "status": {"enum": ["surcharged", "inlets_full", "high", "ok", "not_modelled"]},
+        "load_ratio": {"type": ["number", "null"]}, "inlet_ratio": {"type": ["number", "null"]}
+      },
+      "required": ["pipe_id", "status"]
+    },
     "storm": {
       "type": "object",
       "properties": {
@@ -34,6 +63,7 @@
         "measures": {"type": "array", "items": {"type": "object",
           "properties": {"bldg_id": {"type": "string"}, "type": {"$ref": "#/$defs/measureType"}},
           "required": ["bldg_id", "type"]}},
+        "interventions": {"type": "array", "items": {"$ref": "#/$defs/intervention"}},
         "options": {"type": "object", "properties": {
           "sewer_capacity": {"type": "boolean"}, "return_grid": {"type": "boolean"}}}
       },
@@ -70,6 +100,7 @@
           "max_depth_url": {"type": "string"}, "delta_depth_url": {"type": ["string", "null"]}},
           "required": ["crs", "cell_size_m", "bbox", "max_depth_url"]},
         "buildings": {"type": "array", "items": {"$ref": "#/$defs/building"}},
+        "pipes": {"type": "array", "items": {"$ref": "#/$defs/pipe"}},
         "kpis": {"type": "object", "properties": {
           "flooded_area_m2": {"type": "number"},
           "buildings_by_tier": {"type": "object", "additionalProperties": {"type": "integer"}},

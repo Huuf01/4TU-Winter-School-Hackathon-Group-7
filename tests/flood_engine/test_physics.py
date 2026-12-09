@@ -24,7 +24,7 @@ def balance_closes(run, tol=1e-6):
     The routing part is the real check: it is summed from the solver's own outputs (stored = ponded depths)."""
     b = run.balance
     split = b["losses_m3"] + b["roof_retained_m3"] + b["runoff_m3"]
-    routed = b["sewer_m3"] + b["stored_m3"] + b["outflow_m3"]
+    routed = b["sewer_m3"] + b["stored_m3"] + b["outflow_m3"] + b["intervention_storage_m3"] + b["relief_sewer_m3"]
     scale = max(b["rain_m3"], 1.0)
     return abs(split - b["rain_m3"]) <= tol * scale and abs(routed - b["runoff_m3"]) <= tol * scale
 
