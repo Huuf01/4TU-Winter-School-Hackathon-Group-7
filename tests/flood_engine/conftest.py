@@ -51,7 +51,7 @@ def write_bundle(root: Path, dem: np.ndarray, buildings=(), pipes=(), imp=1.0, n
     pipes = list(pipes) or [{"flow_type": "SAN", "d_mm": 300, "slope": 0.01, "line": [(0, 0), (5, 5)]}]  # takes no surface water
     for k, p in enumerate(pipes):
         prow.append({"pipe_id": f"P{k}", "flow_type": p.get("flow_type", "Storm"), "diameter_mm": p["d_mm"],
-                     "slope": p["slope"], "us_manhole": f"M{k}", "ds_manhole": f"M{k}x", "geometry": LineString(p["line"])})
+                     "slope": p["slope"], "us_manhole": p.get("us", f"M{k}"), "ds_manhole": p.get("ds", f"M{k}x"), "geometry": LineString(p["line"])})
     pcols = ["pipe_id", "flow_type", "diameter_mm", "slope", "us_manhole", "ds_manhole", "geometry"]
     gpd.GeoDataFrame(prow, columns=pcols, geometry="geometry", crs=CRS).to_file(d / "sewers.gpkg")
     (d / "storms.json").write_text(json.dumps({"crs": CRS, "presets": []}))

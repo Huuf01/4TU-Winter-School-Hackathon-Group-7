@@ -1,6 +1,6 @@
 # Contribution tracing (city-wide)
 
-Answers, for the whole city and any rain: **whose water loads the overloaded sewers?** That is, which roofs, roads and paved surfaces upstream send their water to the pipes where buildings are exposed, so that retention can be placed where it relieves them. Built in GRO-9. Code: `src/contribution_tracing/`. Tables and examples: `data/citywide/tracing/`. It complements the [[flood-engine|Flood engine]] (one area box, surface ponding, no inflow from outside) and the [[citywide-screen|City-wide screen]] (which neighbourhoods get hit, per storm).
+Answers, for the whole city and any rain: **whose water loads the overloaded sewers?** That is, which roofs, roads and paved surfaces upstream send their water to the pipes where buildings are exposed, so that retention can be placed where it relieves them. Built in GRO-9. Code: `src/contribution_tracing/`. Tables and examples: `data/citywide/tracing/`. It complements the [[flood-engine|Flood engine]] (one area box, surface ponding; since GRO-11 it takes the sewer inflow into the box from this tracing) and the [[citywide-screen|City-wide screen]] (which neighbourhoods get hit, per storm).
 
 ## In short
 
@@ -47,7 +47,7 @@ python trace.py $T $S --name downsview --replay 2024-07-16 --receivers-fsa M3M M
 python validate.py $T $S                                                           # check against 311 (pipes and surface)
 ```
 
-Coordinates are EPSG:2952. Output goes to `data/citywide/tracing/runs/<name>/`. From Python: `net = trace.Net(path)` once, then `trace.run(net, total_mm, peak60_mm, receivers_mask)` per storm; all inputs and outputs are arrays per pipe or per building.
+Coordinates are EPSG:2952. Output goes to `data/citywide/tracing/runs/<name>/`. From Python: `net = trace.Net(path)` once, then `trace.run(net, total_mm, peak60_mm, receivers_mask)` per storm; all inputs and outputs are arrays per pipe or per building. `trace.boundary_inflows(net, total_mm, peak60_mm, area_pipe_ids, storm_s, time_factor)` gives the inflow into an area box per receiving pipe, for the flood engine (GRO-11).
 
 ## Files
 

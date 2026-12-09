@@ -74,11 +74,39 @@ Each building in the response carries `flood_power_kwh` and `hub_hours`. These a
 
 Hub hours = E ÷ 150 W, for a local triage hub of a laptop, mesh radio, router and light (an assumption). The July 2024 storm gives about 2,900 kWh over Area 1. The viewer shows this on the building card. Its in-browser engine estimates it from the storm total over the whole footprint. Pitch talking points: [[pitch-blackout|Pitch: when the Internet goes down]].
 
+## Inflow from upstream of the box (GRO-11)
+
+The area box is cut out of a larger sewer network. Water from outside reaches it through the pipes; the surface edge stays open. `options.upstream_inflow: true` adds the sewer inflow, computed from the run's storm with the [[contribution-tracing|Contribution tracing]] network; a request can also send its own list as `boundary_inflows` (fields in [[api-contract|API contract]]).
+
+**How the inflow is found** (`flood_engine/upstream.py`, `contribution_tracing/trace.boundary_inflows`):
+
+1. The tracing network and `sewers.gpkg` use the same Toronto asset id, so the box is the set of area pipe ids. Area 1 has 57 outside pipes draining into 44 pipes inside, all combined sewers.
+2. The engine's own rain rule (same gauges, synthetic cell or total) is evaluated at every city pipe upstream of the box, and the tracing gives the wettest-hour peak (m³/s) and the runoff volume (m³) arriving at each entering pipe.
+3. Both are capped at what the entering pipe can carry (full-bore capacity; the volume over duration × hyetograph factor, as for every pipe here). The tracing adds the peaks of everything upstream without travel time, so uncapped peaks are often several times a pipe's capacity (SL1455941: 34 m³/s arriving, 4.4 m³/s through the entering pipe in July 2013). What does not fit stays upstream, outside the box.
+
+**How the engine routes it** (`engine.apply_boundary_inflows`):
+
+- The inflow enters the receiving pipe. What exceeds that pipe's full-bore capacity over the storm **comes up at its street inlets** (surcharge) and is routed over the surface like rain.
+- The rest **takes room in the sewers**: first the receiving pipe's own street intake, and where that is used up, the intake of the pipes downstream. Those inlets then take less street water. This assumes the box's own pipes upstream of the receiving pipe run full (a worst case).
+- It is added to what the pipes convey (`load_ratio`), so pipes downstream can show as surcharged.
+- The water balance carries `boundary_inflow_m3` and `boundary_surcharge_m3`; the surcharge is routed with the street runoff. Without `sewer_capacity` the inflow is ignored (warning, and the response's `boundary_inflows` is empty).
+
+**Area 1, with against without inflow** (`verify/GRO-11/compare.py`):
+
+| Storm | Inflow (m³) | Comes up at inlets (m³) | Flooded area (ha) | Critical + High | Overloaded pipes |
+|---|---|---|---|---|---|
+| 8 July 2013 | 109,000 | 18,300 | 13.8 → 14.5 | 288 → 295 | 65 → 113 |
+| 16 July 2024 | 171,000 | 29,700 | 15.7 → 16.3 | 320 → 327 | 58 → 102 |
+
+A run with inflow takes about 0.3–1 s on a warm engine (under 2 s in every test); the first one in a process adds about 2 s to load the city network.
+
+No cell gets drier. The extra water sits along the two combined sewers that bring the most (SL1455941 and SL1453016), up to 0.8 m deeper. Street intake (`sewer_m3`) rises a little, because surcharged water flows on to inlets that still had room, including inlet room of other pipes in the same cells; this softens the effect.
+
 ## Known limits
 
 - **No flow depth or timing**: water on slopes is not shown, only where it ponds; no velocities, no hazard to people from flow.
 - **Depressions fill as one bathtub**: within a connected depression the water level is flat, even if at low volumes the water would sit in separate sub-pools.
-- **No inflow from outside the area**: the edge is open; water from upstream of the box is ignored.
+- **Inflow from outside comes only through the pipes** (GRO-11, when `upstream_inflow` is on): surface water running in across the box edge is still ignored. The inflow is a volume over the storm from a peak-flow tracing with no travel time, capped at pipe capacity; it is not a hydrograph.
 - **Pipes are treated as round and full-bore**; non-round shapes use their listed diameter. Network surcharging and backwater are not modelled; the intake rule is a capacity budget, not hydraulics.
 - **Roof shape is unknown** (3D Massing is LoD1), so eligibility uses footprint size.
 - **Building use is a zoning proxy**, `unknown` for about half of area1.
@@ -107,6 +135,9 @@ All in `src/flood_engine/config.py`, each with its source or marked ASSUMPTION.
 | Rack freeboard | 0.3 m | FEMA freeboard of 1 ft |
 | Downspout turbine efficiency | 0.6 | ASSUMPTION (GRO-8) |
 | Local triage hub power | 150 W | ASSUMPTION: laptop + mesh radio + router + light |
+| Upstream inflow, peak window | wettest 60 min | as the [[contribution-tracing|Contribution tracing]] (PROPOSAL there); share taken from the run's hyetograph |
+| Upstream inflow cap | full-bore capacity of the entering pipe | GRO-11; what does not fit stays upstream |
+| Box pipes upstream of the receiving pipe | running full | ASSUMPTION (worst case): the inflow competes with the receiving pipe's own street intake first |
 
 ## Decisions
 

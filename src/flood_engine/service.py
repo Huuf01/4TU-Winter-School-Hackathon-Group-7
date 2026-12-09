@@ -15,6 +15,7 @@ import rasterio
 from . import config as C
 from . import triage as T
 from . import interventions as I
+from . import upstream as U
 from . import rain as R
 from . import flood_power as FP
 from . import gpu_datacenter as GPU
@@ -205,20 +206,35 @@ class Engine:
         measures = req.get("measures") or []
         items = req.get("interventions") or []
         base_mm, _ = self.roof_storage(a, [])
-        run = simulate(a, req["storm"], base_mm, sewer)
+        warnings = []
+        bnd = req.get("boundary_inflows")  # GRO-11: explicit list, or computed from the storm by the tracing
+        if bnd is None and opts.get("upstream_inflow", False):
+            if U.available():
+                bnd = U.inflows(a, req["storm"])
+            else:
+                warnings.append("upstream_inflow: data/citywide/tracing/network.npz not found; run without inflow")
+        if bnd and not sewer:
+            warnings.append("boundary inflows need sewer_capacity; ignored")
+            bnd = []
+        if bnd:
+            known = set(a.pipes["pipe_id"].astype(str))
+            miss = [str(x["pipe_id"]) for x in bnd if str(x["pipe_id"]) not in known]
+            if miss:
+                warnings.append(f"boundary inflows at unknown pipes ignored: {', '.join(miss[:5])}")
+        run = simulate(a, req["storm"], base_mm, sewer, boundary_inflows=bnd)
         bl = self.per_building(a, run)
         k = self.kpis(a, run, bl)
         k["delta_vs_baseline"] = None
-        warnings = []
         delta_grid = None
         placed = []
         if measures or items:
-            mm, warnings = self.roof_storage(a, measures)
+            mm, w2 = self.roof_storage(a, measures)
+            warnings += w2
             sinks = None
             if items:
                 dur = R.resolve(req["storm"], a.presets, a.xx[:1, :1], a.yy[:1, :1]).duration_h
                 sinks, placed = I.build(a, items, dur)
-            after = simulate(a, req["storm"], mm, sewer, sinks)
+            after = simulate(a, req["storm"], mm, sewer, sinks, boundary_inflows=bnd)
             bl_after = self.per_building(a, after)
             k_after = self.kpis(a, after, bl_after)
             k_after["delta_vs_baseline"] = self.delta(k_after, k, bl_after, bl)
@@ -248,6 +264,8 @@ class Engine:
                           "rain_mm_min": round(float(run.storm.rain_mm.min()), 1), "rain_mm_max": round(float(run.storm.rain_mm.max()), 1),
                           "source": run.storm.source},
                 "water_balance_m3": {kk: round(v, 1) for kk, v in run.balance.items()},
+                "boundary_inflows": [{kk: (round(v, 3) if isinstance(v, float) else v) for kk, v in x.items()}
+                                     for x in (bnd or [])],
                 "warnings": warnings, "elapsed_s": round(time.perf_counter() - t0, 3)}
         if opts.get("gpu_datacenter", False):  # GRO-4 Easter egg, off by default
             resp["gpu_datacenter"] = GPU.assess(a, run)
