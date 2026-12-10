@@ -67,11 +67,19 @@ def assess(row, depth_max: float) -> dict:
     }
 
 
-def eligible_measures(row) -> list[str]:
-    """Which roof measures a building can take. 3D Massing is LoD1 (flat blocks, no roof
-    shape), so roof size stands in for 'flat roof that can carry storage' (assumption)."""
-    area = float(row["footprint_area_m2"] or 0)
+def eligible_measures(row, size_rule: bool | None = None) -> list[str]:
+    """Which roof measures a building can take.
+
+    Default (config.ROOF_SIZE_RULE False, team decision of 10 Dec 2026, GRO-21): every roof can take every
+    measure; a roof that already has a green roof is not offered a green or blue-green roof again. This is an
+    upper bound: 3D Massing is LoD1 (flat blocks), so roof shape and spare load are unknown.
+    size_rule True: the earlier rule, roof size as a stand-in for 'flat roof that can carry storage'
+    (assumption): blue and blue-green from 200 m2, green from 50 m2, a cistern below 200 m2."""
     has_green = bool(row["existing_green_roof"])
+    if not (C.ROOF_SIZE_RULE if size_rule is None else size_rule):
+        return [m for m in ("extensive_green_roof", "blue_roof", "blue_green_roof", "cistern_disconnection")
+                if not (has_green and m in ("extensive_green_roof", "blue_green_roof"))]
+    area = float(row["footprint_area_m2"] or 0)
     out = []
     if area >= C.MIN_ROOF_AREA_GREEN_M2 and not has_green:
         out.append("extensive_green_roof")

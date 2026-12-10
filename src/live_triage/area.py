@@ -28,7 +28,9 @@ class StudyArea:
         self.n_bldg = len(b)
         self.bldg_id = b["bldg_id"].astype(str).to_numpy()
         self.roof_m2 = b["footprint_area_m2"].to_numpy(dtype="float64")
-        self.eligible = [TRI.eligible_measures(r) for r in b.to_dict("records")]
+        # the engine's size rule (GRO-21: off by default in the engine), so that the comparison programmes
+        # "large_roofs" and "all_eligible" keep their meaning; "all_roofs" does not use it
+        self.eligible = [TRI.eligible_measures(r, size_rule=True) for r in b.to_dict("records")]
         # buildings inside the drainage area (the bundle is a box around it); a bundle without the outline counts all
         outline = data_dir / name / "drainage_area.gpkg"
         if outline.exists():

@@ -49,6 +49,9 @@ ROOF_MEASURES = {
 }
 # Eligibility. 3D Massing is LoD1 (flat blocks, no roof shape). ASSUMPTION: a footprint of at least this
 # size stands in for a flat roof that can carry storage; smaller buildings get the cistern / disconnection.
+# GRO-21: the size rule is off by default (team decision of 10 Dec 2026: all roofs count as retention, an
+# upper bound). True brings back the thresholds below.
+ROOF_SIZE_RULE = False
 MIN_ROOF_AREA_GREEN_M2 = 50.0
 MIN_ROOF_AREA_BLUE_M2 = 200.0
 DEFAULT_BUILDING_HEIGHT_M = 6.0  # ASSUMPTION: for the few footprints without a roof level

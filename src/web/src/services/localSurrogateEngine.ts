@@ -130,17 +130,17 @@ function computePolygonCentroidLonLat(feature: BuildingGeoJsonFeature): [number,
   return [sumLon / count, sumLat / count];
 }
 
+// GRO-21: as the flood engine's default, every roof can take every measure (upper bound: roof shape and
+// spare load are unknown); a roof that already has a green roof is not offered a green or blue-green roof again.
 function getEligibleMeasures(
-  footprintAreaM2: number,
-  heightAvgM: number,
+  _footprintAreaM2: number,
+  _heightAvgM: number,
   existingGreenRoof: boolean,
 ): MeasureType[] {
-  const isFlatMidOrLarge = footprintAreaM2 >= 250 || heightAvgM >= 9;
-  const base: MeasureType[] = isFlatMidOrLarge
-    ? ['extensive_green_roof', 'blue_roof', 'blue_green_roof', 'cistern_disconnection']
-    : ['extensive_green_roof', 'cistern_disconnection'];
-
-  return existingGreenRoof ? base.filter((m) => m !== 'extensive_green_roof') : base;
+  const all: MeasureType[] = ['extensive_green_roof', 'blue_roof', 'blue_green_roof', 'cistern_disconnection'];
+  return existingGreenRoof
+    ? all.filter((m) => m !== 'extensive_green_roof' && m !== 'blue_green_roof')
+    : all;
 }
 
 function getUseFactor(buildingUse: string): number {
