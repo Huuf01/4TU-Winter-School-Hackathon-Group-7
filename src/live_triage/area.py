@@ -21,6 +21,7 @@ class StudyArea:
         import shapely
         data_dir = data_dir or REPO / "data"
         self.name = name
+        self.data_dir = Path(data_dir)
         self.engine = engine or Engine(data_dir, REPO / "runs")
         self.a = self.engine.area(name)
         b = self.a.buildings

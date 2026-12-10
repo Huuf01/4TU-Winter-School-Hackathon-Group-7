@@ -38,7 +38,7 @@ DRAIN_CISTERN_H = 24.0
 SUBSTRATE_DRY_SHARE_PER_DAY = 0.5 / 7.0
 
 
-def programme(buildings, eligible, inside, kind: str):
+def programme(buildings, eligible, inside, kind: str, select=None):
     """Which roof gets which store. Returns {building row index: roof type}.
 
     buildings: the bundle's building table; eligible: list of the engine's eligible measures per building
@@ -48,6 +48,8 @@ def programme(buildings, eligible, inside, kind: str):
     kind (both are PROPOSALS):
       "large_roofs"   a blue-green roof on every roof in the drainage area that is eligible for one (>= 200 m2).
       "all_eligible"  upper bound: every roof in the drainage area gets the largest store it is eligible for.
+    select: None, or the building rows that get the blue-green store (live_triage/selection.py: the roofs chosen by
+    their contribution to the overloaded sewers); the other eligible roofs stay as they are.
     Existing green roofs keep their 20 mm in every scenario, as in the flood engine."""
     out = {}
     for i, (el, ins, has) in enumerate(zip(eligible, inside, buildings["existing_green_roof"].astype(bool))):
@@ -56,7 +58,8 @@ def programme(buildings, eligible, inside, kind: str):
         if not ins:
             continue
         if "blue_green_roof" in el:
-            out[i] = "blue_green"
+            if select is None or i in select:
+                out[i] = "blue_green"
         elif kind == "all_eligible" and not has:
             if "extensive_green_roof" in el:
                 out[i] = "green"

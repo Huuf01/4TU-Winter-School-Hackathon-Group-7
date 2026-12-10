@@ -185,6 +185,7 @@ Request:
 - `storm`: an id from `GET /replay/options` (today `2024-07-16`).
 - `scenario`: `none` | `passive` | `passive_street` (passive roofs plus street measures: the solution after the [[budget-cuts|budget cuts]]) | `smart` | `smart_street` (smart roofs plus the same street measures; the comparison "before the cuts"). Default `smart`.
 - `start`: `wet` (roof stores as the recorded rain of the days before leaves them, default) | `dry`.
+- `programme` (optional): which roofs get a store. `large_roofs` (default: every roof of 200 m² or more) | `by_contribution:50` | `by_contribution:80%` (the roofs that contribute most to the overloaded sewers, [[live-triage|Live triage]]); other than the default is computed, not stored (20 to 50 s). The response then carries `roof_selection`.
 - `ids`: `false` leaves out the id lists per step (0.2 MB instead of about 1 MB).
 - `window` (optional): `["2024-07-16T09:00", "2024-07-16T10:00"]`, a part of the storm; computed, not stored.
 - `recompute` (optional): `true` ignores the stored replay.

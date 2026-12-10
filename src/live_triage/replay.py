@@ -23,6 +23,7 @@ from flood_engine import config as C
 from . import rain as RN
 from . import release as REL
 from . import roofs as RF
+from . import selection as SEL
 from . import sewers as SW
 from . import surface as S
 from .area import StudyArea
@@ -63,16 +64,29 @@ def load_storm(study: StudyArea, table: RN.RainTable, window_start, window_end) 
     return Storm(t, r, i0, i1, gauges=table.nearest_gauges(*study.centre, k=RN.IDW_NEAREST))
 
 
-def make_roofs(study: StudyArea, programme: str | None) -> RF.Roofs:
-    """Roofs with a store. programme None = existing green roofs only."""
+def make_roofs(study: StudyArea, programme: str | None, leave_out: str | None = None) -> RF.Roofs:
+    """Roofs with a store. programme None = existing green roofs only; "large_roofs", "all_eligible"
+    (live_triage/roofs.py) or "by_contribution:<n>" / "by_contribution:<p>%" (live_triage/selection.py), where
+    leave_out is the storm the ranking must not know (the one that is replayed)."""
     b = study.a.buildings
+    selection = None
     if programme is None:
         types = {i: "green" for i in np.flatnonzero(b["existing_green_roof"].astype(bool).to_numpy())}
     else:
-        types = RF.programme(b, study.eligible, study.inside, programme)
+        kind, _, arg = programme.partition(":")
+        select = None
+        if kind == SEL.KIND:
+            rk = SEL.rank(study, leave_out)
+            n_sel = SEL.count(rk, arg)
+            select, kind = set(rk["rows"][:n_sel].tolist()), "large_roofs"
+            selection = SEL.describe(rk, n_sel, programme)
+        elif kind not in ("large_roofs", "all_eligible") or arg:
+            raise ValueError("programme must be large_roofs, all_eligible, by_contribution:<n> or by_contribution:<p>%")
+        types = RF.programme(b, study.eligible, study.inside, kind, select)
     idx = np.array(sorted(types), dtype=np.int64)
     r = RF.Roofs(study.bldg_id[idx], study.roof_m2[idx], [types[i] for i in idx], b["existing_green_roof"].astype(bool).to_numpy()[idx])
     r.rows = idx  # row of each roof in the bundle's building table
+    r.selection = selection
     return r
 
 
@@ -116,10 +130,10 @@ def roof_window(study: StudyArea, roofs: RF.Roofs, rr: dict, a: int, k: int):
     return share, rel
 
 
-def start_state(study: StudyArea, storm: Storm, programme: str | None, release_fn, start: str) -> RF.Roofs:
+def start_state(study: StudyArea, storm: Storm, programme: str | None, release_fn, start: str, leave_out: str | None = None) -> RF.Roofs:
     """Roofs at the first step of the storm window. start "dry": every store empty. start "wet": the stores as the
     recorded rain of the days before leaves them (all steps of the table before the window, starting empty)."""
-    r = make_roofs(study, programme)
+    r = make_roofs(study, programme, leave_out)
     if start == "wet" and storm.i0 > 0:
         run_roofs(r, storm, 0, storm.i0, release_fn)
     elif start not in ("dry", "wet"):
@@ -164,7 +178,8 @@ def run(study: StudyArea, table: RN.RainTable, window_start, window_end, scenari
     n, k_win = i1 - i0, int(SW.WINDOW_MIN / storm.step_min)
     w, fc = storm.rain[i0:i1], storm.forecast[i0:i1]
     fn = (release_fn or REL.configured()) if scenario in SMART else REL.passive_step
-    roofs = start_state(study, storm, None if scenario == "none" else programme, fn, start)
+    roofs = start_state(study, storm, None if scenario == "none" else programme, fn, start,
+                        leave_out=str(storm.times[i0].astype("datetime64[D]")))
     s0 = roofs.stored.copy()
     rr = run_roofs(roofs, storm, i0, i1, fn)
     items = list(street_items or []) if scenario in WITH_STREET else []
@@ -262,7 +277,7 @@ def run(study: StudyArea, table: RN.RainTable, window_start, window_end, scenari
               "held_m3": int(held_m3.max()), "at_risk_now_peak": int(nrisk.max()), "at_risk_now_peak_at": T_[int(nrisk.argmax())],
               "buildings_at_risk_at_any_step": int(ever.sum())}
     return {"note": NOTE, "area": study.name, "buildings_in_area": int(study.inside.sum()), "scenario": scenario, "start": start,
-            "programme": None if scenario == "none" else programme,
+            "programme": None if scenario == "none" else programme, "roof_selection": roofs.selection,
             "release_model": getattr(fn, "__module__", "?") + ":" + getattr(fn, "__name__", "?"),
             "release_model_is_placeholder": fn is REL.release_step,
             "window": [T_[0], T_[-1]], "step_min": storm.step_min, "rain_total_mm": round(float(w.sum()), 1), "gauges": storm.gauges,

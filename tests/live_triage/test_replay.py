@@ -75,6 +75,30 @@ def test_passive_roofs_with_street_measures(replayer):
     assert out["release_model"] == "live_triage.release:passive_step"
 
 
+def test_roofs_chosen_by_contribution(replayer):
+    from live_triage import replay as RP
+    from live_triage import selection as SEL
+    study = replayer.study(AREA)
+    rk = SEL.rank(study, "2024-07-16")
+    assert "2024-07-16" not in rk["storms"] and len(rk["storms"]) == 13
+    assert (rk["value"][:-1] >= rk["value"][1:]).all()  # largest contribution first
+    n80 = SEL.count(rk, "80%")
+    assert rk["cum_share"][n80 - 1] >= 0.8 and (n80 == 1 or rk["cum_share"][n80 - 2] < 0.8)
+    existing = len(RP.make_roofs(study, None).rows)
+    assert len(RP.make_roofs(study, "by_contribution:0", "2024-07-16").rows) == existing
+    r50 = RP.make_roofs(study, "by_contribution:50", "2024-07-16")
+    assert r50.selection["roofs_with_new_store"] == 50 and r50.type.count("blue_green") == 50
+    assert sorted(RP.make_roofs(study, "by_contribution:100%", "2024-07-16").rows) == sorted(RP.make_roofs(study, "large_roofs").rows)
+    with pytest.raises(ValueError):
+        RP.make_roofs(study, "biggest_first")
+
+
+def test_replay_with_roof_programme(replayer):
+    out = replayer.replay({"area": AREA, "scenario": "passive", "programme": "by_contribution:50", "window": WINDOW, "ids": False}, save=False)
+    assert out["programme"] == "by_contribution:50" and out["roof_selection"]["storm_left_out"] == "2024-07-16"
+    assert out["steps"][-1]["roofs"]["valves"]["throttled"] == 50
+
+
 def test_bad_requests(replayer):
     with pytest.raises(ValueError):
         replayer.replay({"area": AREA, "scenario": "magic"})

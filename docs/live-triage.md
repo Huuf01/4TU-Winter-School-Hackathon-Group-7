@@ -29,7 +29,7 @@ Answers, **step by step during a storm**: which buildings are at risk now, whose
 | Smart roofs (placeholder rule; cut) | 343 | 3,198 | 112.3 | 775 | 13,327 m³ |
 | Smart roofs + 10 street measures (before the cuts) | 287 | 2,555 | 110.9 | 723 | 13,327 m³ |
 
-- **Roofs help the sewers more than the surface, in both areas.** Sewer backup falls by 23 % in DA036 and by 31 % in Wychwood; buildings in tier Critical or High fall by 4 % and 6 %. The street measures add the larger step on the surface (to −13 % and −21 % with passive roofs) and almost nothing against sewer backup in Wychwood.
+- **Roofs help the sewers more than the surface, in both areas.** With passive roofs sewer backup falls by 22 % in DA036 and by 30 % in Wychwood (23 % and 31 % with smart roofs); buildings in tier Critical or High fall by 3 % and 5 % (4 % and 6 %). The street measures add the larger step on the surface (to −13 % and −21 % with passive roofs) and almost nothing against sewer backup in Wychwood.
 - **The cut of the smart valves costs little in this storm:** before and after the cuts differ by 5 buildings in tier Critical or High in DA036 (378 against 383) and by 1 in Wychwood (287 against 288), and by about 1 % of the sewer-backup indicator.
 - **Passive and smart roofs are almost equal in this storm.** A blue-green store (83 mm) that is empty at the start can hold nearly the whole storm, and the stores were empty in both cases: the 19.5 mm of the afternoon before had drained by the morning. A dry start gives the same numbers. The smart valve matters when storms follow each other within the drain time; this storm does not test that.
 - **The smart-valve rule is a placeholder** until GRO-17 delivers the release model (`src/live_triage/release.py`).
@@ -77,9 +77,36 @@ Placeholder rule: valve closed while it rains or rain is forecast for the next h
 | Forecast horizon | 60 minutes | Interface agreed for GRO-17 |
 | Placeholder: valve opens after | 60 dry minutes | **Proposal**, tied to the 60-minute window |
 | Tiers that count as "at risk now" | Critical, High | **Proposal** |
-| Roof programme | blue-green on every eligible roof of 200 m² or more | **Proposal**; the 200 m² limit is the engine's |
+| Roof programme | blue-green on every eligible roof of 200 m² or more (upper bound); or the roofs chosen by contribution: 80 % of the roof contribution, or the top 50 | **Proposals**; the 200 m² limit is the engine's |
 | Number of street measures | 10 | **Proposal** |
 | Planning costs of street measures | engine values | `flood_engine/config.py` `MEASURE_COSTS`, an assumption there |
+
+## How many roofs: choosing by contribution (`selection.py`, `roof_study.py`)
+
+A store on every roof of 200 m² or more is the upper bound. The question is whether a few roofs bring most of the effect.
+
+- **Ranking.** The eligible roofs (the engine's rule stays the filter: 200 m² or more, inside the drainage area) are ranked by their contribution to the overloaded sewers: the exposed buildings of the area that the tracing attributes to the roof's peak-hour runoff (`trace.run`, `b_attr`, [[contribution-tracing|Contribution tracing]]).
+- **Which storms.** The mean of the 13 other past storms of the city-wide screen, **without** the replayed storm of 16 July 2024. Reason: roofs are built before the storm, so the ranking must not know it; ranking on the replayed storm would flatter the result. For comparison only: of the top 50 roofs, 49 (DA036) and 44 (Wychwood) are also in the top 50 of a ranking on the replayed storm.
+- **Limits of the list (both proposals):** as many roofs as carry 80 % of the contribution of all eligible roofs, and the top 50.
+- **Programme strings:** `by_contribution:50`, `by_contribution:80%` (in `replay.run` and as `programme` in `POST /replay`).
+
+Passive roofs with an 83 mm store, wet start, worst step of the replay (`data/live_triage/<area>/roof_selection_2024-07-16.json`; figure `data/live_triage/roofs_2024-07-16_da036_da272.png`):
+
+| Area | Roofs with a new store | Share of the roof contribution | Exposed to sewer backup | Critical + High | With the 10 street measures: sewer backup / Critical + High | Held on roofs |
+|---|---|---|---|---|---|---|
+| DA036 | none | 0 % | 266.3 | 442 | 250.7 / 394 | 4 m³ |
+| | top 31 (80 % rule) | 80 % | 223.6 | 441 | 209.0 / 393 | 3,367 m³ |
+| | top 50 | 89 % | 217.5 | 441 | 203.2 / 393 | 4,134 m³ |
+| | all 250 (upper bound) | 100 % | 209.0 | 430 | 194.8 / 383 | 10,558 m³ |
+| Wychwood | none | 0 % | 163.5 | 363 | 161.8 / 303 | 13 m³ |
+| | top 50 | 71 % | 131.1 | 359 | 129.6 / 301 | 3,941 m³ |
+| | top 77 (80 % rule) | 80 % | 125.1 | 358 | 123.6 / 300 | 5,039 m³ |
+| | all 368 (upper bound) | 100 % | 114.1 | 345 | 112.6 / 288 | 12,217 m³ |
+
+- **A few roofs bring most of the effect on the sewers.** DA036: 31 of 250 roofs (12 % of the roofs, 32 % of their area) give 75 % of the reduction that all roofs give; 50 roofs give 85 %. Wychwood: 77 of 368 roofs (21 % of the roofs, 41 % of their area) give 78 %; 50 roofs give 66 %.
+- **The surface tiers need many roofs.** With the short lists, buildings in tier Critical or High fall by 1 (DA036) and 4 to 5 (Wychwood); the reduction with all roofs (12 and 18 buildings) comes mostly from the roofs lower in the ranking. The ranking looks at the sewers, not at ponding on the surface.
+- **Limits.** The ranking favours large roofs (runoff grows with roof area). One storm (7 Aug 2018) accounts for about half of the area's exposed buildings summed over the 13 storms, in both areas, so it weighs most in the ranking. Whether a roof can carry 83 mm of water is not known; where the roof load limits it, the store is smaller (30 mm in Cirkel et al. 2018, [[roof-storage|Roof storage per storm]]) and the effect with it.
+- `python -m live_triage.roof_study --area da036` (from `src/`) writes the file; `python src/live_triage/figure.py --roofs data/live_triage 2024-07-16 da036=… da272=…` draws the figure. About 1.5 minutes per area with 20 processes.
 
 ## Run times and files
 
@@ -87,7 +114,7 @@ Placeholder rule: valve closed while it rains or rain is forecast for the next h
 - `python -m live_triage.precompute --area da036` (from `src/`) writes to `data/live_triage/da036/`: `street_<storm>.json`, `replay_<scenario>_<start>_<storm>.json`, `impact_<storm>.json`. The repository holds the wet-start replays; a dry-start request is computed on the first call.
 - `python src/live_triage/figure.py --store data/live_triage 2024-07-16 "da036=Briar Hill-Belgravia, DA036|note for the row" "da272=Wychwood, DA272|note"` draws the figures from these files (needs matplotlib only): one timeline per area and the impact figure (one row per area).
 - The area bundle `data/da272/` was built with `python -m drainage_areas.package --area-id DA272` ([[drainage-areas|Drainage areas]]), as the bundles of GRO-14.
-- Tests: `pytest tests/live_triage` (14 tests, about 15 s; they use the DA036 bundle).
+- Tests: `pytest tests/live_triage` (16 tests, about 20 s; they use the DA036 bundle).
 
 ## Limits
 
