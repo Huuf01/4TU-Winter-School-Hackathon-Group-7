@@ -71,13 +71,33 @@ def run_roofs(roofs: RF.Roofs, storm: Storm, a: int, b: int, release_fn) -> dict
     p = np.concatenate([[0.0], np.cumsum(storm.rain[a:b])])
     q = scs_runoff_mm(p, C.CN_ROOF)
     n = b - a
-    to_sewer, stored, valve_open = np.zeros((n, len(roofs.type))), np.zeros((n, len(roofs.type))), np.zeros((n, len(roofs.type)), bool)
+    m = len(roofs.type)
+    to_sewer, stored, valve_open = np.zeros((n, m)), np.zeros((n, m)), np.zeros((n, m), bool)
+    over, rel = np.zeros((n, m)), np.zeros((n, m))
     for k in range(n):
         t = storm.times[a + k].astype("datetime64[s]").item()
         roofs.take_valves(release_fn(t, float(storm.rain[a + k]), float(fc[a + k]), roofs.as_dicts()))
         o = roofs.step(float(q[k + 1] - q[k]), storm.step_min)
         to_sewer[k], stored[k], valve_open[k] = o["to_sewer"], roofs.stored, roofs.valve != "closed"
-    return {"to_sewer": to_sewer, "stored": stored, "valve_open": valve_open, "inflow": np.diff(q)}
+        over[k], rel[k] = o["overflow"] * roofs.to_sewer, o["released"] * roofs.to_sewer
+    return {"to_sewer": to_sewer, "stored": stored, "valve_open": valve_open, "inflow": np.diff(q),
+            "overflow_sewer": over, "released_sewer": rel}
+
+
+def roof_window(study: StudyArea, roofs: RF.Roofs, rr: dict, a: int, k: int):
+    """What each roof with a store sent to the sewer in steps a..k, for live_triage.sewers.load.
+    Returns (overflow share, release mm) per tracing building, NaN for roofs without a store. The overflow is given as
+    a share of the roof's inflow in the window, so that a full roof counts exactly like a roof without a store at the
+    rain of its own pipe; water let out by a valve is added in mm."""
+    n_t = len(study.net.bx)
+    share, rel = np.full(n_t, np.nan), np.zeros(n_t)
+    tb = study.b_tbldg[roofs.rows]
+    ok = tb >= 0
+    inflow = float(rr["inflow"][a:k + 1].sum())
+    sh = rr["overflow_sewer"][a:k + 1].sum(0) / inflow if inflow > 0 else np.zeros(len(tb))
+    share[tb[ok]] = np.clip(sh[ok], 0.0, 1.0)
+    rel[tb[ok]] = rr["released_sewer"][a:k + 1].sum(0)[ok]
+    return share, rel
 
 
 def start_state(study: StudyArea, storm: Storm, programme: str | None, release_fn, start: str) -> RF.Roofs:

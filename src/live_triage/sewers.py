@@ -19,17 +19,19 @@ def window_runoff_mm(p_now, p_before, cn):
     return T.scs_runoff_mm(p_now, cn) - T.scs_runoff_mm(p_before, cn)
 
 
-def load(net: T.Net, p_now, p_before, roof_mm=None, recv=None, window_min: float = WINDOW_MIN, cap_extra=None) -> dict:
+def load(net: T.Net, p_now, p_before, roof=None, recv=None, window_min: float = WINDOW_MIN, cap_extra=None) -> dict:
     """p_now, p_before: rain since the start of the storm at every pipe, now and one window ago (mm).
-    roof_mm: per tracing building, water the roof sent to the sewer in the window (mm over the roof); NaN or None =
-    a roof without a store (curve number 98, as the tracing). recv: mask of buildings that count as receivers.
+    roof: None, or (overflow share, release mm) per tracing building from replay.roof_window: the share of the roof's
+    runoff in the window that overflowed (NaN = a roof without a store, all of it runs off, curve number 98 as in the
+    tracing) and the water a valve let out (mm over the roof). recv: mask of buildings that count as receivers.
     cap_extra: extra capacity per pipe (m3/s) from relief sewers; the relieved pipe carries more, the flow that
     arrives further downstream is not reduced (a conservative reading of the engine's relief sewer)."""
     qi = window_runoff_mm(p_now, p_before, T.CN_IMPERVIOUS)
     qp = window_runoff_mm(p_now, p_before, T.CN_PERVIOUS)
     b_mm = qi[np.maximum(net.bpipe, 0)]
-    if roof_mm is not None:
-        b_mm = np.where(np.isfinite(roof_mm), roof_mm, b_mm)
+    if roof is not None:
+        share, rel = roof
+        b_mm = np.where(np.isfinite(share), b_mm * np.nan_to_num(share) + rel, b_mm)
     b_m3 = b_mm * net.bfp / 1000.0 * net.bhas
     v = {"roof": np.bincount(net.bpipe[net.bhas], weights=b_m3[net.bhas], minlength=net.n),
          "road": qi * net.a_road / 1000.0, "paved": qi * net.a_paved / 1000.0, "perv": qp * net.a_perv / 1000.0}  # m3 in the window
