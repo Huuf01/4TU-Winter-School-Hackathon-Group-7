@@ -10,7 +10,7 @@ import {
 import { GpuDatacenterPanel } from './components/GpuDatacenterPanel';
 import { KpiBar } from './components/KpiBar';
 import { ModeMenu } from './components/ModeMenu';
-import { MapView } from './components/MapView';
+import { MapView, type CameraRequest } from './components/MapView';
 import { OfflineDataCard } from './components/OfflineDataCard';
 import { ReplayActionCard } from './components/ReplayActionCard';
 import { ReplaySensorCard } from './components/ReplaySensorCard';
@@ -22,6 +22,7 @@ import { WeatherOverlay } from './components/WeatherOverlay';
 import { HISTORICAL_PRESETS } from './services/localSurrogateEngine';
 import { featureCentroid, gpuBldgIdForArea, gpuDatacenterState } from './services/gpuDatacenter';
 import {
+  fetchDrainageAreasGeoJson,
   fetchDrainageAreasMeta,
   fetchDrainageProfiles,
   runDrainageTrace,
@@ -39,6 +40,7 @@ import type {
   AreaManifest,
   BuildingGeoJsonCollection,
   BuildingResult,
+  DrainageAreaGeoJsonCollection,
   DrainageAreaProfile,
   DrainageAreasMeta,
   DrainageReference,
@@ -149,10 +151,20 @@ export default function App() {
   const [traceResult, setTraceResult] = useState<TraceResponse | null>(null);
   const [isTracing, setIsTracing] = useState<boolean>(false);
   const [traceError, setTraceError] = useState<string | null>(null);
-  const [cameraRequest, setCameraRequest] = useState<{
-    kind: 'bundle';
-    nonce: number;
-  } | null>(null);
+  const [cameraRequest, setCameraRequest] = useState<CameraRequest | null>(null);
+  // Stage 1: outlines of the 282 drainage areas, for the background layer
+  const [cityAreasRaw, setCityAreasRaw] = useState<DrainageAreaGeoJsonCollection | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetchDrainageAreasGeoJson()
+      .then((g) => {
+        if (!cancelled) setCityAreasRaw(g);
+      })
+      .catch(() => undefined); // the layer is optional
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Stage 2 (GRO-18): replay of the recorded storm in 5-minute steps
   const [replayOn, setReplayOn] = useState<boolean>(false);
@@ -647,6 +659,46 @@ export default function App() {
 
   const activeAreaProfile = drainageProfileMap.get(activeAreaId) ?? null;
 
+  // Stage 1: the outlines joined to the profiles' risk score; study areas and the active one marked
+  const cityAreas = useMemo<GeoJSON.FeatureCollection | null>(() => {
+    if (!cityAreasRaw) return null;
+    return {
+      type: 'FeatureCollection',
+      features: cityAreasRaw.features.map((f) => ({
+        type: 'Feature' as const,
+        geometry: f.geometry as GeoJSON.Geometry,
+        properties: {
+          area_id: f.properties.area_id,
+          name: f.properties.name,
+          risk_score: drainageProfileMap.get(f.properties.area_id)?.risk_score ?? null,
+          study: TOP_3_AREA_IDS.includes(f.properties.area_id),
+          active: f.properties.area_id === activeAreaId,
+        },
+      })),
+    };
+  }, [cityAreasRaw, drainageProfileMap, activeAreaId]);
+
+  // name of the trunk sewer (or 'outfall') the active area drains to, from the areas file
+  const activeDrainsTo = useMemo(
+    () => cityAreasRaw?.features.find((f) => f.properties.area_id === activeAreaId)?.properties.drains_to ?? null,
+    [cityAreasRaw, activeAreaId],
+  );
+
+  const handleShowCity = () => {
+    const pts = drainageProfiles.filter((a) => a.lon != null && a.lat != null);
+    if (pts.length === 0) return;
+    setCameraRequest({
+      kind: 'city',
+      nonce: Date.now(),
+      bounds: [
+        Math.min(...pts.map((a) => a.lon)),
+        Math.min(...pts.map((a) => a.lat)),
+        Math.max(...pts.map((a) => a.lon)),
+        Math.max(...pts.map((a) => a.lat)),
+      ],
+    });
+  };
+
   const handleSelectBuildingMeasure = (bldgId: string, measure: MeasureType | null) => {
     setStagedMeasures((prev) => {
       const next = { ...prev };
@@ -1068,6 +1120,10 @@ export default function App() {
         stagedPipeTanks={replayOn ? replayStreetMeasures.tanks : stagedPipeTanks}
         stagedPipeReliefs={replayOn ? replayStreetMeasures.reliefs : stagedPipeReliefs}
         replay={replayMapState}
+        cityAreas={cityAreas}
+        activeAreaId={activeAreaId}
+        drainsTo={activeDrainsTo}
+        onSelectArea={handleSelectTopArea}
         onSelectSensor={(id) => {
           setSelectedBldgId(null);
           setSelectedStreetId(null);
@@ -1166,10 +1222,6 @@ export default function App() {
                 ? ` · ${replayRun.rain_total_mm.toFixed(1)} mm · ${clock(replayRun.window[0])}–${clock(replayRun.window[1])}`
                 : ''}
             </div>
-            <p className="hint" style={{ marginTop: 6 }}>
-              Recorded rain in 5-minute steps. Measures in the replay: a passive 83 mm store on every
-              roof of the area (an upper bound) and 10 street measures chosen with the flood engine.
-            </p>
           </>
         }
         drainagePanel={
@@ -1180,6 +1232,8 @@ export default function App() {
             isLoading={drainageLoading}
             loadError={drainageError}
             onSelectTopArea={handleSelectTopArea}
+            onShowCity={handleShowCity}
+            onShowArea={(a) => setCameraRequest({ kind: 'point', nonce: Date.now(), lonLat: [a.lon, a.lat] })}
             onToggleProfileCard={() => {
               setSelectedBldgId(null);
               setSelectedStreetId(null);
@@ -1267,8 +1321,7 @@ export default function App() {
                     ? 'at risk now.'
                     : replayMapState?.atRiskWithinHour.has(selectedFeature.properties.bldg_id)
                       ? 'at risk within the hour.'
-                      : 'not at risk at this step.'}{' '}
-                  The values below are for the whole storm.
+                      : 'not at risk at this step.'}
                 </div>
               )}
               {gpuState && selectedFeature.properties.bldg_id === activeGpuBldgId && (

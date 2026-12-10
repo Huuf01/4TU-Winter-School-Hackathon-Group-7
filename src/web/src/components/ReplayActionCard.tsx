@@ -25,6 +25,7 @@ export function ReplayActionCard({
 
   return (
     <aside
+      title={REPLAY_NOTE}
       className="glass-panel right-area-card"
       style={{ bottom: 'auto', maxHeight: 'calc(100vh - var(--kpi-bottom, 74px) - 128px)' }}
       data-testid="replay-action-card"
@@ -116,7 +117,6 @@ export function ReplayActionCard({
           )}
         </div>
 
-        <div className="hint">{REPLAY_NOTE}</div>
       </div>
     </aside>
   );

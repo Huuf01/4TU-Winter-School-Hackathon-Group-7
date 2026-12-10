@@ -42,6 +42,7 @@ export function ReplaySensorCard({ data, sensorId, index, onClose }: ReplaySenso
 
   return (
     <aside
+      title={data.note}
       className="glass-panel right-area-card"
       style={{ bottom: 'auto', maxHeight: 'calc(100vh - var(--kpi-bottom, 74px) - 128px)' }}
       data-testid="replay-sensor-card"
@@ -112,15 +113,8 @@ export function ReplaySensorCard({ data, sensorId, index, onClose }: ReplaySenso
             ))}
             <line x1={x(index)} x2={x(index)} y1={0} y2={H} stroke="#f8fafc" strokeWidth={1} />
           </svg>
-          {outage.length > 0 && (
-            <div className="hint" style={{ marginTop: 4 }}>
-              Grey band: internet outage of the demo ({clock(steps[outage[0]].t)}–
-              {clock(steps[outage[outage.length - 1]].t)}); the sensors keep reporting by radio.
-            </div>
-          )}
         </div>
 
-        <div className="area-interlock-note">{data.note}</div>
       </div>
     </aside>
   );

@@ -31,7 +31,11 @@ export function ReplayTimeline({
   const maxRain = Math.max(0.1, ...steps.map((s) => s.rain_mm));
 
   return (
-    <div className="glass-panel replay-timeline" data-testid="replay-timeline">
+    <div
+      className="glass-panel replay-timeline"
+      data-testid="replay-timeline"
+      title={inOutage ? `${REPLAY_NOTE} Internet outage (demo): the sewer sensors keep reporting by radio.` : REPLAY_NOTE}
+    >
       <button
         type="button"
         className="icon-btn replay-play"
@@ -69,14 +73,11 @@ export function ReplayTimeline({
           aria-label="Time of the replay, in 5-minute steps"
           data-testid="replay-slider"
         />
-        <div className="replay-note" data-testid="replay-note">
-          {error ?? REPLAY_NOTE}
-          {inOutage && !error && (
-            <span className="replay-outage" data-testid="replay-outage">
-              Internet outage (demo): the sewer sensors keep reporting by radio.
-            </span>
-          )}
-        </div>
+        {error && (
+          <div className="replay-note" data-testid="replay-note">
+            {error}
+          </div>
+        )}
       </div>
     </div>
   );

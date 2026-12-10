@@ -95,11 +95,8 @@ export function OfflineDataCard({ browserOnline, engineMode, onClose }: OfflineD
           <div style={{ display: 'flex', gap: 7, alignItems: 'flex-start', fontSize: 11, color: '#cbd5e1' }}>
             <Radio size={14} color="#38bdf8" style={{ flexShrink: 0, marginTop: 1 }} />
             <span>
-              A few battery level sensors in the sewers, placed at the pipes that are most often over
-              capacity, report over a private low-power radio network to a gateway in the neighbourhood.
-              The triage runs on one laptop. In the <strong style={{ color: '#f8fafc' }}>Replay</strong>{' '}
-              (Briar Hill-Belgravia, Wychwood) eight sensors per area report through a demo internet
-              outage from 10:30 to 12:00. Their readings are synthetic, generated from our own model.
+              Battery level sensors in the sewers report over a private low-power radio network.{' '}
+              <strong style={{ color: '#f8fafc' }}>Replay</strong>: eight synthetic sensors per area.
             </span>
           </div>
         </div>

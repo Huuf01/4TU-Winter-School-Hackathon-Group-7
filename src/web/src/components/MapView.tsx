@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import type {
   AreaManifest,
@@ -56,11 +56,22 @@ interface MapViewProps {
   highviewBasinEnabled?: boolean;
   /** GRO-14: /trace overlay and camera flight */
   traceResult?: TraceResponse | null;
-  cameraRequest?: { kind: 'bundle'; nonce: number } | null;
+  cameraRequest?: CameraRequest | null;
+  /** Stage 1: the 282 drainage areas as a quiet background layer (risk_score, study, active in the properties) */
+  cityAreas?: GeoJSON.FeatureCollection | null;
+  onSelectArea?: (areaId: string) => void;
+  /** What lies beyond the area: the trunk sewer it drains to (name from the area profile) and its id for the onward sewers */
+  activeAreaId?: string | null;
+  drainsTo?: string | null;
   /** Stage 2: buildings at risk at the replay step (null when the replay is off) */
   replay?: ReplayMapState | null;
   onSelectSensor?: (sensorId: string) => void;
 }
+
+export type CameraRequest =
+  | { kind: 'bundle'; nonce: number }
+  | { kind: 'city'; nonce: number; bounds: [number, number, number, number] }
+  | { kind: 'point'; nonce: number; lonLat: [number, number] };
 
 const EMPTY_FC: GeoJSON.FeatureCollection = {
   type: 'FeatureCollection',
@@ -135,7 +146,13 @@ export function MapView({
   cameraRequest = null,
   replay = null,
   onSelectSensor,
+  cityAreas = null,
+  onSelectArea,
+  activeAreaId = null,
+  drainsTo = null,
 }: MapViewProps) {
+  // counts up when the map style has loaded, so layers whose data arrived earlier are still added
+  const [mapEpoch, setMapEpoch] = useState(0);
   const offlineRef = useRef(offlineBasemap);
   offlineRef.current = offlineBasemap;
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -178,6 +195,8 @@ export function MapView({
   manifestRef.current = manifest;
   const onSelectSensorRef = useRef(onSelectSensor);
   onSelectSensorRef.current = onSelectSensor;
+  const onSelectAreaRef = useRef(onSelectArea);
+  onSelectAreaRef.current = onSelectArea;
 
   // Enrich GeoJSON features with current triage tier & measure flags
   const enrichedBuildingsGeoJson = useMemo(() => {
@@ -736,6 +755,7 @@ export function MapView({
       });
 
       loadedRef.current = true;
+      setMapEpoch((n) => n + 1);
     });
 
     map.on('mousemove', (e) => {
@@ -790,6 +810,16 @@ export function MapView({
           return;
         }
       }
+      if (map.getLayer('city-areas-fill')) {
+        const areaHit = map
+          .queryRenderedFeatures(e.point, { layers: ['city-areas-fill'] })
+          .find((f) => f.properties?.study === true && f.properties?.active !== true);
+        const areaId = areaHit?.properties?.area_id as string | undefined;
+        if (areaId) {
+          onSelectAreaRef.current?.(areaId);
+          return;
+        }
+      }
       onSelectBuildingRef.current(null);
       onSelectStreetRef.current(null);
       onSelectPipeRef.current(null);
@@ -833,6 +863,138 @@ export function MapView({
     }
     replayAppliedRef.current = next;
   }, [replay]);
+
+  // Stage 1: the drainage areas of the city behind everything else; the fill fades out when zoomed in
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current || !cityAreas) return;
+    const src = map.getSource('city-areas') as maplibregl.GeoJSONSource | undefined;
+    if (src) {
+      src.setData(cityAreas);
+      return;
+    }
+    const before = map.getLayer('streets-base') ? 'streets-base' : undefined;
+    map.addSource('city-areas', { type: 'geojson', data: cityAreas });
+    map.addLayer(
+      {
+        id: 'city-areas-fill',
+        type: 'fill',
+        source: 'city-areas',
+        paint: {
+          'fill-color': [
+            'interpolate',
+            ['linear'],
+            ['coalesce', ['get', 'risk_score'], 0],
+            0,
+            '#1e293b',
+            0.5,
+            '#a16207',
+            1,
+            '#ef4444',
+          ],
+          // the active area keeps its own colours; its neighbours stay faintly tinted when zoomed in
+          'fill-opacity': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            11.5,
+            ['case', ['==', ['get', 'active'], true], 0.12, 0.45],
+            14,
+            ['case', ['==', ['get', 'active'], true], 0, 0.16],
+          ],
+        },
+      },
+      before,
+    );
+    map.addLayer(
+      {
+        id: 'city-areas-line',
+        type: 'line',
+        source: 'city-areas',
+        paint: {
+          'line-color': '#94a3b8',
+          'line-width': 0.6,
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 11.5, 0.6, 14, 0.45],
+        },
+      },
+      before,
+    );
+    map.addLayer(
+      {
+        id: 'city-areas-study-line',
+        type: 'line',
+        source: 'city-areas',
+        filter: ['==', ['get', 'study'], true],
+        paint: {
+          'line-color': ['case', ['==', ['get', 'active'], true], '#f8fafc', '#38bdf8'],
+          'line-width': ['case', ['==', ['get', 'active'], true], 2, 1.6],
+          'line-opacity': 0.8,
+        },
+      },
+      before,
+    );
+  }, [cityAreas, mapEpoch]);
+
+  // Beyond the area: the City's trunk sewers, the one this area drains to, and street sewers that carry its water on
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+    if (!map.getSource('connections')) {
+      const before = map.getLayer('streets-base') ? 'streets-base' : undefined;
+      map.addSource('connections', { type: 'geojson', data: '/citywide/connections_4326.geojson' });
+      map.addLayer(
+        {
+          id: 'conn-trunk',
+          type: 'line',
+          source: 'connections',
+          filter: ['==', ['get', 'kind'], 'trunk'],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#5eead4', 'line-opacity': 0.4, 'line-width': 1.4 },
+        },
+        before,
+      );
+      map.addLayer(
+        {
+          id: 'conn-active',
+          type: 'line',
+          source: 'connections',
+          filter: ['==', ['get', 'kind'], '__none__'],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': '#22d3ee',
+            'line-opacity': 0.95,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.4, 15, 5],
+          },
+        },
+        before,
+      );
+      map.addLayer(
+        {
+          id: 'conn-ends',
+          type: 'circle',
+          source: 'connections',
+          filter: ['==', ['get', 'kind'], '__none__'],
+          paint: {
+            'circle-radius': 4,
+            'circle-color': '#0b1220',
+            'circle-stroke-color': '#22d3ee',
+            'circle-stroke-width': 2,
+          },
+        },
+        before,
+      );
+    }
+    map.setFilter('conn-active', [
+      'any',
+      ['all', ['==', ['get', 'kind'], 'trunk'], ['==', ['get', 'name'], drainsTo ?? '__none__']],
+      ['all', ['==', ['get', 'kind'], 'onward'], ['==', ['get', 'area_id'], activeAreaId ?? '__none__']],
+    ]);
+    map.setFilter('conn-ends', [
+      'all',
+      ['==', ['get', 'kind'], 'end'],
+      ['==', ['get', 'area_id'], activeAreaId ?? '__none__'],
+    ]);
+  }, [activeAreaId, drainsTo, mapEpoch]);
 
   // Stage 2: synthetic sewer sensors as dots (fill level at the step), with a ring once they alert
   const sensorDots = replay?.sensors;
@@ -1102,7 +1264,18 @@ export function MapView({
     if (!map || !cameraRequest) return;
 
     const move = () => {
-      if (cameraRequest.kind === 'bundle') {
+      if (cameraRequest.kind === 'city') {
+        const [w, s, e, n] = cameraRequest.bounds;
+        map.fitBounds(
+          [
+            [w, s],
+            [e, n],
+          ],
+          { padding: { left: 400, right: 460, top: 110, bottom: 40 }, pitch: 0, bearing: 0, duration: 1200 },
+        );
+      } else if (cameraRequest.kind === 'point') {
+        map.flyTo({ center: cameraRequest.lonLat, zoom: 13.2, pitch: 0, bearing: 0, duration: 1200 });
+      } else if (cameraRequest.kind === 'bundle') {
         const [minLon, minLat, maxLon, maxLat] = manifest.lonlat_bbox;
         map.flyTo({
           center: [(minLon + maxLon) / 2, (minLat + maxLat) / 2],
