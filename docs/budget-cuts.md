@@ -40,7 +40,7 @@ Stage 2 replay of the storm of 16 July 2024, wet start, worst 5-minute step (GRO
 | | passive roofs | 345 | 3,277 | 114 | 12,217 m³ |
 | | smart valves | 343 | 3,198 | 112 | 13,327 m³ |
 
-- Passive roofs do the main work: sewer-backup exposure −23 % (DA036) and −31 % (Wychwood).
+- Passive roofs do the main work: sewer-backup exposure −22 % (DA036: 266 → 209) and −30 % (Wychwood: 164 → 114).
 - Smart valves add 2–5 fewer Critical + High buildings and 1–2 % of the backup exposure, for a sensor, valve, battery and radio link on every roof.
 - **Limits, said openly:** one storm; the valve rule is a placeholder until GRO-17's release model; valves pay off mainly with back-to-back storms and good forecasts, which this replay does not test.
 
