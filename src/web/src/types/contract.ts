@@ -63,6 +63,8 @@ export interface SimulateRequest {
     return_grid?: boolean;
     /** GRO-4 Easter egg, off by default */
     gpu_datacenter?: boolean;
+    /** GRO-16: share of roof storage empty at the storm start (1 = dry start) */
+    roof_storage_available?: number;
   };
 }
 

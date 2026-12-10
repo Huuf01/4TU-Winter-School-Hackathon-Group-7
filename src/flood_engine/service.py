@@ -47,8 +47,9 @@ class Engine:
         return self.areas[name]
 
     # -------------------------------------------------------------- helpers
-    def roof_storage(self, a: Area, measures: list[dict]) -> tuple[np.ndarray, list[str]]:
-        """Storage depth (mm) per building: existing green roofs plus the requested measures."""
+    def roof_storage(self, a: Area, measures: list[dict], available: float = 1.0) -> tuple[np.ndarray, list[str]]:
+        """Storage depth (mm) per building: existing green roofs plus the requested measures, times the share
+        that is empty when the storm starts (GRO-16: 1 = dry start, full storage; less = wet start)."""
         b = a.buildings
         mm = np.where(b["existing_green_roof"].astype(bool), C.ROOF_MEASURES["extensive_green_roof"]["storage_mm"], 0.0)
         ids = {v: i for i, v in enumerate(b["bldg_id"])}
@@ -61,7 +62,7 @@ class Engine:
             if m["type"] not in T.eligible_measures(b.iloc[i]):
                 warnings.append(f"{m['type']} is not eligible on {m['bldg_id']}; applied anyway")
             mm[i] = max(mm[i], 0.0) + C.ROOF_MEASURES[m["type"]]["storage_mm"]
-        return mm, warnings
+        return mm * available, warnings
 
     def per_building(self, a: Area, run: RunResult) -> list[dict]:
         d = run.depth.ravel()
@@ -205,7 +206,8 @@ class Engine:
         sewer = opts.get("sewer_capacity", True)
         measures = req.get("measures") or []
         items = req.get("interventions") or []
-        base_mm, _ = self.roof_storage(a, [])
+        avail = float(opts.get("roof_storage_available", 1.0))
+        base_mm, _ = self.roof_storage(a, [], avail)
         warnings = []
         bnd = req.get("boundary_inflows")  # GRO-11: explicit list, or computed from the storm by the tracing
         if bnd is None and opts.get("upstream_inflow", False):
@@ -228,7 +230,7 @@ class Engine:
         delta_grid = None
         placed = []
         if measures or items:
-            mm, w2 = self.roof_storage(a, measures)
+            mm, w2 = self.roof_storage(a, measures, avail)
             warnings += w2
             sinks = None
             if items:

@@ -91,7 +91,8 @@
         "options": {"type": "object", "properties": {
           "sewer_capacity": {"type": "boolean"}, "return_grid": {"type": "boolean"},
           "gpu_datacenter": {"type": "boolean", "default": false},
-          "upstream_inflow": {"type": "boolean", "default": false, "description": "GRO-11: compute boundary_inflows from the storm with the city-wide tracing network"}}}
+          "upstream_inflow": {"type": "boolean", "default": false, "description": "GRO-11: compute boundary_inflows from the storm with the city-wide tracing network"},
+          "roof_storage_available": {"type": "number", "minimum": 0, "maximum": 1, "default": 1, "description": "GRO-16: share of roof storage empty at the storm start; 1 = dry start (full storage), less = wet start"}}}
       },
       "required": ["area", "storm"]
     },

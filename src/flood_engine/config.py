@@ -18,20 +18,27 @@ CN_PERVIOUS = 74  # TR-55: open space, good condition (>75 % grass), hydrologic 
 ROOF_MEASURES = {
     "extensive_green_roof": {
         "storage_mm": 20.0,
-        "source": "Berretta, Poe & Stovin (2014), ICUD 2014, https://eprints.whiterose.ac.uk/104493/: about 20 mm "
-                  "maximum per event for an 80 mm extensive substrate (observed 20.2 and 22.3 mm); opened",
+        "source": "Stovin, Vesuviano & Kasmin (2012), J. Hydrol. 414-415:148-161, doi:10.1016/j.jhydrol.2011.10.022: "
+                  "original measurement of about 20 mm in an 80 mm substrate roof (not read); confirmed in Berretta, "
+                  "Poe & Stovin (2014), ICUD 2014, https://eprints.whiterose.ac.uk/104493/, pp. 2, 5: about 20 mm "
+                  "maximum per event (observed 20.2 and 22.3 mm); checked. Storage empty at the storm start; "
+                  "0-20 mm depending on dry days before (docs/roof-storage.md)",
     },
     "blue_roof": {
         "storage_mm": 102.0,
-        "source": "Philadelphia Water Department, Stormwater Management Guidance Manual v3.4, s. 4.6.3 Blue roof "
-                  "design standards, items 2-3, p. 6 (https://water.phila.gov/pool/files/smgm-4-6-blue-roofs.pdf): "
-                  "maximum ponding 4-6 in (102-152 mm); lower bound used; opened. No Toronto value found",
+        "source": "Upper bound: the maximum depth at the drain, not a typical storage depth. NYC Stormwater Manual "
+                  "(2022) Appendix G, p. 2 (worked examples 51-76 mm) and Philadelphia Water Department SMGM v3.4 "
+                  "s. 4.6.3, items 2-3, p. 6 (https://water.phila.gov/pool/files/smgm-4-6-blue-roofs.pdf): maximum "
+                  "ponding 4-6 in (102-152 mm); lower bound used. A blue roof is detention, drained within 24-72 h "
+                  "through a controlled-flow drain, not retention; the engine counts it as held for the storm. "
+                  "No Toronto value found (docs/roof-storage.md)",
     },
     "blue_green_roof": {
-        "storage_mm": 122.0,
-        "source": "ASSUMPTION: green-roof substrate (20 mm, Berretta et al. 2014) plus blue-roof storage below it "
-                  "(102 mm, Philadelphia WD 2024) add up. Richter & Dickhaut (2023), Water 15:2806, "
-                  "doi:10.3390/w15152806 measured 64-74 % of annual rain retained on blue-green roofs",
+        "storage_mm": 83.0,
+        "source": "Busker et al. (2022), J. Environ. Manage. 301:113750, doi:10.1016/j.jenvman.2021.113750, p. 4: "
+                  "measured crate design in Amsterdam, 12 mm green layer + 71 mm crates = 83 mm. Lower scenario 60 mm "
+                  "(Amsterdam grant minimum, RESILIO final report 2022, p. 60); 30 mm where the roof load limits it "
+                  "(Cirkel et al. 2018, Water 10:1253). Replaces the earlier unsourced 122 mm (docs/roof-storage.md)",
     },
     "cistern_disconnection": {
         "storage_mm": 5.0,
