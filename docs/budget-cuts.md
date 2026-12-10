@@ -16,7 +16,7 @@ The triage itself does not change: city → drainage areas by risk → source pr
 
 The untrained contribution tracing uses Toronto's real sewer network (166,558 pipes, open data) instead of a trained model. It separates storm-hit from not-hit areas at least as well:
 
-| Check against 311 sewer-backup reports, one storm held out | AUC |
+| Check against 311 sewer-backup reports, all 14 storms (trained model: each storm held out once) | AUC |
 |---|---|
 | Contribution tracing (no training) | **0.874** |
 | Trained model (Kaur 2025 rerun) | 0.865 |
@@ -24,6 +24,7 @@ The untrained contribution tracing uses Toronto's real sewer network (166,558 pi
 
 - About 82 % of the trained model's gain comes from its rain features: it mostly says *where it rains hard* ([[citywide-screen|City-wide screen]]).
 - The tracing needs no training data, runs in about 0.1 s for the whole city and explains *why* an area floods (whose water loads which pipe) ([[contribution-tracing|Contribution tracing]], value after the network correction of GRO-12).
+- Limit, said openly: per building, with size taken out, the tracing is no better than rain alone (rank correlation 0.27 against 0.30); it is a plausible, untrained stand-in, not a proven model ([[contribution-tracing|Contribution tracing]]).
 - Lost: the screen's per-storm map of expected reports. The tracing gives exposed buildings per storm instead.
 
 ## 2. Smart valves (GRO-17): they add little on top of passive roofs
