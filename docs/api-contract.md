@@ -228,7 +228,7 @@ Response:
 - `actions.valves`: `hold` = closed, `release_slowly` = throttled, `empty` = open; `changed_now` lists up to 20 roofs whose valve changed in this step, largest first. `inlets_to_clear_first`: pipes that still have room while their street inlets are full. `buildings_to_warn.list`: up to 20, new ones first; `reason` is `sewer`, `surface` or `sewer and surface`.
 - `contributing_roofs`: up to 20 roofs that load the pipes over capacity most in this step, after the stores (x, y in EPSG:2952).
 - `impact`: worst step of the scenario for each number; `held_m3` is the most water of this storm held at one step (roofs and street storage).
-- `GET /replay/options` → storms, scenarios, starts, `areas_with_stored_replays`, the release model in use.
+- `GET /replay/options` → storms, scenarios, starts, `areas_with_stored_replays`, the release model in use. Stored today: `da036` (Briar Hill-Belgravia) and `da272` (Wychwood).
 - `GET /replay/impact?area=da036&storm=2024-07-16` → the before/after table: `scenarios.wet|dry.<scenario>` = the `impact` object of each scenario, plus the placed street measures. 404 when `python -m live_triage.precompute` has not run for the area.
 - Errors: 400 with a message for an unknown area, storm, scenario or start.
 

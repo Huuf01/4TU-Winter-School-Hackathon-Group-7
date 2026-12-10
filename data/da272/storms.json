@@ -1,0 +1,742 @@
+{
+ "crs": "EPSG:2952",
+ "presets": [
+  {
+   "id": "hist-2013-07-08",
+   "name": "8 July 2013 storm (gauge totals)",
+   "type": "historical",
+   "source": "Open Data Toronto, rain-gauge-locations-and-water-collected (July 8, 2013)",
+   "fields": "Volume = amount of rain collected (unit not stated in readme; values read as mm); Return = return-period class as given",
+   "gauges": [
+    {
+     "gauge_id": "RG-012",
+     "x": 298228.6,
+     "y": 4844358.0,
+     "total_mm": 87.0,
+     "return_period_class": "50 - 100 yr storm"
+    },
+    {
+     "gauge_id": "RG-021",
+     "x": 300882.9,
+     "y": 4846134.8,
+     "total_mm": 56.0,
+     "return_period_class": "5 - 10 yr storm"
+    },
+    {
+     "gauge_id": "RG-024",
+     "x": 303708.0,
+     "y": 4842277.1,
+     "total_mm": 96.0,
+     "return_period_class": "greater than 100 yr storm"
+    },
+    {
+     "gauge_id": "RG-013",
+     "x": 299041.3,
+     "y": 4839470.7,
+     "total_mm": 138.0,
+     "return_period_class": "greater than 100 yr storm"
+    },
+    {
+     "gauge_id": "RG-014",
+     "x": 301438.2,
+     "y": 4838186.9,
+     "total_mm": 121.0,
+     "return_period_class": "greater than 100 yr storm"
+    },
+    {
+     "gauge_id": "RG-017",
+     "x": 305907.4,
+     "y": 4837065.5,
+     "total_mm": 72.0,
+     "return_period_class": "25 - 50 yr storm"
+    },
+    {
+     "gauge_id": "RG-019",
+     "x": 303284.5,
+     "y": 4847283.7,
+     "total_mm": 54.0,
+     "return_period_class": "5 - 10 yr storm"
+    },
+    {
+     "gauge_id": "RG-015",
+     "x": 302417.7,
+     "y": 4833134.4,
+     "total_mm": 84.0,
+     "return_period_class": "50 - 100 yr storm"
+    },
+    {
+     "gauge_id": "RG-016",
+     "x": 303036.9,
+     "y": 4830296.9,
+     "total_mm": 38.0,
+     "return_period_class": "2 - 5 yr storm"
+    },
+    {
+     "gauge_id": "RG-002",
+     "x": 308887.1,
+     "y": 4834736.3,
+     "total_mm": 57.0,
+     "return_period_class": "10 - 25 yr storm"
+    },
+    {
+     "gauge_id": "RG-003",
+     "x": 311087.5,
+     "y": 4835347.9,
+     "total_mm": 87.0,
+     "return_period_class": "greater than 100 yr storm"
+    },
+    {
+     "gauge_id": "RG-006",
+     "x": 314526.5,
+     "y": 4835924.9,
+     "total_mm": 92.0,
+     "return_period_class": "greater than 100 yr storm"
+    },
+    {
+     "gauge_id": "RG-004",
+     "x": 312729.3,
+     "y": 4838317.2,
+     "total_mm": 85.0,
+     "return_period_class": "greater than 100 yr storm"
+    },
+    {
+     "gauge_id": "RG-023",
+     "x": 319953.7,
+     "y": 4842738.7,
+     "total_mm": 50.0,
+     "return_period_class": "5 - 10 yr storm"
+    },
+    {
+     "gauge_id": "RG-025",
+     "x": 307611.4,
+     "y": 4843597.0,
+     "total_mm": 72.0,
+     "return_period_class": "25 - 50 yr storm"
+    },
+    {
+     "gauge_id": "RG-027",
+     "x": 312177.1,
+     "y": 4848299.5,
+     "total_mm": 52.0,
+     "return_period_class": "5 - 10 yr storm"
+    },
+    {
+     "gauge_id": "RG-028",
+     "x": 315158.8,
+     "y": 4851074.1,
+     "total_mm": 32.0,
+     "return_period_class": "Under 2 yr storm"
+    },
+    {
+     "gauge_id": "RG-022",
+     "x": 315664.7,
+     "y": 4847694.5,
+     "total_mm": 50.0,
+     "return_period_class": "10 - 25 yr storm"
+    },
+    {
+     "gauge_id": "RG-018",
+     "x": 317493.9,
+     "y": 4840421.6,
+     "total_mm": 65.0,
+     "return_period_class": "10 - 25 yr storm"
+    },
+    {
+     "gauge_id": "RG-007",
+     "x": 318416.8,
+     "y": 4837308.2,
+     "total_mm": 52.0,
+     "return_period_class": "5 - 10 yr storm"
+    },
+    {
+     "gauge_id": "RG-020",
+     "x": 307202.3,
+     "y": 4847766.4,
+     "total_mm": 68.0,
+     "return_period_class": "5 - 10 yr storm"
+    },
+    {
+     "gauge_id": "RG-001",
+     "x": 306633.7,
+     "y": 4833762.7,
+     "total_mm": 57.0,
+     "return_period_class": "10 - 25 yr storm"
+    },
+    {
+     "gauge_id": "RG-034",
+     "x": 323102.6,
+     "y": 4847587.6,
+     "total_mm": 10.0,
+     "return_period_class": "Under 2 yr storm"
+    },
+    {
+     "gauge_id": "RG-035",
+     "x": 329328.9,
+     "y": 4850356.5,
+     "total_mm": 10.0,
+     "return_period_class": "Under 2 yr storm"
+    },
+    {
+     "gauge_id": "RG-031",
+     "x": 320482.7,
+     "y": 4852472.5,
+     "total_mm": 11.0,
+     "return_period_class": "Under 2 yr storm"
+    },
+    {
+     "gauge_id": "RG-033",
+     "x": 324327.6,
+     "y": 4853184.1,
+     "total_mm": 9.0,
+     "return_period_class": "Under 2 yr storm"
+    },
+    {
+     "gauge_id": "RG-038",
+     "x": 333119.1,
+     "y": 4848657.8,
+     "total_mm": 8.0,
+     "return_period_class": "Under 2 yr storm"
+    },
+    {
+     "gauge_id": "RG-036",
+     "x": 319325.0,
+     "y": 4835433.9,
+     "total_mm": 44.0,
+     "return_period_class": "2 - 5 yr storm"
+    },
+    {
+     "gauge_id": "RG-037",
+     "x": 316226.5,
+     "y": 4843814.7,
+     "total_mm": 48.0,
+     "return_period_class": "2 - 5 yr storm"
+    },
+    {
+     "gauge_id": "RG-039",
+     "x": 313659.7,
+     "y": 4841175.4,
+     "total_mm": 78.0,
+     "return_period_class": "25 - 50 yr storm"
+    },
+    {
+     "gauge_id": "RG-040",
+     "x": 322217.8,
+     "y": 4839408.0,
+     "total_mm": 42.0,
+     "return_period_class": "2 - 5 yr storm"
+    },
+    {
+     "gauge_id": "RG-041",
+     "x": 329689.2,
+     "y": 4847067.5,
+     "total_mm": 7.0,
+     "return_period_class": "Under 2 yr storm"
+    },
+    {
+     "gauge_id": "RG-042",
+     "x": 324953.7,
+     "y": 4845066.0,
+     "total_mm": 11.0,
+     "return_period_class": "Under 2 yr storm"
+    },
+    {
+     "gauge_id": "RG-044",
+     "x": 312308.7,
+     "y": 4845400.6,
+     "total_mm": 61.0,
+     "return_period_class": "10 - 25 yr storm"
+    },
+    {
+     "gauge_id": "RG-030",
+     "x": 319850.8,
+     "y": 4847524.7,
+     "total_mm": 19.0,
+     "return_period_class": "Under 2 yr storm"
+    }
+   ],
+   "nearest_gauge_to_area": {
+    "gauge_id": "RG-003",
+    "distance_m": 2221,
+    "total_mm": 87.0
+   }
+  },
+  {
+   "id": "hist-2024-07-16",
+   "name": "16 July 2024 storm (5-min gauges)",
+   "type": "historical",
+   "source": "Open Data Toronto, rain-gauge-locations-and-precipitation, precipitation-data-2024.csv",
+   "window": "2024-07-15 12:00 to 2024-07-17 12:00, gauge time stamps (time zone not stated in readme)",
+   "gauges": [
+    {
+     "gauge_id": "RG_001",
+     "x": 306566.0,
+     "y": 4834192.4,
+     "total_mm": 98.3,
+     "peak_5min_mm": 7.22,
+     "peak_60min_mm": 31.1,
+     "missing_5min_steps": 39
+    },
+    {
+     "gauge_id": "RG_002",
+     "x": 309348.6,
+     "y": 4834584.3,
+     "total_mm": 103.6,
+     "peak_5min_mm": 7.81,
+     "peak_60min_mm": 40.9,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_003",
+     "x": 312455.3,
+     "y": 4835189.2,
+     "total_mm": 105.6,
+     "peak_5min_mm": 7.13,
+     "peak_60min_mm": 45.1,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_004",
+     "x": 312634.8,
+     "y": 4837603.2,
+     "total_mm": 108.7,
+     "peak_5min_mm": 6.82,
+     "peak_60min_mm": 49.1,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_006",
+     "x": 314873.7,
+     "y": 4835708.9,
+     "total_mm": 113.8,
+     "peak_5min_mm": 9.12,
+     "peak_60min_mm": 42.7,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_007",
+     "x": 318415.5,
+     "y": 4837432.1,
+     "total_mm": 97.0,
+     "peak_5min_mm": 7.01,
+     "peak_60min_mm": 40.2,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_012",
+     "x": 298224.5,
+     "y": 4844364.6,
+     "total_mm": 63.3,
+     "peak_5min_mm": 4.5,
+     "peak_60min_mm": 40.2,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_013",
+     "x": 299001.5,
+     "y": 4839442.4,
+     "total_mm": 94.1,
+     "peak_5min_mm": 9.83,
+     "peak_60min_mm": 31.7,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_014",
+     "x": 301456.5,
+     "y": 4838164.6,
+     "total_mm": 95.8,
+     "peak_5min_mm": 11.52,
+     "peak_60min_mm": 37.0,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_015",
+     "x": 302518.9,
+     "y": 4833124.3,
+     "total_mm": 79.3,
+     "peak_5min_mm": 8.88,
+     "peak_60min_mm": 26.4,
+     "missing_5min_steps": 21
+    },
+    {
+     "gauge_id": "RG_016",
+     "x": 303156.2,
+     "y": 4829798.0,
+     "total_mm": 96.3,
+     "peak_5min_mm": 9.27,
+     "peak_60min_mm": 29.9,
+     "missing_5min_steps": 2
+    },
+    {
+     "gauge_id": "RG_017",
+     "x": 307538.6,
+     "y": 4839710.8,
+     "total_mm": 82.6,
+     "peak_5min_mm": 8.91,
+     "peak_60min_mm": 31.7,
+     "missing_5min_steps": 2
+    },
+    {
+     "gauge_id": "RG_018",
+     "x": 317431.1,
+     "y": 4840364.6,
+     "total_mm": 103.2,
+     "peak_5min_mm": 6.83,
+     "peak_60min_mm": 38.9,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_019",
+     "x": 303283.6,
+     "y": 4847251.2,
+     "total_mm": 52.3,
+     "peak_5min_mm": 3.63,
+     "peak_60min_mm": 31.5,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_020",
+     "x": 307086.2,
+     "y": 4847764.8,
+     "total_mm": 49.0,
+     "peak_5min_mm": 5.81,
+     "peak_60min_mm": 35.5,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_021",
+     "x": 300865.7,
+     "y": 4846077.8,
+     "total_mm": 58.4,
+     "peak_5min_mm": 3.84,
+     "peak_60min_mm": 37.4,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_022",
+     "x": 315654.8,
+     "y": 4847686.3,
+     "total_mm": 98.0,
+     "peak_5min_mm": 7.3,
+     "peak_60min_mm": 43.1,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_023",
+     "x": 319798.4,
+     "y": 4842680.2,
+     "total_mm": 81.9,
+     "peak_5min_mm": 6.16,
+     "peak_60min_mm": 31.2,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_024",
+     "x": 303687.7,
+     "y": 4842270.4,
+     "total_mm": 79.8,
+     "peak_5min_mm": 8.36,
+     "peak_60min_mm": 25.9,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_025",
+     "x": 307562.1,
+     "y": 4843616.5,
+     "total_mm": 75.2,
+     "peak_5min_mm": 7.49,
+     "peak_60min_mm": 31.3,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_027",
+     "x": 312173.4,
+     "y": 4848278.6,
+     "total_mm": 0.0,
+     "peak_5min_mm": 0.0,
+     "peak_60min_mm": 0.0,
+     "missing_5min_steps": 570
+    },
+    {
+     "gauge_id": "RG_028",
+     "x": 315151.8,
+     "y": 4851132.6,
+     "total_mm": 56.0,
+     "peak_5min_mm": 6.56,
+     "peak_60min_mm": 34.7,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_031",
+     "x": 320444.3,
+     "y": 4852502.7,
+     "total_mm": 62.8,
+     "peak_5min_mm": 6.91,
+     "peak_60min_mm": 34.8,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_033",
+     "x": 324327.5,
+     "y": 4853192.2,
+     "total_mm": 88.6,
+     "peak_5min_mm": 7.25,
+     "peak_60min_mm": 50.2,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_034",
+     "x": 323120.1,
+     "y": 4847777.4,
+     "total_mm": 82.0,
+     "peak_5min_mm": 6.28,
+     "peak_60min_mm": 27.8,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_035",
+     "x": 329399.5,
+     "y": 4850468.7,
+     "total_mm": 68.6,
+     "peak_5min_mm": 5.31,
+     "peak_60min_mm": 21.0,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_036",
+     "x": 319307.8,
+     "y": 4835428.4,
+     "total_mm": 85.5,
+     "peak_5min_mm": 7.48,
+     "peak_60min_mm": 26.8,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_037",
+     "x": 316209.8,
+     "y": 4843800.3,
+     "total_mm": 83.6,
+     "peak_5min_mm": 6.79,
+     "peak_60min_mm": 40.1,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_038",
+     "x": 333102.7,
+     "y": 4848676.2,
+     "total_mm": 55.4,
+     "peak_5min_mm": 6.02,
+     "peak_60min_mm": 22.3,
+     "missing_5min_steps": 4
+    },
+    {
+     "gauge_id": "RG_039",
+     "x": 312478.0,
+     "y": 4840689.4,
+     "total_mm": 97.8,
+     "peak_5min_mm": 5.73,
+     "peak_60min_mm": 40.4,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_040",
+     "x": 322174.9,
+     "y": 4839460.2,
+     "total_mm": 94.3,
+     "peak_5min_mm": 7.35,
+     "peak_60min_mm": 28.4,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_041",
+     "x": 330786.2,
+     "y": 4847721.6,
+     "total_mm": 55.5,
+     "peak_5min_mm": 3.76,
+     "peak_60min_mm": 19.6,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_042",
+     "x": 324016.4,
+     "y": 4843695.1,
+     "total_mm": 96.4,
+     "peak_5min_mm": 8.07,
+     "peak_60min_mm": 30.5,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_044",
+     "x": 312296.3,
+     "y": 4845386.5,
+     "total_mm": 94.9,
+     "peak_5min_mm": 8.01,
+     "peak_60min_mm": 32.2,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_045",
+     "x": 308975.8,
+     "y": 4839055.9,
+     "total_mm": 90.0,
+     "peak_5min_mm": 8.46,
+     "peak_60min_mm": 36.1,
+     "missing_5min_steps": 46
+    },
+    {
+     "gauge_id": "RG_046",
+     "x": 299113.3,
+     "y": 4841981.3,
+     "total_mm": 75.4,
+     "peak_5min_mm": 7.03,
+     "peak_60min_mm": 36.8,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_047",
+     "x": 308321.2,
+     "y": 4840973.1,
+     "total_mm": 98.5,
+     "peak_5min_mm": 11.72,
+     "peak_60min_mm": 34.7,
+     "missing_5min_steps": 15
+    },
+    {
+     "gauge_id": "RG_048",
+     "x": 299580.3,
+     "y": 4833657.6,
+     "total_mm": 113.2,
+     "peak_5min_mm": 11.05,
+     "peak_60min_mm": 36.7,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_049",
+     "x": 305516.2,
+     "y": 4836021.3,
+     "total_mm": 102.0,
+     "peak_5min_mm": 8.0,
+     "peak_60min_mm": 33.6,
+     "missing_5min_steps": 13
+    },
+    {
+     "gauge_id": "RG_051",
+     "x": 311054.7,
+     "y": 4850071.3,
+     "total_mm": 48.7,
+     "peak_5min_mm": 3.65,
+     "peak_60min_mm": 25.5,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_052",
+     "x": 297940.8,
+     "y": 4834496.7,
+     "total_mm": 115.1,
+     "peak_5min_mm": 11.56,
+     "peak_60min_mm": 40.8,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_054",
+     "x": 303784.0,
+     "y": 4840070.0,
+     "total_mm": 99.3,
+     "peak_5min_mm": 10.47,
+     "peak_60min_mm": 33.8,
+     "missing_5min_steps": 5
+    },
+    {
+     "gauge_id": "RG_055",
+     "x": 309364.9,
+     "y": 4843213.3,
+     "total_mm": 87.6,
+     "peak_5min_mm": 10.17,
+     "peak_60min_mm": 27.4,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_056",
+     "x": 303626.0,
+     "y": 4845112.0,
+     "total_mm": 60.3,
+     "peak_5min_mm": 4.02,
+     "peak_60min_mm": 26.4,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_057",
+     "x": 313094.5,
+     "y": 4832888.0,
+     "total_mm": 122.5,
+     "peak_5min_mm": 6.59,
+     "peak_60min_mm": 49.2,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_058",
+     "x": 317908.2,
+     "y": 4849695.9,
+     "total_mm": 97.8,
+     "peak_5min_mm": 6.22,
+     "peak_60min_mm": 46.4,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_059",
+     "x": 321023.8,
+     "y": 4837126.3,
+     "total_mm": 94.0,
+     "peak_5min_mm": 6.12,
+     "peak_60min_mm": 26.3,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_060",
+     "x": 327630.7,
+     "y": 4852086.7,
+     "total_mm": 77.3,
+     "peak_5min_mm": 4.38,
+     "peak_60min_mm": 25.2,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_061",
+     "x": 327609.0,
+     "y": 4844498.9,
+     "total_mm": 67.7,
+     "peak_5min_mm": 5.41,
+     "peak_60min_mm": 24.9,
+     "missing_5min_steps": 0
+    },
+    {
+     "gauge_id": "RG_062",
+     "x": 306503.2,
+     "y": 4837631.1,
+     "total_mm": 78.0,
+     "peak_5min_mm": 8.5,
+     "peak_60min_mm": 28.5,
+     "missing_5min_steps": 0
+    }
+   ],
+   "nearest_gauge_to_area": {
+    "gauge_id": "RG_045",
+    "distance_m": 2077,
+    "total_mm": 90.0
+   }
+  },
+  {
+   "id": "synthetic",
+   "type": "synthetic",
+   "parameters": [
+    "total_mm",
+    "duration_h",
+    "hyetograph",
+    "cell_centre_xy",
+    "cell_radius_m",
+    "track_azimuth_deg",
+    "track_speed_kmh"
+   ],
+   "note": "No design-storm values set here: a return-period preset needs a cited IDF source first."
+  }
+ ]
+}

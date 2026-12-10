@@ -148,14 +148,16 @@ def from_store(store: str, areas: list[str], storm: str, names: dict | None = No
             kinds[x["type"].replace("_", " ")] = kinds.get(x["type"].replace("_", " "), 0) + 1
         n_roofs = sum(rep["smart"]["steps"][0]["roofs"]["valves"].values())
         placeholder = " The smart-valve rule is a placeholder." if rep["smart"].get("release_model_is_placeholder") else ""
-        name = f"{names.get(a, a)} ({imp['buildings_in_area']:,} buildings)"
+        short, _, extra = names.get(a, a).partition("|")  # "Name|extra note for the row"
+        name = f"{short} ({imp['buildings_in_area']:,} buildings)"
         caveat = (f"Replay of recorded rain in 5-minute steps (City of Toronto rain gauges, {rep['none']['rain_total_mm']:.1f} mm at the area), not live data. "
                   "Forecast = recorded rain of the next hour (a perfect forecast).\n"
                   "Model estimates, not observations: static flood engine and sewer tracing without hydraulics.{pct}\n"
                   f"Roofs: blue-green stores (83 mm) on the {n_roofs:,} roofs of 200 m² or more; start state from the recorded rain of the days before.{placeholder}\n"
                   f"Street measures: {', '.join(f'{v} x {k}' for k, v in kinds.items())}, chosen by the engine; the water relief sewers carry away is not counted as held back.")
         sc = [{"label": lab.format(n=n_st), **{k: imp["scenarios"][start][key][k] for k in ("critical_high", "people_displaced", "exposed_peak", "held_m3")}} for key, lab, _ in LABELS]
-        rows.append({"name": name, "note": f"{n_roofs:,} roofs of 200 m² or more · {n_st} street measures", "scenarios": sc, "caveat": caveat})
+        rows.append({"name": short, "note": " · ".join(x for x in (extra, f"{imp['buildings_in_area']:,} buildings", f"{rep['none']['rain_total_mm']:.1f} mm of rain", f"{n_roofs:,} roofs of 200 m² or more") if x),
+                     "full": name, "placeholder": placeholder, "scenarios": sc, "caveat": caveat})
         tl = {"title": f"{storm}: storm replayed in 5-minute steps for {name}", "caveat": caveat.format(pct=""),
               "t": [x["t"] for x in rep["none"]["steps"]], "rain_mm": [x["rain_mm"] for x in rep["none"]["steps"]],
               "series": [{"label": lab.format(n=n_st), "at_risk_now": [x["at_risk_now"] for x in rep[key]["steps"]]} for key, _, lab in LABELS]}
@@ -163,13 +165,15 @@ def from_store(store: str, areas: list[str], storm: str, names: dict | None = No
         draw_timeline(tl, out[-1])
     pct = " Percentages: change against no measures."
     if len(rows) == 1:
-        d = {"title": f"{storm}: storm replayed for {rows[0]['name']}", "caveat": rows[0]["caveat"].format(pct=pct), "scenarios": rows[0]["scenarios"]}
+        d = {"title": f"{storm}: storm replayed for {rows[0]['full']}", "caveat": rows[0]["caveat"].format(pct=pct), "scenarios": rows[0]["scenarios"]}
         out.append(str(store / areas[0] / f"impact_{storm}.png"))
         draw(d, out[-1])
     else:
-        cav = rows[0]["caveat"].format(pct=pct).split("\n")
         d = {"title": f"{storm}: storm replayed for {len(rows)} drainage areas, four scenarios of measures",
-             "caveat": "\n".join(cav[:2] + ["Roofs: blue-green stores (83 mm) on every roof of 200 m² or more; start state from the recorded rain of the days before. Street measures chosen by the engine."]),
+             "caveat": ("Replay of recorded rain in 5-minute steps (City of Toronto rain gauges), not live data. Forecast = recorded rain of the next hour (a perfect forecast).\n"
+                        "Model estimates, not observations: static flood engine and sewer tracing without hydraulics." + pct + "\n"
+                        "Roofs: blue-green stores (83 mm) on every roof of 200 m² or more; start state from the recorded rain of the days before." + rows[0]["placeholder"] + "\n"
+                        "Street measures: 10 per area, chosen by the engine (mostly relief sewers); the water relief sewers carry away is not counted as held back."),
              "areas": rows}
         out.append(str(store / f"impact_{storm}_{'_'.join(areas)}.png"))
         draw_areas(d, out[-1])

@@ -1,0 +1,106 @@
+{
+ "area": "da272",
+ "name": "Wychwood (drainage area DA272)",
+ "lonlat_bbox": [
+  -79.44841992622656,
+  43.666372313515296,
+  -79.41714461102855,
+  43.68651688328494
+ ],
+ "crs": "EPSG:2952",
+ "bbox": [
+  308955.0,
+  4836270.0,
+  311485.0,
+  4838515.0
+ ],
+ "cell_size_m": 5.0,
+ "vertical_datum": "CGVD2013 (TIN/DEM); building ground and roof elevations taken from the DEM; 3D Massing SURF_ELEV kept as massing_surf_elev_m (datum not stated)",
+ "created": "2026-12-10T08:47:40",
+ "runtime_s": 17.4,
+ "files": {
+  "dem_5m.tif": "5 m DEM from the city TIN (linear on triangles), float32, m",
+  "impervious_fraction_5m.tif": "share of building/road/other-paved per 5 m cell (Land Cover 2018)",
+  "buildings.gpkg": "3D Massing 2025 footprints with heights, storeys (estimate), use (zoning proxy), green-roof flag",
+  "green_roof_permits.gpkg": "green-roof permits located by address interpolation, with matched bldg_id",
+  "streets.gpkg": "street centrelines",
+  "parks.gpkg": "green spaces / parks",
+  "sewers.gpkg": "gravity sewer mains with diameter, inverts, slope, flow type",
+  "storms.json": "historical storm presets (gauges) and the synthetic storm parameter list",
+  "citymodel.city.json": "CityJSON 2.0 (CityGML 3.0 model): LoD1.2 buildings, TIN relief, roads, parks, sewer pipes",
+  "web/buildings_4326.geojson": "derived copy in EPSG:4326 for MapLibre (not part of the one-CRS check)",
+  "web/streets_4326.geojson": "derived copy in EPSG:4326 for the viewer's offline basemap",
+  "web/parks_4326.geojson": "derived copy in EPSG:4326 for the viewer's offline basemap",
+  "web/sewers_4326.geojson": "derived copy in EPSG:4326 for the viewer's offline basemap"
+ },
+ "summary": {
+  "dem": {
+   "shape": [
+    449,
+    506
+   ],
+   "cells_filled_nearest": 0,
+   "min": 112.39749908447266,
+   "max": 166.6787872314453
+  },
+  "buildings": {
+   "count": 9933,
+   "existing_green_roof": 24,
+   "green_roof_permits_located_in_area": 28,
+   "green_roof_permits_matched_to_building": 28,
+   "massing_ground_minus_dem_m_median": 0.56,
+   "massing_ground_minus_dem_m_p05_p95": [
+    0.02,
+    1.1
+   ],
+   "building_use_counts": {
+    "residential": 8911,
+    "unknown": 657,
+    "mixed_residential_commercial": 224,
+    "employment_industrial": 108,
+    "utility_transportation": 26,
+    "open_space": 7
+   }
+  },
+  "impervious": {
+   "mean_fraction": 0.678,
+   "pixels_1m_without_class": 0,
+   "classes_counted": {
+    "5": "building",
+    "6": "road",
+    "7": "other"
+   }
+  },
+  "streets": 1420,
+  "parks": 34,
+  "sewers": {
+   "count": 2679,
+   "flow_type": {
+    "Combined": 1450,
+    "Storm": 1073,
+    "SAN": 119,
+    "SCSO": 28,
+    "CSO": 9
+   },
+   "with_both_inverts": 2541
+  },
+  "cityjson": {
+   "city_objects": 14047,
+   "vertices": 246034,
+   "buildings_skipped_no_height": 20,
+   "tin_triangles": 12425
+  },
+  "web_layers": {
+   "streets": 1420,
+   "parks": 34,
+   "sewers": 2679
+  }
+ },
+ "drainage_area": {
+  "area_id": "DA272",
+  "name": "Wychwood",
+  "outline": "drainage_area.gpkg",
+  "outline_web": "web/drainage_area_4326.geojson",
+  "note": "The bundle is the bounding box of the main parts of the drainage area; the outline marks the area inside it."
+ }
+}

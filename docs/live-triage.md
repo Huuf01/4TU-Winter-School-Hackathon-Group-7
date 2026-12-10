@@ -17,10 +17,19 @@ Answers, **step by step during a storm**: which buildings are at risk now, whose
 | Smart roofs (placeholder rule) | 425 | 4,134 | 206.3 | 1,123 | 11,494 m³ |
 | Smart roofs + 10 street measures | 378 | 3,845 | 192.1 | 1,062 | 11,553 m³ |
 
-- **Roofs help the sewers more than the surface here:** sewer backup falls by 23 %, buildings in tier Critical or High by 4 %. The street measures add the larger step on the surface (to −14 %). In the area profile roofs give 33 % of the sewer load and are not the leading source ([[drainage-areas|Drainage areas]]).
+- **Second area, Wychwood (DA272, 3,892 buildings, 77.2 mm):** roofs are the leading source of the sewer load there (39 %, [[drainage-areas|Drainage areas]]); in DA036 they are not (33 %). Same storm, same rules:
+
+| Scenario | Buildings Critical + High | People displaced (estimate) | Buildings exposed to sewer backup (weighted) | Buildings at risk now, worst step | Water held back |
+|---|---|---|---|---|---|
+| No measures | 363 | 3,525 | 163.5 | 1,007 | 13 m³ |
+| Passive roofs | 345 | 3,277 | 114.1 | 776 | 12,217 m³ |
+| Smart roofs (placeholder rule) | 343 | 3,198 | 112.3 | 775 | 13,327 m³ |
+| Smart roofs + 10 street measures | 287 | 2,555 | 110.9 | 723 | 13,327 m³ |
+
+- **Roofs help the sewers more than the surface, in both areas.** Sewer backup falls by 23 % in DA036 and by 31 % in Wychwood; buildings in tier Critical or High fall by 4 % and 6 %. The street measures add the larger step on the surface (to −14 % and −21 %) and almost nothing against sewer backup in Wychwood.
 - **Passive and smart roofs are almost equal in this storm.** A blue-green store (83 mm) that is empty at the start can hold nearly the whole storm, and the stores were empty in both cases: the 19.5 mm of the afternoon before had drained by the morning. A dry start gives the same numbers. The smart valve matters when storms follow each other within the drain time; this storm does not test that.
 - **The smart-valve rule is a placeholder** until GRO-17 delivers the release model (`src/live_triage/release.py`).
-- Figures: `data/live_triage/da036/impact_2024-07-16.png`, `timeline_2024-07-16.png`.
+- Figures: `data/live_triage/impact_2024-07-16_da036_da272.png` (both areas), `data/live_triage/<area>/impact_2024-07-16.png` (DA036), `timeline_2024-07-16.png` (each area).
 
 ## Method per 5-minute step (`replay.py`)
 
@@ -35,9 +44,9 @@ The engine and the tracing are imported and not changed. `flood_engine/api.py` i
 
 ## Roofs and street measures in the scenarios
 
-- **Roof programme (`roofs.programme`, kind `large_roofs`):** a blue-green store on every roof inside the drainage area that the engine's roof rules allow one on (footprint of 200 m² or more, `flood_engine/triage.py`). DA036: 250 roofs, 170,387 m². Existing green roofs stay as they are. Kind `all_eligible` adds a green roof or a cistern on every other eligible roof; it is an upper bound and not used in the scenarios.
+- **Roof programme (`roofs.programme`, kind `large_roofs`):** a blue-green store on every roof inside the drainage area that the engine's roof rules allow one on (footprint of 200 m² or more, `flood_engine/triage.py`). DA036: 250 roofs, 170,387 m²; Wychwood: 368 roofs. Existing green roofs stay as they are. Kind `all_eligible` adds a green roof or a cistern on every other eligible roof; it is an upper bound and not used in the scenarios.
 - **Start state.** Wet start (default): the stores as the recorded rain of 8 to 15 July leaves them. Dry start: all stores empty.
-- **Street measures (`street.py`):** ten measures, added one at a time: the candidate that lowers the flood depth at the buildings of the area most per dollar of its planning cost. Candidates: every street as a green infiltration corridor, every storm or combined pipe as an underground tank and as a relief sewer (engine defaults and costs, [[flood-engine|Flood engine]]). DA036: 9 relief sewers and 1 corridor, 3.1 million CAD by the engine's planning costs. The choice is made once for the whole storm.
+- **Street measures (`street.py`):** ten measures, added one at a time: the candidate that lowers the flood depth at the buildings of the area most per dollar of its planning cost. Candidates: every street as a green infiltration corridor, every storm or combined pipe as an underground tank and as a relief sewer (engine defaults and costs, [[flood-engine|Flood engine]]). DA036: 9 relief sewers and 1 corridor, 3.1 million CAD by the engine's planning costs; Wychwood: 10 relief sewers, 2.3 million CAD. The choice is made once for the whole storm.
 
 ## The interface to the release model (GRO-17)
 
@@ -70,9 +79,10 @@ Placeholder rule: valve closed while it rains or rain is forecast for the next h
 
 ## Run times and files
 
-- One scenario of the 5-hour storm (60 steps) for DA036: 21 to 30 s on a 24-core Linux machine, most of it 60 engine runs. The choice of street measures: 83 s with 16 processes. This is why the API serves stored replays.
+- One scenario of the 5-hour storm (60 steps): 21 to 30 s per area on a 24-core Linux machine, most of it 60 engine runs. The choice of street measures: 83 s (DA036) and about 3 minutes (Wychwood) with 16 processes. This is why the API serves stored replays.
 - `python -m live_triage.precompute --area da036` (from `src/`) writes to `data/live_triage/da036/`: `street_<storm>.json`, `replay_<scenario>_<start>_<storm>.json`, `impact_<storm>.json`. The repository holds the wet-start replays; a dry-start request is computed on the first call.
-- `python src/live_triage/figure.py --store data/live_triage 2024-07-16 "da036=Briar Hill-Belgravia, DA036"` draws the two figures from these files (needs matplotlib only).
+- `python src/live_triage/figure.py --store data/live_triage 2024-07-16 "da036=Briar Hill-Belgravia, DA036|note for the row" "da272=Wychwood, DA272|note"` draws the figures from these files (needs matplotlib only): one timeline per area and the impact figure (one row per area).
+- The area bundle `data/da272/` was built with `python -m drainage_areas.package --area-id DA272` ([[drainage-areas|Drainage areas]]), as the bundles of GRO-14.
 - Tests: `pytest tests/live_triage` (13 tests, 15 s; they use the DA036 bundle).
 
 ## Limits
@@ -83,5 +93,6 @@ Placeholder rule: valve closed while it rains or rain is forecast for the next h
 - The time zone of the gauge time stamps is not stated by the City.
 - The sewer indicator differs from `trace.run` for the same hour (266 against 179 exposed buildings in DA036 without measures): the replay counts the runoff generated in the last 60 minutes on wet ground, `trace.run` scales the storm's runoff by the share of rain in the wettest hour.
 - A relief sewer raises the capacity of the relieved pipe in the sewer load; the flow further downstream is not reduced.
-- One storm, one area so far. The storm does not test the smart valve (see above).
+- One storm, two areas. The storm does not test the smart valve (see above).
+- Wychwood: the nearest rain gauge is 2.1 km from the centre of the bundle box.
 - The roof programme, the number of street measures and the drying rate are proposals (table above).
