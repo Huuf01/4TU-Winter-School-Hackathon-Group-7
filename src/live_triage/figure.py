@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import sys
 
-PANELS = (("critical_high", "Buildings in tier\nCritical or High", "flood engine, end of storm"),
+PANELS = (("critical_high", "Buildings in tier\nCritical or High", "flood engine, worst step"),
           ("people_displaced", "People displaced\n(estimate)", "flood engine, 0.3 m or more at the building"),
           ("exposed_peak", "Buildings exposed\nto sewer backup", "sewer tracing, worst hour, weighted"),
-          ("held_m3", "Water held back\n(m³)", "roofs and street storage, end of storm"))
+          ("held_m3", "Water held back\n(m³)", "roofs and street storage, most at one step"))
+LINES = ("#8c8c8c", "#9ec5f4", "#257de0", "#0b3a75")  # reference grey, then one hue light to dark: steps of one programme
 BASE, HUE, INK, INK2, GRID = "#8c8c8c", "#257de0", "#191919", "#666666", "#e6e6e6"
 
 
@@ -88,6 +89,47 @@ def draw_areas(data: dict, out: str, dpi: int = 200):
     plt.close(fig)
 
 
+def draw_timeline(data: dict, out: str, dpi: int = 200):
+    """The replay over time: rain per step on top, buildings at risk now per scenario below.
+    data: {"title", "caveat", "t": [iso...], "rain_mm": [...], "series": [{"label", "at_risk_now": [...]}, ...]}."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.dates as mdates
+    import matplotlib.pyplot as plt
+    import numpy as np
+    t = np.array(data["t"], dtype="datetime64[m]").astype("O")
+    fig, (a0, a1) = plt.subplots(2, 1, figsize=(13.3, 6.6), sharex=True, gridspec_kw={"height_ratios": [1, 2.6]})
+    a0.bar(t, data["rain_mm"], width=4.2 / (24 * 60), color=BASE, align="edge", zorder=3)
+    a0.set_title("Rain at the area (mm per 5 minutes)", fontsize=11, color=INK, loc="left", fontweight="bold")
+    ser = data["series"]
+    ends = []
+    for s_, c in zip(ser, LINES):
+        a1.plot(t, s_["at_risk_now"], color=c, linewidth=2.2, zorder=3)
+        k = int(np.argmax(s_["at_risk_now"]))
+        ends.append((s_["at_risk_now"][k], s_["label"], c, t[k]))
+    a1.set_title("Buildings at risk now (on a sewer over capacity, or surface tier Critical or High)", fontsize=11, color=INK, loc="left", fontweight="bold")
+    top = max(e[0] for e in ends)
+    for i, (v, lab, c, tk) in enumerate(ends):  # legend as a list beside the lines, in the order of the peaks
+        y = top * (0.97 - 0.085 * i)
+        a1.plot([0.012, 0.035], [y / (top * 1.08)] * 2, color=c, linewidth=2.2, transform=a1.transAxes, zorder=4)
+        a1.text(0.042, y / (top * 1.08), f"{lab}: {v:,.0f} at the worst step", transform=a1.transAxes, fontsize=10, color=INK, va="center")
+    a1.set_ylim(0, top * 1.08)
+    for ax in (a0, a1):
+        ax.yaxis.grid(True, color=GRID, linewidth=0.8, zorder=0)
+        ax.tick_params(axis="y", labelsize=9, colors=INK2, length=0)
+        ax.tick_params(axis="x", labelsize=9.5, colors=INK, length=0)
+        for s_ in ("top", "right", "left"):
+            ax.spines[s_].set_visible(False)
+        ax.spines["bottom"].set_color(INK2)
+    a1.xaxis.set_major_locator(mdates.MinuteLocator(byminute=(0, 30)))
+    a1.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M"))
+    fig.suptitle(data["title"], fontsize=14, color=INK, x=0.012, ha="left", fontweight="bold", y=0.985)
+    fig.text(0.012, 0.012, data["caveat"], fontsize=8.5, color=INK2, ha="left", va="bottom", linespacing=1.3)
+    fig.subplots_adjust(left=0.05, right=0.985, top=0.885, bottom=0.17, hspace=0.28)
+    fig.savefig(out, dpi=dpi, facecolor="white")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     d = json.load(open(sys.argv[1]))
-    (draw_areas if "areas" in d else draw)(d, sys.argv[2])
+    (draw_areas if "areas" in d else draw_timeline if "series" in d else draw)(d, sys.argv[2])

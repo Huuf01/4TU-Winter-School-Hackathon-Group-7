@@ -20,11 +20,18 @@ from flood_engine import config as C
 from . import rain as RN
 from . import release as REL
 from . import roofs as RF
+from . import sewers as SW
 from . import surface as S
 from .area import StudyArea
 
 SCENARIOS = ("none", "passive", "smart", "smart_street")
 FORECAST_MIN = 60.0  # the interface gives the release model the forecast for the next hour (GRO-17 comment, 10 Dec 2026)
+RISK_TIERS = ("Critical", "High")  # PROPOSAL: tiers of the flood engine that count as "at risk now"
+LIST_MAX = 20  # PROPOSAL: length of each action list per step (the full sets are in "ids")
+NOTE = ("Replay of recorded rain (City of Toronto rain gauges, 5-minute values), not live data. The forecast is the "
+        "recorded rain of the next 60 minutes (a perfect forecast). Model estimates, not observations: static flood "
+        "engine (still pictures without travel time) and sewer tracing without hydraulics.")
+VALVE_CODE = {"closed": 0, "throttled": 1, "open": 2}
 
 
 @dataclass
@@ -73,15 +80,16 @@ def run_roofs(roofs: RF.Roofs, storm: Storm, a: int, b: int, release_fn) -> dict
     n = b - a
     m = len(roofs.type)
     to_sewer, stored, valve_open = np.zeros((n, m)), np.zeros((n, m)), np.zeros((n, m), bool)
-    over, rel = np.zeros((n, m)), np.zeros((n, m))
+    over, rel, valve = np.zeros((n, m)), np.zeros((n, m)), np.zeros((n, m), np.int8)
     for k in range(n):
         t = storm.times[a + k].astype("datetime64[s]").item()
         roofs.take_valves(release_fn(t, float(storm.rain[a + k]), float(fc[a + k]), roofs.as_dicts()))
         o = roofs.step(float(q[k + 1] - q[k]), storm.step_min)
         to_sewer[k], stored[k], valve_open[k] = o["to_sewer"], roofs.stored, roofs.valve != "closed"
         over[k], rel[k] = o["overflow"] * roofs.to_sewer, o["released"] * roofs.to_sewer
+        valve[k] = [VALVE_CODE[v] for v in roofs.valve]
     return {"to_sewer": to_sewer, "stored": stored, "valve_open": valve_open, "inflow": np.diff(q),
-            "overflow_sewer": over, "released_sewer": rel}
+            "overflow_sewer": over, "released_sewer": rel, "valve": valve}
 
 
 def roof_window(study: StudyArea, roofs: RF.Roofs, rr: dict, a: int, k: int):
@@ -91,12 +99,15 @@ def roof_window(study: StudyArea, roofs: RF.Roofs, rr: dict, a: int, k: int):
     rain of its own pipe; water let out by a valve is added in mm."""
     n_t = len(study.net.bx)
     share, rel = np.full(n_t, np.nan), np.zeros(n_t)
-    tb = study.b_tbldg[roofs.rows]
-    ok = tb >= 0
+    roof_of = np.full(study.n_bldg, -1, dtype=np.int64)  # bundle building -> roof with a store
+    roof_of[roofs.rows] = np.arange(len(roofs.rows))
+    j = np.flatnonzero(study.t_bldg >= 0)  # every tracing building that stands in a bundle building (a building can have several parts)
+    r = roof_of[study.t_bldg[j]]
+    j, r = j[r >= 0], r[r >= 0]
     inflow = float(rr["inflow"][a:k + 1].sum())
-    sh = rr["overflow_sewer"][a:k + 1].sum(0) / inflow if inflow > 0 else np.zeros(len(tb))
-    share[tb[ok]] = np.clip(sh[ok], 0.0, 1.0)
-    rel[tb[ok]] = rr["released_sewer"][a:k + 1].sum(0)[ok]
+    sh = rr["overflow_sewer"][a:k + 1].sum(0) / inflow if inflow > 0 else np.zeros(len(roofs.rows))
+    share[j] = np.clip(sh[r], 0.0, 1.0)
+    rel[j] = rr["released_sewer"][a:k + 1].sum(0)[r]
     return share, rel
 
 
@@ -117,3 +128,135 @@ def held_per_building(study: StudyArea, roofs: RF.Roofs, stored_now: np.ndarray,
     out = np.zeros(study.n_bldg)
     out[roofs.rows] = np.maximum(stored_now - stored_start, 0.0)
     return out
+
+
+def pipe_rain(study: StudyArea, table: RN.RainTable, storm: Storm) -> np.ndarray:
+    """Rain since the start of the storm window at every pipe of the tracing, (steps + 1) x pipes, mm: each pipe gets
+    the inverse-distance mean of all gauges with a record (as the tracing does for historical storms)."""
+    sub = RN.RainTable.__new__(RN.RainTable)
+    sl = slice(storm.i0, storm.i1)
+    sub.times, sub.values, sub.gauges, sub.gx, sub.gy = table.times[sl], table.values[sl], table.gauges, table.gx, table.gy
+    pr = sub.at_points(study.net.px, study.net.py)
+    return np.concatenate([np.zeros((1, pr.shape[1])), np.cumsum(pr, 0)])
+
+
+def run(study: StudyArea, table: RN.RainTable, window_start, window_end, scenario: str = "smart", start: str = "wet",
+        programme: str = "large_roofs", release_fn=None, street_items: list | None = None, ids: bool = True,
+        storm: Storm | None = None, cum: np.ndarray | None = None) -> dict:
+    """The replay of one scenario: one entry per 5-minute step with the rain, the roof stores, the sewer load now
+    (tracing, runoff of the last 60 minutes), the surface water so far (flood engine), the buildings at risk now and
+    within the hour, and the action list. See docs/live-triage.md for the method and its limits.
+
+    street_items: the street measures of scenario "smart_street" in the flood engine's request form
+    (live_triage.street.choose). ids=False leaves out the id lists per step (smaller result)."""
+    if scenario not in SCENARIOS:
+        raise ValueError(f"scenario must be one of {SCENARIOS}")
+    storm = storm or load_storm(study, table, window_start, window_end)
+    cum = pipe_rain(study, table, storm) if cum is None else cum
+    net, i0, i1 = study.net, storm.i0, storm.i1
+    n, k_win = i1 - i0, int(SW.WINDOW_MIN / storm.step_min)
+    w, fc = storm.rain[i0:i1], storm.forecast[i0:i1]
+    fn = REL.passive_step if scenario in ("none", "passive") else (release_fn or REL.configured())
+    roofs = start_state(study, storm, None if scenario == "none" else programme, fn, start)
+    s0 = roofs.stored.copy()
+    rr = run_roofs(roofs, storm, i0, i1, fn)
+    items = list(street_items or []) if scenario == "smart_street" else []
+    extra = None
+    if items:
+        from flood_engine import interventions as I
+        extra = SW.relief_capacity(net, I.build(study.a, items, 1.0)[1])
+    a_m2, pid = roofs.area_m2, study.a.pipes["pipe_id"].astype(str).to_numpy()
+    b_recv = np.zeros(study.n_bldg, bool)  # bundle buildings the tracing counts as receivers
+    ok = study.recv & (study.t_bldg >= 0)
+    steps, risk, why = [], np.zeros((n, study.n_bldg), bool), np.zeros((n, study.n_bldg), np.int8)
+    last_sm = None
+    for k in range(n):
+        a = max(k + 1 - k_win, 0)
+        L = SW.load(net, cum[k + 1], cum[a], roof_window(study, roofs, rr, a, k), study.recv, cap_extra=extra)
+        on_pipe = np.zeros(study.n_bldg, bool)
+        on_pipe[study.t_bldg[ok & (L["b_sev"] > 0)]] = True
+        tot = sum(L["attr"].values())
+        sew = {"exposed": round(float(L["exposed"].sum()), 1), "pipes_over_capacity": int((L["exposed"] > 0).sum()),
+               "buildings_on_these_pipes": int(on_pipe.sum()),
+               "load_shares": {k_: round(v_ / tot, 3) for k_, v_ in L["attr"].items()} if tot > 0 else None}
+        req = S.storm_so_far(w[:k + 1], storm.step_min)
+        surf_risk = np.zeros(study.n_bldg, bool)
+        held = held_per_building(study, roofs, rr["stored"][k], s0)
+        surf = {"critical": 0, "high": 0, "moderate": 0, "people_displaced": 0, "ponded_m3": 0, "street_storage_m3": 0, "relief_sewer_m3": 0}
+        inlets = []
+        if req is not None:
+            res, _ = S.run(study, req, held, items)
+            sm = last_sm = S.summary(study, res)
+            surf_risk = np.isin(sm["tier"], RISK_TIERS) & study.inside
+            surf = {"critical": sm["critical"], "high": sm["high"], "moderate": sm["moderate"],
+                    "people_displaced": round(sm["people_displaced"]), "ponded_m3": round(sm["ponded_m3"]),
+                    "street_storage_m3": round(sm["street_storage_m3"]), "relief_sewer_m3": round(sm["relief_sewer_m3"])}
+            pl = sm.get("pipe_load")
+            if pl is not None:  # pipes that still have room while their street inlets are full: clear these inlets first
+                left = np.where(pl["inlets_full"] & (pl["load_ratio"] < 1.0), pl["own_m3"] * np.maximum(pl["inlet_ratio"] - 1.0, 0.0), 0.0)
+                inlets = [{"pipe_id": str(pid[j]), "water_left_on_street_m3": round(float(left[j])), "pipe_load_ratio": round(float(pl["load_ratio"][j]), 2)}
+                          for j in np.argsort(-left)[:LIST_MAX] if left[j] > 0]
+        risk[k] = on_pipe | surf_risk
+        why[k] = on_pipe * 1 + surf_risk * 2  # 1 sewer, 2 surface, 3 both
+        stored_m3 = float((rr["stored"][k] * a_m2).sum() / 1000.0)
+        vk, vprev = rr["valve"][k], (rr["valve"][k - 1] if k else None)
+        ctl = roofs.has_valve
+        changed = np.flatnonzero(ctl & (vk != vprev)) if vprev is not None else np.flatnonzero(ctl)
+        changed = changed[np.argsort(-a_m2[changed])]
+        names = {v_: k_ for k_, v_ in VALVE_CODE.items()}
+        roof = {"with_store": len(a_m2), "stored_m3": round(stored_m3), "free_m3": round(float((roofs.capacity * a_m2).sum() / 1000.0 - stored_m3)),
+                "held_of_this_storm_m3": round(float((held[roofs.rows] * a_m2).sum() / 1000.0)),
+                "to_sewer_m3": round(float((rr["to_sewer"][k] * a_m2).sum() / 1000.0), 1),
+                "valves": {nm: int((ctl & (vk == c)).sum()) for nm, c in VALVE_CODE.items()}}
+        # roofs without a store that load the overloaded pipes most (the tracing's ranking of contributing roofs)
+        top = np.argsort(-L["b_attr"])[:LIST_MAX]
+        contrib = [{"bldg_id": study.bldg_id[study.t_bldg[j]] if study.t_bldg[j] >= 0 else None, "x": round(float(net.bx[j])), "y": round(float(net.by[j])),
+                    "roof_m2": round(float(net.bfp[j])), "exposed_buildings_caused": round(float(L["b_attr"][j]), 2)} for j in top if L["b_attr"][j] > 0]
+        steps.append({"t": str(storm.times[i0 + k].astype("datetime64[m]")), "rain_mm": round(float(w[k]), 2),
+                      "rain_so_far_mm": round(float(w[:k + 1].sum()), 1), "forecast_next_hour_mm": round(float(fc[k]), 1),
+                      "roofs": roof, "sewers": sew, "surface": surf, "contributing_roofs": contrib,
+                      "actions": {"valves": {"hold": roof["valves"]["closed"], "release_slowly": roof["valves"]["throttled"], "empty": roof["valves"]["open"],
+                                             "changed_now": [{"bldg_id": roofs.bldg_id[j], "valve": names[int(vk[j])], "stored_mm": round(float(rr["stored"][k][j]), 1)} for j in changed[:LIST_MAX]],
+                                             "changed_now_count": int(len(changed))},
+                                  "inlets_to_clear_first": inlets},
+                      "_over": np.flatnonzero(L["exposed"] > 0)})
+    # at risk within the hour: with a perfect forecast this is what the replay itself finds in the next 60 minutes
+    ever = np.zeros(study.n_bldg, bool)
+    warned = np.zeros(study.n_bldg, bool)
+    for k in range(n):
+        ahead = risk[k + 1:k + 1 + k_win].any(0) & ~risk[k]
+        new_now = risk[k] & ~ever
+        new_warn = ahead & ~warned & ~ever
+        ever |= risk[k]
+        warned |= ahead
+        st = steps[k]
+        order = np.concatenate([np.flatnonzero(new_now), np.flatnonzero(new_warn)])
+        reason = {1: "sewer", 2: "surface", 3: "sewer and surface"}
+        future_why = why[k + 1:k + 1 + k_win].max(0) if k + 1 < n else np.zeros(study.n_bldg, np.int8)
+        st["at_risk_now"] = int(risk[k].sum())
+        st["at_risk_within_hour"] = int(ahead.sum())
+        st["actions"]["buildings_to_warn"] = {
+            "new_at_risk_now": int(new_now.sum()), "new_within_hour": int(new_warn.sum()),
+            "list": [{"bldg_id": study.bldg_id[j], "when": "now" if new_now[j] else "within the hour",
+                      "reason": reason[int(why[k][j] if new_now[j] else future_why[j]) or 1]} for j in order[:LIST_MAX]]}
+        over = st.pop("_over")
+        if ids:
+            st["ids"] = {"at_risk_now": study.bldg_id[risk[k]].tolist(), "at_risk_within_hour": study.bldg_id[ahead].tolist(),
+                         "pipes_over_capacity": [str(x) for x in net.asset[over]]}
+    ch = np.array([s_["surface"]["critical"] + s_["surface"]["high"] for s_ in steps])
+    ppl = np.array([s_["surface"]["people_displaced"] for s_ in steps])
+    ex = np.array([s_["sewers"]["exposed"] for s_ in steps])
+    held_m3 = np.array([s_["roofs"]["held_of_this_storm_m3"] + s_["surface"]["street_storage_m3"] for s_ in steps])
+    nrisk = np.array([s_["at_risk_now"] for s_ in steps])
+    T_ = [s_["t"] for s_ in steps]
+    impact = {"critical_high": int(ch.max()), "critical_high_at": T_[int(ch.argmax())], "critical_high_end": int(ch[-1]),
+              "people_displaced": int(ppl.max()), "people_displaced_end": int(ppl[-1]),
+              "exposed_peak": float(ex.max()), "exposed_peak_at": T_[int(ex.argmax())],
+              "held_m3": int(held_m3.max()), "at_risk_now_peak": int(nrisk.max()), "at_risk_now_peak_at": T_[int(nrisk.argmax())],
+              "buildings_at_risk_at_any_step": int(ever.sum())}
+    return {"note": NOTE, "area": study.name, "buildings_in_area": int(study.inside.sum()), "scenario": scenario, "start": start,
+            "programme": None if scenario == "none" else programme,
+            "release_model": getattr(fn, "__module__", "?") + ":" + getattr(fn, "__name__", "?"),
+            "release_model_is_placeholder": fn is REL.release_step,
+            "window": [T_[0], T_[-1]], "step_min": storm.step_min, "rain_total_mm": round(float(w.sum()), 1), "gauges": storm.gauges,
+            "street_measures": items, "impact": impact, "steps": steps}
