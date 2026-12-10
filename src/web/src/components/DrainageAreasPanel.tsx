@@ -101,6 +101,7 @@ export function DrainageAreasPanel({
           className={`btn btn-compact ${showAreaProfileCard ? 'btn-areas-active' : 'btn-secondary'}`}
           onClick={onToggleProfileCard}
           data-testid="toggle-profile-card-btn"
+          style={{ marginTop: 14, marginBottom: 6 }}
         >
           <Activity size={12} />
           Risk Profile
