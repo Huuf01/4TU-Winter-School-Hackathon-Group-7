@@ -355,7 +355,7 @@ class Sinks:
     storage_kind: np.ndarray  # per cell: index into KINDS of the intervention that owns the storage, -1 none
     pipe_tank_m3: np.ndarray | None = None
     pipe_relief_m3s: np.ndarray | None = None
-    KINDS = ("green_infiltration_corridor", "underground_tank")
+    KINDS = ("green_infiltration_corridor", "underground_tank", "underground_basin")
 
 
 def _take(w, cap):

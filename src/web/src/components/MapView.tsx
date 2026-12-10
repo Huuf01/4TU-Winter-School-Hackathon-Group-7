@@ -51,6 +51,8 @@ interface MapViewProps {
   steamIntensity?: number;
   /** GRO-8: draw the basemap from the local Area 1 layers instead of OpenStreetMap (no Internet use) */
   offlineBasemap?: boolean;
+  /** Unique megaproject: Highview Park underground basin in Area 1 (da034) */
+  highviewBasinEnabled?: boolean;
   /** GRO-14: /trace overlay and camera flight */
   traceResult?: TraceResponse | null;
   cameraRequest?: { kind: 'bundle'; nonce: number } | null;
@@ -124,6 +126,7 @@ export function MapView({
   gpuSite = null,
   steamIntensity = 0,
   offlineBasemap = false,
+  highviewBasinEnabled = false,
   traceResult = null,
   cameraRequest = null,
 }: MapViewProps) {
@@ -1238,6 +1241,101 @@ export function MapView({
       }
     };
   }, [weatherFxEnabled, sewerSpoutSites]);
+
+  // Highview Park 40,000 m3 underground basin footprint + label in Area 1 (da034)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !highviewBasinEnabled || manifest.area !== 'da034') return;
+
+    let cancelled = false;
+    let marker: maplibregl.Marker | null = null;
+
+    const mountBasin = async () => {
+      try {
+        const res = await fetch('/data/da034/web/parks_4326.geojson');
+        if (!res.ok || cancelled) return;
+        const fc = (await res.json()) as GeoJSON.FeatureCollection;
+        const highviewFeatures = fc.features.filter(
+          (f) => String(f.properties?.park_id) === '41004',
+        );
+        if (highviewFeatures.length === 0 || cancelled) return;
+
+        const basinFc: GeoJSON.FeatureCollection = {
+          type: 'FeatureCollection',
+          features: highviewFeatures,
+        };
+
+        const addToMap = () => {
+          if (cancelled) return;
+          if (!map.getSource('highview-basin-source')) {
+            map.addSource('highview-basin-source', { type: 'geojson', data: basinFc });
+            map.addLayer(
+              {
+                id: 'highview-basin-fill',
+                type: 'fill',
+                source: 'highview-basin-source',
+                paint: {
+                  'fill-color': '#6366f1',
+                  'fill-opacity': 0.42,
+                },
+              },
+              'buildings-3d',
+            );
+            map.addLayer(
+              {
+                id: 'highview-basin-outline',
+                type: 'line',
+                source: 'highview-basin-source',
+                paint: {
+                  'line-color': '#38bdf8',
+                  'line-width': 3,
+                  'line-dasharray': [3, 2],
+                },
+              },
+              'buildings-3d',
+            );
+          }
+
+          const g = highviewFeatures[0].geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon;
+          const ring = g.type === 'Polygon' ? g.coordinates[0] : g.coordinates[0][0];
+          if (ring && ring.length > 0) {
+            let sx = 0;
+            let sy = 0;
+            for (const [lon, lat] of ring) {
+              sx += lon;
+              sy += lat;
+            }
+            const el = document.createElement('div');
+            el.className = 'gpu-map-label';
+            el.dataset.testid = 'highview-basin-label';
+            el.textContent = 'Highview Park Underground Basin · 40,000 m³';
+            marker = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -8] })
+              .setLngLat([sx / ring.length, sy / ring.length])
+              .addTo(map);
+          }
+        };
+
+        if (loadedRef.current) addToMap();
+        else map.once('load', addToMap);
+      } catch {
+        // Ignore if parks layer unavailable
+      }
+    };
+
+    void mountBasin();
+
+    return () => {
+      cancelled = true;
+      marker?.remove();
+      try {
+        if (map.getLayer('highview-basin-outline')) map.removeLayer('highview-basin-outline');
+        if (map.getLayer('highview-basin-fill')) map.removeLayer('highview-basin-fill');
+        if (map.getSource('highview-basin-source')) map.removeSource('highview-basin-source');
+      } catch {
+        // map already removed on unmount
+      }
+    };
+  }, [highviewBasinEnabled, manifest.area]);
 
   return (
     <div className="map-container">

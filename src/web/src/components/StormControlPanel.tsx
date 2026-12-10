@@ -5,6 +5,7 @@ import {
   ChevronRight,
   CloudRain,
   Crosshair,
+  Database,
   Layers,
   Play,
   RotateCcw,
@@ -23,6 +24,7 @@ import {
   COST_TIER_META,
   DEFAULT_TANK_VOLUME_M3,
   ROOF_MEASURE_COST_META,
+  estimateBasinCost,
   estimateRoofMeasureCost,
   estimateSewerReliefCost,
   estimateStreetCorridorCost,
@@ -62,6 +64,9 @@ interface StormControlPanelProps {
   onApplyFlatRoofsPreset: () => void;
   onApplySewersPreset: () => void;
   onApplyDistrictPackagePreset: () => void;
+  showHighviewBasinControl: boolean;
+  highviewBasinEnabled: boolean;
+  onToggleHighviewBasin: () => void;
   onClearMeasures: () => void;
   onRerunSimulation: () => void;
   drainagePanel?: ReactNode;
@@ -100,6 +105,9 @@ export function StormControlPanel({
   onApplyFlatRoofsPreset,
   onApplySewersPreset,
   onApplyDistrictPackagePreset,
+  showHighviewBasinControl,
+  highviewBasinEnabled,
+  onToggleHighviewBasin,
   onClearMeasures,
   onRerunSimulation,
   drainagePanel,
@@ -144,6 +152,10 @@ export function StormControlPanel({
     if (!active) continue;
     tierBuckets.high.count += 1;
     tierBuckets.high.costCad += estimateSewerReliefCost(pipeLenMap.get(pid) ?? 65);
+  }
+  if (showHighviewBasinControl && highviewBasinEnabled) {
+    tierBuckets.high.count += 1;
+    tierBuckets.high.costCad += estimateBasinCost();
   }
   const totalStagedCount = tierBuckets.low.count + tierBuckets.medium.count + tierBuckets.high.count;
   const totalStagedCost = tierBuckets.low.costCad + tierBuckets.medium.costCad + tierBuckets.high.costCad;
@@ -437,6 +449,21 @@ export function StormControlPanel({
               </button>
             )}
           </div>
+
+          {showHighviewBasinControl && (
+            <button
+              type="button"
+              className={`btn btn-compact ${highviewBasinEnabled ? 'btn-areas-active' : 'btn-secondary'}`}
+              style={{ marginTop: 8 }}
+              disabled={isRunning}
+              onClick={onToggleHighviewBasin}
+              title="40,000 m³ underground stormwater cavern under Highview Park (~$60M CAD), connected to surrounding sewers and overland flow"
+              data-testid="toggle-highview-basin-btn"
+            >
+              <Database size={12} />
+              Highview Park Basin (40,000 m³ · $60M): {highviewBasinEnabled ? 'ON' : 'OFF'}
+            </button>
+          )}
         </details>
       </div>
 

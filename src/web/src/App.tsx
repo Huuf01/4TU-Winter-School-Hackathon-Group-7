@@ -26,6 +26,7 @@ import {
   runDrainageTrace,
 } from './services/drainageAreasApi';
 import { fetchAreaLayer, runSimulation } from './services/simulationApi';
+import { HIGHVIEW_BASIN_VOLUME_M3, HIGHVIEW_PARK_ID } from './utils/costCatalog';
 import type {
   AreaManifest,
   BuildingGeoJsonCollection,
@@ -76,6 +77,7 @@ export default function App() {
   const [stagedStreetCorridors, setStagedStreetCorridors] = useState<Record<string, boolean>>({});
   const [stagedPipeTanks, setStagedPipeTanks] = useState<Record<string, boolean>>({});
   const [stagedPipeReliefs, setStagedPipeReliefs] = useState<Record<string, boolean>>({});
+  const [highviewBasinEnabled, setHighviewBasinEnabled] = useState<boolean>(false);
   const [appliedActionsCount, setAppliedActionsCount] = useState<number>(0);
 
   const [simResult, setSimResult] = useState<SimulationBundleResult | null>(null);
@@ -156,6 +158,7 @@ export default function App() {
           setStagedStreetCorridors({});
           setStagedPipeTanks({});
           setStagedPipeReliefs({});
+          setHighviewBasinEnabled(false);
           setAppliedActionsCount(0);
           setSelectedBldgId(null);
           setSelectedStreetId(null);
@@ -215,6 +218,7 @@ export default function App() {
       corridors: Record<string, boolean>,
       tanks: Record<string, boolean>,
       reliefs: Record<string, boolean>,
+      basinOn: boolean,
     ): SelectedIntervention[] => {
       const list: SelectedIntervention[] = [];
       for (const [sid, active] of Object.entries(corridors)) {
@@ -226,9 +230,16 @@ export default function App() {
       for (const [pid, active] of Object.entries(reliefs)) {
         if (active) list.push({ type: 'sewer_relief', pipe_id: pid });
       }
+      if (basinOn && activeBundle === 'da034') {
+        list.push({
+          type: 'underground_basin',
+          park_id: HIGHVIEW_PARK_ID,
+          volume_m3: HIGHVIEW_BASIN_VOLUME_M3,
+        });
+      }
       return list;
     },
-    [],
+    [activeBundle],
   );
 
   const executeSimulation = useCallback(
@@ -240,6 +251,7 @@ export default function App() {
       reliefsOverride?: Record<string, boolean>,
       switchToWithMeasures = false,
       gpuOverride?: boolean,
+      basinOverride?: boolean,
     ) => {
       if (!manifest || !buildingsGeoJson) return;
       setIsRunning(true);
@@ -248,6 +260,7 @@ export default function App() {
         const activeCorridors = corridorsOverride ?? stagedStreetCorridors;
         const activeTanks = tanksOverride ?? stagedPipeTanks;
         const activeReliefs = reliefsOverride ?? stagedPipeReliefs;
+        const activeBasin = basinOverride ?? highviewBasinEnabled;
 
         const measureArray = Object.entries(activeMeasures).map(([bldg_id, type]) => ({
           bldg_id,
@@ -257,6 +270,7 @@ export default function App() {
           activeCorridors,
           activeTanks,
           activeReliefs,
+          activeBasin,
         );
         const totalActions = measureArray.length + interventionArray.length;
 
@@ -291,6 +305,7 @@ export default function App() {
       stagedStreetCorridors,
       stagedPipeTanks,
       stagedPipeReliefs,
+      highviewBasinEnabled,
       buildStormConfig,
       buildInterventionsArray,
       gpuMode,
@@ -583,7 +598,8 @@ export default function App() {
     setStagedStreetCorridors({});
     setStagedPipeTanks({});
     setStagedPipeReliefs({});
-    void executeSimulation(undefined, nextMeasures, {}, {}, {}, true);
+    setHighviewBasinEnabled(false);
+    void executeSimulation(undefined, nextMeasures, {}, {}, {}, true, undefined, false);
   };
 
   const handleApplySewersPreset = () => {
@@ -593,8 +609,9 @@ export default function App() {
     setStagedStreetCorridors({});
     setStagedPipeTanks(tanks);
     setStagedPipeReliefs(reliefs);
+    setHighviewBasinEnabled(false);
     setShowSewerOverlay(true);
-    void executeSimulation(undefined, {}, {}, tanks, reliefs, true);
+    void executeSimulation(undefined, {}, {}, tanks, reliefs, true, undefined, false);
   };
 
   const handleApplyDistrictPackagePreset = () => {
@@ -610,12 +627,39 @@ export default function App() {
     }
 
     const { tanks, reliefs } = pickOverloadedSewerInterventions();
+    const enableBasin = activeBundle === 'da034';
 
     setStagedMeasures(nextMeasures);
     setStagedStreetCorridors(nextCorridors);
     setStagedPipeTanks(tanks);
     setStagedPipeReliefs(reliefs);
-    void executeSimulation(undefined, nextMeasures, nextCorridors, tanks, reliefs, true);
+    setHighviewBasinEnabled(enableBasin);
+    void executeSimulation(
+      undefined,
+      nextMeasures,
+      nextCorridors,
+      tanks,
+      reliefs,
+      true,
+      undefined,
+      enableBasin,
+    );
+  };
+
+  const handleToggleHighviewBasin = () => {
+    const next = !highviewBasinEnabled;
+    setHighviewBasinEnabled(next);
+    if (next) setShowSewerOverlay(true);
+    void executeSimulation(
+      undefined,
+      stagedMeasures,
+      stagedStreetCorridors,
+      stagedPipeTanks,
+      stagedPipeReliefs,
+      next,
+      undefined,
+      next,
+    );
   };
 
   const handleClearMeasures = () => {
@@ -623,7 +667,8 @@ export default function App() {
     setStagedStreetCorridors({});
     setStagedPipeTanks({});
     setStagedPipeReliefs({});
-    void executeSimulation(undefined, {}, {}, {}, {}, false);
+    setHighviewBasinEnabled(false);
+    void executeSimulation(undefined, {}, {}, {}, {}, false, undefined, false);
   };
 
   // Lookup maps for active & baseline building results
@@ -707,7 +752,8 @@ export default function App() {
     Object.keys(stagedMeasures).length +
     Object.values(stagedStreetCorridors).filter(Boolean).length +
     Object.values(stagedPipeTanks).filter(Boolean).length +
-    Object.values(stagedPipeReliefs).filter(Boolean).length;
+    Object.values(stagedPipeReliefs).filter(Boolean).length +
+    (highviewBasinEnabled && activeBundle === 'da034' ? 1 : 0);
 
   const activePreset =
     HISTORICAL_PRESETS.find((p) => p.id === selectedPresetId) ?? HISTORICAL_PRESETS[0];
@@ -850,6 +896,7 @@ export default function App() {
         gpuSite={gpuSite}
         steamIntensity={gpuState?.steam_intensity ?? 0}
         offlineBasemap={offline}
+        highviewBasinEnabled={highviewBasinEnabled && manifest.area === 'da034'}
         traceResult={traceResult}
         cameraRequest={cameraRequest}
       />
@@ -894,6 +941,9 @@ export default function App() {
         onApplyFlatRoofsPreset={handleApplyFlatRoofsPreset}
         onApplySewersPreset={handleApplySewersPreset}
         onApplyDistrictPackagePreset={handleApplyDistrictPackagePreset}
+        showHighviewBasinControl={activeBundle === 'da034'}
+        highviewBasinEnabled={highviewBasinEnabled}
+        onToggleHighviewBasin={handleToggleHighviewBasin}
         onClearMeasures={handleClearMeasures}
         onRerunSimulation={() =>
           void executeSimulation(

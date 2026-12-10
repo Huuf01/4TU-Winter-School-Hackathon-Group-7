@@ -7,7 +7,8 @@ export type MeasureType =
 export type InterventionType =
   | 'green_infiltration_corridor'
   | 'underground_tank'
-  | 'sewer_relief';
+  | 'sewer_relief'
+  | 'underground_basin';
 
 export type CostTier = 'low' | 'medium' | 'high';
 
@@ -45,6 +46,7 @@ export interface SelectedIntervention {
   type: InterventionType;
   street_id?: number | string;
   pipe_id?: string;
+  park_id?: number | string;
   xy?: [number, number];
   width_m?: number;
   depth_m?: number;

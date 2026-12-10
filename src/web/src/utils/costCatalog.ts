@@ -111,9 +111,25 @@ export const INTERVENTION_META: Record<InterventionType, InterventionMeta> = {
       'Parallel 900 mm relief sewer relieving overloaded street inlets and downstream pipe capacity.',
     defaultSpecs: '900 mm parallel pipe at existing invert slope',
   },
+  underground_basin: {
+    type: 'underground_basin',
+    label: 'Highview Park Underground Basin',
+    shortLabel: 'Highview Basin',
+    tier: 'high',
+    unitNote: '~$1,500 / m³ storage (~$60M)',
+    description:
+      '40,000 m³ subsurface concrete stormwater cavern beneath Highview Park connected to surrounding storm/combined sewers and overland flow.',
+    defaultSpecs: '40,000 m³ park cavern + 250 m sewer collector tie-ins',
+  },
 };
 
 export const DEFAULT_TANK_VOLUME_M3 = 2000;
+export const HIGHVIEW_PARK_ID = 41004;
+export const HIGHVIEW_BASIN_VOLUME_M3 = 40000;
+
+export function estimateBasinCost(volumeM3 = HIGHVIEW_BASIN_VOLUME_M3): number {
+  return Math.round(Math.max(volumeM3, 0) * 1500);
+}
 
 export function estimateRoofMeasureCost(type: MeasureType, footprintM2: number): number {
   const meta = ROOF_MEASURE_COST_META[type];

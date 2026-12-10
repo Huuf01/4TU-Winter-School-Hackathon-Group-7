@@ -14,12 +14,12 @@
         "n_entry": {"type": "integer", "minimum": 0}}},
     "measureType": {"enum": ["extensive_green_roof", "blue_roof", "blue_green_roof", "cistern_disconnection"]},
     "tier": {"enum": ["Critical", "High", "Moderate", "Low"]},
-    "interventionType": {"enum": ["green_infiltration_corridor", "underground_tank", "sewer_relief"]},
+    "interventionType": {"enum": ["green_infiltration_corridor", "underground_tank", "sewer_relief", "underground_basin"]},
     "intervention": {
       "type": "object",
       "properties": {
         "type": {"$ref": "#/$defs/interventionType"},
-        "street_id": {"type": ["integer", "string"]}, "pipe_id": {"type": "string"},
+        "street_id": {"type": ["integer", "string"]}, "pipe_id": {"type": "string"}, "park_id": {"type": ["integer", "string"]},
         "xy": {"$ref": "#/$defs/xy"},
         "width_m": {"type": "number", "exclusiveMinimum": 0}, "depth_m": {"type": "number", "exclusiveMinimum": 0},
         "volume_m3": {"type": "number", "exclusiveMinimum": 0},
@@ -29,7 +29,8 @@
       "allOf": [
         {"if": {"properties": {"type": {"const": "green_infiltration_corridor"}}}, "then": {"required": ["street_id"]}},
         {"if": {"properties": {"type": {"const": "underground_tank"}}}, "then": {"anyOf": [{"required": ["pipe_id"]}, {"required": ["street_id"]}, {"required": ["xy"]}]}},
-        {"if": {"properties": {"type": {"const": "sewer_relief"}}}, "then": {"required": ["pipe_id"]}}
+        {"if": {"properties": {"type": {"const": "sewer_relief"}}}, "then": {"required": ["pipe_id"]}},
+        {"if": {"properties": {"type": {"const": "underground_basin"}}}, "then": {"required": ["park_id"]}}
       ]
     },
     "pipe": {

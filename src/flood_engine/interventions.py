@@ -14,6 +14,7 @@ Types (request `interventions[]`, see docs/api-contract.md):
 from __future__ import annotations
 
 import numpy as np
+from rasterio import features
 from rasterio.transform import rowcol
 
 import geopandas as gpd
@@ -21,7 +22,7 @@ import geopandas as gpd
 from . import config as C
 from .engine import Area, Sinks, manning_full_m3s
 
-TYPES = ("green_infiltration_corridor", "underground_tank", "sewer_relief")
+TYPES = ("green_infiltration_corridor", "underground_tank", "sewer_relief", "underground_basin")
 
 
 def _layer(area: Area, name: str) -> gpd.GeoDataFrame:
@@ -69,6 +70,38 @@ def pipe_row(area: Area, pipe_id) -> int:
     if len(hit) == 0:
         raise ValueError(f"unknown pipe_id {pipe_id}")
     return int(hit[0])
+
+
+def park_basin_footprint(
+    area: Area, park_id, buffer_m: float, sewer_radius_m: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """Ground cells under a park (+ collector buffer) and nearby storm/combined pipe indices."""
+    key = f"park_basin:{park_id}:{buffer_m}:{sewer_radius_m}"
+    if key not in area.cache:
+        parks = _layer(area, "parks")
+        hit = parks[parks["park_id"].astype(str) == str(park_id)]
+        if hit.empty:
+            raise ValueError(f"unknown park_id {park_id} in area {area.name}")
+        geom = hit.geometry.union_all()
+        ground = (area.bldg_index < 0)
+        mask = (
+            features.rasterize(
+                [(geom.buffer(buffer_m), 1)],
+                out_shape=area.shape,
+                transform=area.transform,
+                fill=0,
+                dtype="uint8",
+            ).astype(bool)
+            & ground
+        )
+        all_cells = set(np.flatnonzero(mask.ravel()).tolist())
+        acc = area.pipes["accepts_surface_runoff"].to_numpy()
+        dists = area.pipes.geometry.distance(geom).to_numpy()
+        conn_pipes = np.flatnonzero(acc & (dists <= sewer_radius_m))
+        for k in conn_pipes:
+            all_cells.update(area.pipe_cells[k].tolist())
+        area.cache[key] = (np.array(sorted(all_cells), dtype=np.int64), conn_pipes)
+    return area.cache[key]
 
 
 def _pipe_length_m(area: Area, k: int) -> float:
@@ -157,6 +190,36 @@ def build(area: Area, items: list[dict], duration_h: float) -> tuple[Sinks, list
                 "added_capacity_m3s": round(dq, 4),
                 "length_m": round(length, 1),
                 "cells": int(len(cells)),
+                "cost_tier": cost_meta.get("tier", "high"),
+                "estimated_cost_cad": est_cost,
+            })
+        elif t == "underground_basin":
+            vol = float(it.get("volume_m3") or d["volume_m3"])
+            all_cells, conn_pipes = park_basin_footprint(
+                area,
+                it["park_id"],
+                float(d["collector_buffer_m"]),
+                float(d["sewer_radius_m"]),
+            )
+            if len(all_cells) == 0:
+                raise ValueError(f"{t} at park {it['park_id']} covers no ground cell in the area")
+            storage[all_cells] += vol / len(all_cells)
+            kind[all_cells] = Sinks.KINDS.index(t)
+            dq = float(d["relief_per_pipe_m3s"])
+            if len(conn_pipes):
+                pipe_tank[conn_pipes] += vol / len(conn_pipes)
+                pipe_relief[conn_pipes] += dq
+                for k in conn_pipes:
+                    pcells = area.pipe_cells[k]
+                    if len(pcells):
+                        relief[pcells] += dq / len(pcells)
+            est_cost = round(vol * cost_meta.get("per_m3_cad", 0.0), 0)
+            summary.append({
+                "type": t,
+                "park_id": it["park_id"],
+                "storage_m3": round(vol, 1),
+                "connected_pipes": int(len(conn_pipes)),
+                "cells": int(len(all_cells)),
                 "cost_tier": cost_meta.get("tier", "high"),
                 "estimated_cost_cad": est_cost,
             })

@@ -153,6 +153,14 @@ INTERVENTIONS = {
                   "relief sewer where a sewer does currently exist' (City of Toronto 2026, Attachment 2, p. 1); no "
                   "typical diameter found",
     },
+    "underground_basin": {
+        "volume_m3": 40000.0,
+        "collector_buffer_m": 50.0,
+        "sewer_radius_m": 250.0,
+        "relief_per_pipe_m3s": 0.5,
+        "source": "ASSUMPTION: 40,000 m3 underground concrete stormwater cavern under Highview Park (5.12 ha) "
+                  "connected to storm/combined sewers within 250 m",
+    },
 }
 # Pipe status thresholds (load = conveyed volume / full-bore capacity over the storm). ASSUMPTION
 PIPE_HIGH_LOAD = 0.8
@@ -173,6 +181,7 @@ MEASURE_COSTS = {
     "green_infiltration_corridor": {"tier": "medium", "symbol": "$$", "per_m_cad": 1200.0},
     "underground_tank": {"tier": "high", "symbol": "$$$", "per_m3_cad": 1500.0},
     "sewer_relief": {"tier": "high", "symbol": "$$$", "per_m_cad": 4500.0},
+    "underground_basin": {"tier": "high", "symbol": "$$$", "per_m3_cad": 1500.0},
 }
 
 # ---------------------------------------------------------------- GPU data centre Easter egg (GRO-4)
