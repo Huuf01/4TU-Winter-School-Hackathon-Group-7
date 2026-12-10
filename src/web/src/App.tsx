@@ -10,6 +10,7 @@ import {
 import { FloodPowerPanel } from './components/FloodPowerPanel';
 import { GpuDatacenterPanel } from './components/GpuDatacenterPanel';
 import { KpiBar } from './components/KpiBar';
+import { ModeMenu } from './components/ModeMenu';
 import { MapView } from './components/MapView';
 import { SewerDetailCard } from './components/SewerDetailCard';
 import { StormControlPanel } from './components/StormControlPanel';
@@ -72,6 +73,7 @@ export default function App() {
   // Overlay & interventions state
   const [showSewerOverlay, setShowSewerOverlay] = useState<boolean>(false);
   const [weatherFxEnabled, setWeatherFxEnabled] = useState<boolean>(true);
+  const [panelCollapsed, setPanelCollapsed] = useState<boolean>(false); // GRO-13
   const [stagedMeasures, setStagedMeasures] = useState<Record<string, MeasureType>>({});
   const [stagedStreetCorridors, setStagedStreetCorridors] = useState<Record<string, boolean>>({});
   const [stagedPipeTanks, setStagedPipeTanks] = useState<Record<string, boolean>>({});
@@ -755,7 +757,7 @@ export default function App() {
   }
 
   return (
-    <main className="app-shell">
+    <main className={`app-shell ${panelCollapsed ? 'panel-collapsed' : ''}`}>
       <MapView
         manifest={manifest}
         buildingsGeoJson={buildingsGeoJson}
@@ -805,34 +807,6 @@ export default function App() {
         durationH={activeStormDurationH}
       />
 
-      <button
-        type="button"
-        className={`blackout-toggle ${offline ? 'on' : ''}`}
-        onClick={() => setBlackoutMode((b) => !b)}
-        aria-pressed={offline}
-        data-testid="blackout-toggle"
-        title="Simulate an Internet blackout: local basemap, local engine, local data"
-      >
-        {offline ? 'Blackout mode: ON' : 'Blackout mode'}
-      </button>
-      {offline && (
-        <BlackoutIndicator
-          browserOnline={browserOnline}
-          engineMode={simResult?.engineMode ?? 'local-surrogate'}
-        />
-      )}
-
-      <button
-        type="button"
-        className={`gpu-toggle ${gpuMode ? 'on' : ''}`}
-        onClick={handleToggleGpu}
-        aria-pressed={gpuMode}
-        data-testid="gpu-toggle"
-        title="Easter egg: a GPU data centre in Liberty Village"
-      >
-        {gpuMode ? 'GPU mode: ON' : 'GPU mode'}
-      </button>
-
       <StormControlPanel
         stormMode={stormMode}
         selectedPresetId={selectedPresetId}
@@ -843,10 +817,8 @@ export default function App() {
         syntheticHotspotXY={syntheticHotspotXY}
         syntheticRadiusM={syntheticRadiusM}
         placingHotspot={placingHotspot}
-        showSewerOverlay={showSewerOverlay}
-        weatherFxEnabled={weatherFxEnabled}
-        overloadedPipeCount={activeKpis?.sewer_overloaded_pipes ?? 0}
-        surchargedPipeCount={activeKpis?.sewer_surcharged_pipes ?? 0}
+        collapsed={panelCollapsed}
+        onToggleCollapsed={() => setPanelCollapsed((c) => !c)}
         stagedMeasures={stagedMeasures}
         stagedStreetCorridors={stagedStreetCorridors}
         stagedPipeTanks={stagedPipeTanks}
@@ -868,8 +840,6 @@ export default function App() {
         }}
         onChangeSyntheticRadiusM={setSyntheticRadiusM}
         onTogglePlacingHotspot={() => setPlacingHotspot((p) => !p)}
-        onToggleSewerOverlay={() => setShowSewerOverlay((v) => !v)}
-        onToggleWeatherFx={() => setWeatherFxEnabled((v) => !v)}
         onAutoSelectTopFlooded={handleAutoSelectTopFlooded}
         onClearMeasures={handleClearMeasures}
         onRerunSimulation={() =>
@@ -915,7 +885,26 @@ export default function App() {
         hasMeasuresApplied={appliedActionsCount > 0}
         viewMode={viewMode}
         onChangeViewMode={setViewMode}
-      />
+      >
+        <ModeMenu
+          showSewerOverlay={showSewerOverlay}
+          surchargedPipeCount={activeKpis?.sewer_surcharged_pipes ?? 0}
+          overloadedPipeCount={activeKpis?.sewer_overloaded_pipes ?? 0}
+          weatherFxEnabled={weatherFxEnabled}
+          gpuMode={gpuMode}
+          offline={offline}
+          onToggleSewerOverlay={() => setShowSewerOverlay((v) => !v)}
+          onToggleWeatherFx={() => setWeatherFxEnabled((v) => !v)}
+          onToggleGpu={handleToggleGpu}
+          onToggleBlackout={() => setBlackoutMode((b) => !b)}
+        />
+        {offline && (
+          <BlackoutIndicator
+            browserOnline={browserOnline}
+            engineMode={simResult?.engineMode ?? 'local-surrogate'}
+          />
+        )}
+      </KpiBar>
 
       {selectedFeature && selectedBuildingResult && (
         <BuildingDetailCard

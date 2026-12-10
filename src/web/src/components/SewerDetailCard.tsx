@@ -22,31 +22,31 @@ interface SewerDetailCardProps {
 
 const STATUS_STYLE: Record<string, { label: string; color: string; bg: string; border: string }> = {
   surcharged: {
-    label: 'Surcharged (>100%)',
+    label: 'Surcharged',
     color: '#fca5a5',
     bg: 'rgba(239, 68, 68, 0.2)',
     border: 'rgba(239, 68, 68, 0.55)',
   },
   inlets_full: {
-    label: 'Inlets Full',
+    label: 'Inlets full',
     color: '#fdba74',
     bg: 'rgba(249, 115, 22, 0.2)',
     border: 'rgba(249, 115, 22, 0.55)',
   },
   high: {
-    label: 'High Load (≥80%)',
+    label: 'High load',
     color: '#fde047',
     bg: 'rgba(234, 179, 8, 0.2)',
     border: 'rgba(234, 179, 8, 0.5)',
   },
   ok: {
-    label: 'Within Capacity',
+    label: 'OK',
     color: '#86efac',
     bg: 'rgba(34, 197, 94, 0.18)',
     border: 'rgba(34, 197, 94, 0.45)',
   },
   not_modelled: {
-    label: 'Not Modelled (Sanitary / Overflow)',
+    label: 'Not modelled',
     color: '#cbd5e1',
     bg: 'rgba(100, 116, 139, 0.24)',
     border: 'rgba(148, 163, 184, 0.4)',
@@ -86,10 +86,10 @@ export function SewerDetailCard({
       : null;
 
   return (
-    <aside className="glass-panel right-building-card" data-testid="sewer-detail-card">
+    <aside className="glass-panel right-building-card compact-card" data-testid="sewer-detail-card">
       <div className="panel-header">
         <div className="panel-title-row">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+          <div className="card-title">
             <Droplets size={16} color="#a855f7" />
             <h2 className="panel-title" data-testid="detail-pipe-id">
               Pipe {pipeId}
@@ -106,16 +106,8 @@ export function SewerDetailCard({
           </button>
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginTop: 8,
-            gap: 8,
-          }}
-        >
-          <span style={{ fontSize: 11, color: '#94a3b8' }}>
+        <div className="card-meta">
+          <span>
             {sewerProps.flow_type || 'Unknown'} · {sewerProps.diameter_mm ?? '?'} mm ·{' '}
             {Math.round(lengthM)} m
           </span>
@@ -127,6 +119,7 @@ export function SewerDetailCard({
               border: `1px solid ${badge.border}`,
               fontSize: 10,
             }}
+            title={status === 'not_modelled' ? 'Sanitary or overflow pipe: takes no street water' : undefined}
             data-testid="detail-pipe-status"
           >
             {badge.label}
@@ -137,7 +130,7 @@ export function SewerDetailCard({
       <div className="panel-scroll">
         <div className="factor-row">
           <div className="control-row">
-            <span style={{ color: '#cbd5e1' }}>Pipe Conveyance Load</span>
+            <span style={{ color: '#cbd5e1' }}>Load</span>
             <span className="control-value">
               {loadPct !== null ? `${loadPct}%` : '—'}
               {baseLoadPct !== null && loadPct !== null && baseLoadPct !== loadPct && (
@@ -161,44 +154,24 @@ export function SewerDetailCard({
               }}
             />
           </div>
-          <div className="control-row" style={{ fontSize: 10, color: '#94a3b8', marginTop: 3 }}>
+          <div className="control-row measure-spec">
             <span>
-              Inlets:{' '}
+              Inlets{' '}
               {currentPipe?.inlet_ratio !== null && currentPipe?.inlet_ratio !== undefined
-                ? `${Math.round(currentPipe.inlet_ratio * 100)}% of cap`
-                : 'N/A'}
+                ? `${Math.round(currentPipe.inlet_ratio * 100)}%`
+                : '—'}
             </span>
             <span>
-              Cap:{' '}
-              {currentPipe?.capacity_m3s !== undefined
-                ? `${currentPipe.capacity_m3s.toFixed(2)} m³/s`
-                : 'N/A'}
+              {currentPipe?.capacity_m3s !== undefined ? `${currentPipe.capacity_m3s.toFixed(2)} m³/s` : '—'}
             </span>
           </div>
         </div>
 
         <div>
           <div className="section-label">
-            <span>Sewer-Linked Grey Infrastructure</span>
-            <span style={{ color: highTier.color }}>{highTier.label}</span>
+            <span>Grey infrastructure</span>
+            {!isModelled && <span>storm or combined pipes only</span>}
           </div>
-
-          {!isModelled && (
-            <div
-              style={{
-                fontSize: 11,
-                color: '#94a3b8',
-                padding: '8px 10px',
-                borderRadius: 8,
-                background: 'rgba(30, 41, 59, 0.65)',
-                border: '1px solid rgba(148, 163, 184, 0.18)',
-                marginBottom: 8,
-              }}
-            >
-              Sanitary/overflow pipes do not accept street stormwater runoff. Select a Combined or
-              Storm pipe to attach grey infrastructure.
-            </div>
-          )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <button
@@ -206,6 +179,7 @@ export function SewerDetailCard({
               disabled={!isModelled}
               className={`measure-option ${hasTank ? 'selected' : ''}`}
               onClick={() => onToggleTank(pipeId)}
+              title={`${tankMeta.description} ${tankMeta.defaultSpecs}`}
               data-testid="toggle-underground-tank-btn"
             >
               <div className="control-row">
@@ -218,12 +192,7 @@ export function SewerDetailCard({
                   ~{formatCad(tankCost)}
                 </span>
               </div>
-              <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 4 }}>
-                {tankMeta.description}
-              </div>
-              <div style={{ fontSize: 10, color: '#c4b5fd', marginTop: 4 }}>
-                {tankMeta.defaultSpecs}
-              </div>
+              <div className="measure-spec">{tankMeta.defaultSpecs}</div>
             </button>
 
             <button
@@ -231,6 +200,7 @@ export function SewerDetailCard({
               disabled={!isModelled}
               className={`measure-option ${hasRelief ? 'selected' : ''}`}
               onClick={() => onToggleRelief(pipeId)}
+              title={`${reliefMeta.description} ${reliefMeta.defaultSpecs}`}
               data-testid="toggle-sewer-relief-btn"
             >
               <div className="control-row">
@@ -243,12 +213,7 @@ export function SewerDetailCard({
                   ~{formatCad(reliefCost)}
                 </span>
               </div>
-              <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 4 }}>
-                {reliefMeta.description}
-              </div>
-              <div style={{ fontSize: 10, color: '#7dd3fc', marginTop: 4 }}>
-                {reliefMeta.defaultSpecs}
-              </div>
+              <div className="measure-spec">{reliefMeta.defaultSpecs}</div>
             </button>
           </div>
         </div>
