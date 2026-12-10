@@ -16,3 +16,4 @@ Build an interactive 3D web GIS cloudburst flood simulation and building triage 
 [[contribution-tracing|Contribution tracing]]: city-wide, per rain: which roofs, roads and paved areas load the overloaded sewers; tables, run times, check against 311, limits.
 [[drainage-areas|Drainage areas]]: 282 fixed sewer-catchment areas with a source profile each (roofs / roads / other paved / unpaved, density, risk), area types, shortlist of study areas, `POST /trace`.
 [[roof-storage|Roof storage per storm]]: recommended storage per roof type (green, blue, blue-green, cistern) with sources; storm start state; what changes in the engine and the roof triage.
+[[budget-cuts|Budget cuts]]: the three features removed for the budget curveball (trained model, smart valves, blackout mode), before/after and the numbers behind each cut.
