@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import {
+  Building2,
   ChevronLeft,
   ChevronRight,
   CloudRain,
   Crosshair,
+  Layers,
   Play,
   RotateCcw,
-  Sparkles,
   Waves,
 } from 'lucide-react';
 import { HISTORICAL_PRESETS } from '../services/localSurrogateEngine';
@@ -48,8 +49,6 @@ interface StormControlPanelProps {
   streetsGeoJson: StreetGeoJsonCollection | null;
   sewersGeoJson: SewerGeoJsonCollection | null;
   isRunning: boolean;
-  engineMode: 'local-surrogate' | 'live-api';
-  runtimeMs: number;
   collapsed: boolean;
   onToggleCollapsed: () => void;
   onChangeStormMode: (mode: 'historical' | 'synthetic') => void;
@@ -60,10 +59,11 @@ interface StormControlPanelProps {
   onChangeSyntheticSpatialMode: (mode: 'uniform' | 'hotspot') => void;
   onChangeSyntheticRadiusM: (val: number) => void;
   onTogglePlacingHotspot: () => void;
-  onAutoSelectTopFlooded: () => void;
+  onApplyFlatRoofsPreset: () => void;
+  onApplySewersPreset: () => void;
+  onApplyDistrictPackagePreset: () => void;
   onClearMeasures: () => void;
   onRerunSimulation: () => void;
-  areaName?: string;
   drainagePanel?: ReactNode;
 }
 
@@ -87,8 +87,6 @@ export function StormControlPanel({
   streetsGeoJson,
   sewersGeoJson,
   isRunning,
-  engineMode,
-  runtimeMs,
   collapsed,
   onToggleCollapsed,
   onChangeStormMode,
@@ -99,10 +97,11 @@ export function StormControlPanel({
   onChangeSyntheticSpatialMode,
   onChangeSyntheticRadiusM,
   onTogglePlacingHotspot,
-  onAutoSelectTopFlooded,
+  onApplyFlatRoofsPreset,
+  onApplySewersPreset,
+  onApplyDistrictPackagePreset,
   onClearMeasures,
   onRerunSimulation,
-  areaName,
   drainagePanel,
 }: StormControlPanelProps) {
   const [stormOpen, setStormOpen] = useState(true);
@@ -199,10 +198,6 @@ export function StormControlPanel({
             <h1 className="panel-title">Cloudburst Sandbox</h1>
           </div>
           <div className="card-title">
-            <span className="engine-pill" title="Simulation engine and last run time">
-              <Waves size={11} />
-              {engineMode === 'live-api' ? 'Live API' : 'Local'} · {runtimeMs} ms
-            </span>
             <button
               type="button"
               className="icon-btn"
@@ -215,9 +210,6 @@ export function StormControlPanel({
             </button>
           </div>
         </div>
-        <p className="panel-subtitle" data-testid="active-area-subtitle">
-          {areaName ?? 'Loading area...'}
-        </p>
       </div>
 
       <div className="panel-scroll">
@@ -226,11 +218,6 @@ export function StormControlPanel({
         <details className="fold" open={stormOpen} onToggle={(e) => setStormOpen(e.currentTarget.open)}>
           <summary className="section-label">
             <span>Storm</span>
-            <span className="fold-value">
-              {stormMode === 'historical'
-                ? `${activePreset.total_mm} mm · ${activePreset.duration_h} h`
-                : `${syntheticTotalMm} mm · ${syntheticDurationH} h`}
-            </span>
           </summary>
           <div className="segmented-tabs">
             <button
@@ -370,13 +357,7 @@ export function StormControlPanel({
         <details className="fold" open={measuresOpen} onToggle={(e) => setMeasuresOpen(e.currentTarget.open)}>
           <summary className="section-label">
             <span>Measures</span>
-            <span className="fold-value" style={{ color: '#34d399' }} data-testid="staged-measure-count">
-              {totalStagedCount} staged
-            </span>
           </summary>
-          <p className="hint" title="Roofs: $ to $$. Streets: green corridors, $$. Pipes (Sewers overlay): tanks and relief sewers, $$$.">
-            Click a roof, street or pipe to stage a measure.
-          </p>
 
           {totalStagedCount > 0 && (
             <div className="tier-summary-list" data-testid="cost-tier-summary">
@@ -408,21 +389,45 @@ export function StormControlPanel({
             </div>
           )}
 
-          <div className="control-row" style={{ gap: 6, justifyContent: 'flex-start' }}>
+          <div className="control-row" style={{ gap: 6, justifyContent: 'flex-start', flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn-small"
-              onClick={onAutoSelectTopFlooded}
-              title="Stage a blue-green roof (or the best eligible measure) on the 25 most flooded roofs"
-              data-testid="auto-select-roofs-btn"
+              disabled={isRunning}
+              onClick={onApplyFlatRoofsPreset}
+              title="Apply blue-green / blue / green roofs to all eligible flat roofs and run"
+              data-testid="preset-all-flat-roofs-btn"
             >
-              <Sparkles size={12} />
-              Top 25 roofs
+              <Building2 size={12} />
+              All flat roofs
+            </button>
+            <button
+              type="button"
+              className="btn-small"
+              disabled={isRunning}
+              onClick={onApplySewersPreset}
+              title="Apply underground tanks and relief sewers to overloaded pipes and run"
+              data-testid="preset-sewers-btn"
+            >
+              <Waves size={12} />
+              All Sewers
+            </button>
+            <button
+              type="button"
+              className="btn-small"
+              disabled={isRunning}
+              onClick={onApplyDistrictPackagePreset}
+              title="Apply area-wide roofs, top 30 street infiltration corridors, and sewer tanks/relief on overloaded pipes and run"
+              data-testid="preset-district-package-btn"
+            >
+              <Layers size={12} />
+              Implement All Measures
             </button>
             {totalStagedCount > 0 && (
               <button
                 type="button"
                 className="btn-small"
+                disabled={isRunning}
                 onClick={onClearMeasures}
                 title="Remove every staged measure and re-run"
                 data-testid="clear-measures-btn"

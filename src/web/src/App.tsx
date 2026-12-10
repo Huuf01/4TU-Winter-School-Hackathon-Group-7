@@ -12,15 +12,15 @@ import { GpuDatacenterPanel } from './components/GpuDatacenterPanel';
 import { KpiBar } from './components/KpiBar';
 import { ModeMenu } from './components/ModeMenu';
 import { MapView } from './components/MapView';
+import { OfflineDataCard } from './components/OfflineDataCard';
 import { SewerDetailCard } from './components/SewerDetailCard';
 import { StormControlPanel } from './components/StormControlPanel';
 import { StreetDetailCard } from './components/StreetDetailCard';
 import { WeatherOverlay } from './components/WeatherOverlay';
 import { HISTORICAL_PRESETS } from './services/localSurrogateEngine';
 import { floodPowerFor } from './services/floodPower';
-import { GPU_DC, featureCentroid, gpuDatacenterState } from './services/gpuDatacenter';
+import { featureCentroid, gpuBldgIdForArea, gpuDatacenterState } from './services/gpuDatacenter';
 import {
-  fetchDrainageAreasGeoJson,
   fetchDrainageAreasMeta,
   fetchDrainageProfiles,
   runDrainageTrace,
@@ -30,10 +30,8 @@ import type {
   AreaManifest,
   BuildingGeoJsonCollection,
   BuildingResult,
-  DrainageAreaGeoJsonCollection,
   DrainageAreaProfile,
   DrainageAreasMeta,
-  DrainageColorMode,
   DrainageReference,
   HyetographType,
   MeasureType,
@@ -116,20 +114,18 @@ export default function App() {
   // GRO-14: Top 3 most affected drainage areas, source profiles & /trace
   const [activeAreaId, setActiveAreaId] = useState<string>(TOP_3_AREA_IDS[0]);
   const activeBundle = bundleForAreaId(activeAreaId);
-  const [showDrainageAreas, setShowDrainageAreas] = useState<boolean>(true);
   const [showAreaProfileCard, setShowAreaProfileCard] = useState<boolean>(true);
-  const [drainageColorMode, setDrainageColorMode] = useState<DrainageColorMode>('leading_source');
+  const [showOfflineCard, setShowOfflineCard] = useState<boolean>(false);
   const [drainageMeta, setDrainageMeta] = useState<DrainageAreasMeta | null>(null);
   const [drainageProfiles, setDrainageProfiles] = useState<DrainageAreaProfile[]>([]);
   const [drainageReference, setDrainageReference] = useState<DrainageReference | null>(null);
-  const [drainageGeoJson, setDrainageGeoJson] = useState<DrainageAreaGeoJsonCollection | null>(null);
   const [drainageLoading, setDrainageLoading] = useState<boolean>(false);
   const [drainageError, setDrainageError] = useState<string | null>(null);
   const [traceResult, setTraceResult] = useState<TraceResponse | null>(null);
   const [isTracing, setIsTracing] = useState<boolean>(false);
   const [traceError, setTraceError] = useState<string | null>(null);
   const [cameraRequest, setCameraRequest] = useState<{
-    kind: 'top3' | 'bundle';
+    kind: 'bundle';
     nonce: number;
   } | null>(null);
 
@@ -395,6 +391,7 @@ export default function App() {
       setSelectedStreetId(null);
       setSelectedPipeId(null);
       setShowAreaProfileCard(false);
+      setShowOfflineCard(false);
     }
   };
 
@@ -404,6 +401,7 @@ export default function App() {
       setSelectedBldgId(null);
       setSelectedPipeId(null);
       setShowAreaProfileCard(false);
+      setShowOfflineCard(false);
     }
   };
 
@@ -413,6 +411,7 @@ export default function App() {
       setSelectedBldgId(null);
       setSelectedStreetId(null);
       setShowAreaProfileCard(false);
+      setShowOfflineCard(false);
     }
   };
 
@@ -422,6 +421,7 @@ export default function App() {
       setSelectedBldgId(null);
       setSelectedStreetId(null);
       setSelectedPipeId(null);
+      setShowOfflineCard(false);
       setShowAreaProfileCard(true);
       if (areaId === activeAreaId) {
         setCameraRequest({ kind: 'bundle', nonce: Date.now() });
@@ -432,7 +432,7 @@ export default function App() {
     [activeAreaId],
   );
 
-  // Load Top 3 drainage profiles & outlines once on mount
+  // Load Top 3 drainage profiles once on mount
   useEffect(() => {
     let cancelled = false;
     setDrainageLoading(true);
@@ -444,17 +444,10 @@ export default function App() {
           fetchDrainageAreasMeta(),
           fetchDrainageProfiles(),
         ]);
-        const geo = await fetchDrainageAreasGeoJson(meta.geojson_url);
-        const top3Set = new Set(TOP_3_AREA_IDS);
-        const top3Geo: DrainageAreaGeoJsonCollection = {
-          type: 'FeatureCollection',
-          features: geo.features.filter((f) => top3Set.has(f.properties.area_id)),
-        };
         if (!cancelled) {
           setDrainageMeta(meta);
           setDrainageProfiles(profilesRes.areas);
           setDrainageReference(profilesRes.reference);
-          setDrainageGeoJson(top3Geo);
         }
       } catch (err) {
         if (!cancelled) {
@@ -540,26 +533,89 @@ export default function App() {
     setStagedPipeReliefs((prev) => ({ ...prev, [pipeId]: !prev[pipeId] }));
   };
 
-  const handleAutoSelectTopFlooded = () => {
-    if (!simResult) return;
-    const candidates = [...simResult.baselineResponse.buildings]
-      .filter((b) => b.depth_max_m > 0.05 && b.eligible_measures.length > 0)
-      .sort((a, b) => b.depth_max_m - a.depth_max_m)
-      .slice(0, 25);
+  const pickRoofMeasures = (includeCisterns: boolean): Record<string, MeasureType> => {
+    if (!simResult) return {};
+    const pref: MeasureType[] = includeCisterns
+      ? ['blue_green_roof', 'blue_roof', 'extensive_green_roof', 'cistern_disconnection']
+      : ['blue_green_roof', 'blue_roof', 'extensive_green_roof'];
+    const next: Record<string, MeasureType> = {};
+    for (const b of simResult.baselineResponse.buildings) {
+      const m = pref.find((t) => b.eligible_measures.includes(t));
+      if (m) next[b.bldg_id] = m;
+    }
+    return next;
+  };
 
-    setStagedMeasures((prev) => {
-      const next = { ...prev };
-      for (const c of candidates) {
-        if (c.eligible_measures.includes('blue_green_roof')) {
-          next[c.bldg_id] = 'blue_green_roof';
-        } else if (c.eligible_measures.includes('blue_roof')) {
-          next[c.bldg_id] = 'blue_roof';
-        } else {
-          next[c.bldg_id] = c.eligible_measures[0];
-        }
-      }
-      return next;
-    });
+  const pickOverloadedSewerInterventions = (): {
+    tanks: Record<string, boolean>;
+    reliefs: Record<string, boolean>;
+  } => {
+    const tanks: Record<string, boolean> = {};
+    const reliefs: Record<string, boolean> = {};
+    const statusPriority: Record<string, number> = {
+      surcharged: 3,
+      inlets_full: 2,
+      high: 1,
+      ok: 0,
+    };
+    const topPipes = (simResult?.baselineResponse.pipes ?? [])
+      .filter((p) => p.status !== 'not_modelled')
+      .sort((a, b) => {
+        const pDiff = (statusPriority[b.status] ?? 0) - (statusPriority[a.status] ?? 0);
+        if (pDiff !== 0) return pDiff;
+        return (
+          Math.max(b.load_ratio ?? 0, b.inlet_ratio ?? 0) -
+          Math.max(a.load_ratio ?? 0, a.inlet_ratio ?? 0)
+        );
+      })
+      .slice(0, 25);
+    for (const p of topPipes) {
+      tanks[p.pipe_id] = true;
+      reliefs[p.pipe_id] = true;
+    }
+    return { tanks, reliefs };
+  };
+
+  const handleApplyFlatRoofsPreset = () => {
+    if (!simResult) return;
+    const nextMeasures = pickRoofMeasures(false);
+    setStagedMeasures(nextMeasures);
+    setStagedStreetCorridors({});
+    setStagedPipeTanks({});
+    setStagedPipeReliefs({});
+    void executeSimulation(undefined, nextMeasures, {}, {}, {}, true);
+  };
+
+  const handleApplySewersPreset = () => {
+    if (!simResult) return;
+    const { tanks, reliefs } = pickOverloadedSewerInterventions();
+    setStagedMeasures({});
+    setStagedStreetCorridors({});
+    setStagedPipeTanks(tanks);
+    setStagedPipeReliefs(reliefs);
+    setShowSewerOverlay(true);
+    void executeSimulation(undefined, {}, {}, tanks, reliefs, true);
+  };
+
+  const handleApplyDistrictPackagePreset = () => {
+    if (!simResult) return;
+    const nextMeasures = pickRoofMeasures(true);
+
+    const nextCorridors: Record<string, boolean> = {};
+    const topStreets = [...(streetsGeoJson?.features ?? [])]
+      .sort((a, b) => (b.properties.length_m ?? 0) - (a.properties.length_m ?? 0))
+      .slice(0, 30);
+    for (const f of topStreets) {
+      nextCorridors[String(f.properties.street_id)] = true;
+    }
+
+    const { tanks, reliefs } = pickOverloadedSewerInterventions();
+
+    setStagedMeasures(nextMeasures);
+    setStagedStreetCorridors(nextCorridors);
+    setStagedPipeTanks(tanks);
+    setStagedPipeReliefs(reliefs);
+    void executeSimulation(undefined, nextMeasures, nextCorridors, tanks, reliefs, true);
   };
 
   const handleClearMeasures = () => {
@@ -660,6 +716,7 @@ export default function App() {
     stormMode === 'historical' ? activePreset.duration_h : syntheticDurationH;
 
   // GRO-4: GPU data centre state for the view being shown
+  const activeGpuBldgId = gpuBldgIdForArea(manifest?.area ?? activeBundle);
   const activeResponse =
     simResult &&
     (viewMode === 'baseline' || appliedActionsCount === 0
@@ -677,24 +734,26 @@ export default function App() {
   );
   const gpuSite = useMemo(() => {
     if (!gpuMode || !buildingsGeoJson) return null;
-    const f = buildingsGeoJson.features.find((x) => x.properties.bldg_id === GPU_DC.bldgId);
+    const f = buildingsGeoJson.features.find((x) => x.properties.bldg_id === activeGpuBldgId);
     if (!f) return null;
     return {
       lonLat: featureCentroid(f),
       roofHeightM: f.properties.height_avg_m ?? 10,
       label: 'GPU Data Center · Critical Compute',
     };
-  }, [gpuMode, buildingsGeoJson]);
+  }, [gpuMode, buildingsGeoJson, activeGpuBldgId]);
 
   const handleToggleGpu = () => {
     const next = !gpuMode;
     setGpuMode(next);
     if (next && buildingsGeoJson) {
-      setSelectedBldgId(GPU_DC.bldgId);
+      setSelectedBldgId(activeGpuBldgId);
       setSelectedStreetId(null);
       setSelectedPipeId(null);
+      setShowAreaProfileCard(false);
+      setShowOfflineCard(false);
     }
-    if (!next && selectedBldgId === GPU_DC.bldgId) setSelectedBldgId(null);
+    if (!next && selectedBldgId === activeGpuBldgId) setSelectedBldgId(null);
     void executeSimulation(
       undefined,
       stagedMeasures,
@@ -791,13 +850,7 @@ export default function App() {
         gpuSite={gpuSite}
         steamIntensity={gpuState?.steam_intensity ?? 0}
         offlineBasemap={offline}
-        showDrainageAreas={showDrainageAreas}
-        drainageColorMode={drainageColorMode}
-        drainageGeoJson={drainageGeoJson}
-        drainageProfileMap={drainageProfileMap}
-        selectedAreaId={activeAreaId}
         traceResult={traceResult}
-        onSelectArea={handleSelectTopArea}
         cameraRequest={cameraRequest}
       />
 
@@ -827,8 +880,6 @@ export default function App() {
         streetsGeoJson={streetsGeoJson}
         sewersGeoJson={sewersGeoJson}
         isRunning={isRunning}
-        engineMode={simResult?.engineMode ?? 'local-surrogate'}
-        runtimeMs={simResult?.runtimeMs ?? 0}
         onChangeStormMode={handleChangeStormMode}
         onSelectPreset={handleSelectPreset}
         onChangeSyntheticTotalMm={setSyntheticTotalMm}
@@ -840,7 +891,9 @@ export default function App() {
         }}
         onChangeSyntheticRadiusM={setSyntheticRadiusM}
         onTogglePlacingHotspot={() => setPlacingHotspot((p) => !p)}
-        onAutoSelectTopFlooded={handleAutoSelectTopFlooded}
+        onApplyFlatRoofsPreset={handleApplyFlatRoofsPreset}
+        onApplySewersPreset={handleApplySewersPreset}
+        onApplyDistrictPackagePreset={handleApplyDistrictPackagePreset}
         onClearMeasures={handleClearMeasures}
         onRerunSimulation={() =>
           void executeSimulation(
@@ -852,29 +905,21 @@ export default function App() {
             totalStagedNow > 0,
           )
         }
-        areaName={manifest.name}
         drainagePanel={
           <DrainageAreasPanel
             activeAreaId={activeAreaId}
             areas={drainageProfiles}
-            showDrainageAreas={showDrainageAreas}
             showAreaProfileCard={showAreaProfileCard}
-            drainageColorMode={drainageColorMode}
             isLoading={drainageLoading}
             loadError={drainageError}
             onSelectTopArea={handleSelectTopArea}
-            onFlyToTop3={() => {
-              setShowDrainageAreas(true);
-              setCameraRequest({ kind: 'top3', nonce: Date.now() });
-            }}
             onToggleProfileCard={() => {
               setSelectedBldgId(null);
               setSelectedStreetId(null);
               setSelectedPipeId(null);
+              setShowOfflineCard(false);
               setShowAreaProfileCard((v) => !v);
             }}
-            onToggleDrainageAreas={() => setShowDrainageAreas((v) => !v)}
-            onChangeColorMode={setDrainageColorMode}
           />
         }
       />
@@ -896,7 +941,19 @@ export default function App() {
           onToggleSewerOverlay={() => setShowSewerOverlay((v) => !v)}
           onToggleWeatherFx={() => setWeatherFxEnabled((v) => !v)}
           onToggleGpu={handleToggleGpu}
-          onToggleBlackout={() => setBlackoutMode((b) => !b)}
+          onToggleBlackout={() => {
+            const next = !blackoutMode;
+            setBlackoutMode(next);
+            if (next) {
+              setSelectedBldgId(null);
+              setSelectedStreetId(null);
+              setSelectedPipeId(null);
+              setShowAreaProfileCard(false);
+              setShowOfflineCard(true);
+            } else {
+              setShowOfflineCard(false);
+            }
+          }}
         />
         {offline && (
           <BlackoutIndicator
@@ -920,7 +977,7 @@ export default function App() {
           onClose={() => setSelectedBldgId(null)}
           extra={
             <>
-              {gpuState && selectedFeature.properties.bldg_id === GPU_DC.bldgId && (
+              {gpuState && selectedFeature.properties.bldg_id === activeGpuBldgId && (
                 <GpuDatacenterPanel
                   state={gpuState}
                   onApplyRecommendation={handleApplyGpuRecommendation}
@@ -955,6 +1012,14 @@ export default function App() {
           isTracing={isTracing}
           traceError={traceError}
           onClose={() => setShowAreaProfileCard(false)}
+        />
+      )}
+
+      {offline && showOfflineCard && (
+        <OfflineDataCard
+          browserOnline={browserOnline}
+          engineMode={simResult?.engineMode ?? 'local-surrogate'}
+          onClose={() => setShowOfflineCard(false)}
         />
       )}
 

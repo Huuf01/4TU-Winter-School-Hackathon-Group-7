@@ -464,7 +464,7 @@ select.dark-select {
   height: 7px;
   border-radius: 4px;
   width: 100%;
-  background: linear-gradient(90deg, rgba(56, 189, 248, 0.45), #0ea5e9, #2563eb, #6366f1);
+  background: linear-gradient(90deg, rgba(186, 230, 253, 0.35), #38bdf8, #06b6d4, #2563eb, #6366f1, #c026d3);
 }
 
 .delta-ramp-bar {

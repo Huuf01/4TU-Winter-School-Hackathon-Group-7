@@ -18,6 +18,12 @@ import type {
 // Same values as GPU_DC in src/flood_engine/config.py
 export const GPU_DC = {
   bldgId: 'TO3DM2025-101157',
+  bldgIdByArea: {
+    area1: 'TO3DM2025-101157',
+    da034: 'TO3DM2025-370848',
+    da208: 'TO3DM2025-75947',
+    da036: 'TO3DM2025-116908',
+  } as Record<string, string>,
   label: 'Local AI / GPU Data Center (Critical Compute)',
   alert: 'GPU Cluster at risk — involuntary liquid cooling detected',
   itLoadW: 20e6, // ASSUMPTION: a 20 MW AI hall
@@ -34,6 +40,11 @@ const MEASURE_PREFERENCE: MeasureType[] = [
   'extensive_green_roof',
   'cistern_disconnection',
 ];
+
+export function gpuBldgIdForArea(area?: string): string {
+  if (!area) return GPU_DC.bldgId;
+  return GPU_DC.bldgIdByArea[area] ?? GPU_DC.bldgId;
+}
 
 export function featureCentroid(f: BuildingGeoJsonFeature): [number, number] {
   const g = f.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon;
@@ -58,8 +69,9 @@ function surrogateBlock(
   features: BuildingGeoJsonFeature[],
   durationH: number,
 ): GpuDatacenterResult | undefined {
-  const me = response.buildings.find((b) => b.bldg_id === GPU_DC.bldgId);
-  const site = features.find((f) => f.properties.bldg_id === GPU_DC.bldgId);
+  const bldgId = gpuBldgIdForArea(response.area);
+  const me = response.buildings.find((b) => b.bldg_id === bldgId);
+  const site = features.find((f) => f.properties.bldg_id === bldgId);
   if (!me || !site) return undefined;
   const depth = me.depth_max_m;
   const flooded = depth >= GPU_DC.minDepthM;
@@ -68,7 +80,7 @@ function surrogateBlock(
     ? Math.min(1, (depth - GPU_DC.minDepthM) / (GPU_DC.fullPlumeDepthM - GPU_DC.minDepthM))
     : 0;
   const block: GpuDatacenterResult = {
-    bldg_id: GPU_DC.bldgId,
+    bldg_id: bldgId,
     label: GPU_DC.label,
     depth_max_m: depth,
     steam_intensity: Number(intensity.toFixed(3)),

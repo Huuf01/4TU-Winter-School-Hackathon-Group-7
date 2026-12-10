@@ -32,14 +32,20 @@ def upstream_cells(area: Area, cells: np.ndarray) -> np.ndarray:
     return m
 
 
+def bldg_id_for_area(area_name: str) -> str:
+    """Return the designated GPU data centre building id for `area_name`."""
+    return C.GPU_DC.get("bldg_id_by_area", {}).get(area_name, C.GPU_DC["bldg_id"])
+
+
 def site(area: Area) -> dict:
     """The data centre's row, its ring cells, and the roofs that drain to its flooded surroundings
     (cached on the area: the drainage tree does not change between runs)."""
     if "gpu_site" not in area.notes:
+        bldg_id = bldg_id_for_area(area.name)
         ids = area.buildings["bldg_id"].astype(str).to_numpy()
-        hit = np.flatnonzero(ids == C.GPU_DC["bldg_id"])
+        hit = np.flatnonzero(ids == bldg_id)
         if len(hit) == 0:
-            raise ValueError(f"GPU data centre {C.GPU_DC['bldg_id']} is not in area {area.name}")
+            raise ValueError(f"GPU data centre {bldg_id} is not in area {area.name}")
         k = int(hit[0])
         ring = area.ring_index[k]
         # the depressions the ring touches, and everything upstream of them
@@ -62,6 +68,7 @@ def site(area: Area) -> dict:
 def assess(area: Area, run: RunResult) -> dict:
     """The `gpu_datacenter` block of the response for one run."""
     g = C.GPU_DC
+    bldg_id = bldg_id_for_area(area.name)
     s = site(area)
     d = run.depth.ravel()[s["ring"]]
     depth = float(d.max()) if len(d) else 0.0
@@ -74,7 +81,7 @@ def assess(area: Area, run: RunResult) -> dict:
     if flooded:
         intensity = min(1.0, (depth - g["min_depth_m"]) / (g["full_plume_depth_m"] - g["min_depth_m"]))
     out = {
-        "bldg_id": g["bldg_id"],
+        "bldg_id": bldg_id,
         "label": g["label"],
         "depth_max_m": round(depth, 3),
         "wet_perimeter_m2": round(float(wet.sum() * area.cell_area), 1),

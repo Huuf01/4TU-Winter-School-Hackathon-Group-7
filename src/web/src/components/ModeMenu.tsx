@@ -75,7 +75,7 @@ export function ModeMenu({
         onClick={onToggleWeatherFx}
         icon={<CloudLightning size={13} />}
         label="FX"
-        title="Storm clouds, rain and water effects"
+        title="Storm clouds, rain, water waves and pressurized sewer spouts"
         testId="toggle-weather-fx-btn"
         tone="fx"
       />
@@ -84,7 +84,7 @@ export function ModeMenu({
         onClick={onToggleGpu}
         icon={<Cpu size={13} />}
         label="GPU"
-        title="Easter egg: a GPU data centre in Liberty Village"
+        title="Easter egg: a GPU data centre in each study area"
         testId="gpu-toggle"
         tone="gpu"
       />

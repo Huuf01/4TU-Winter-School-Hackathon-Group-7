@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, MapPin, X } from 'lucide-react';
+import { Activity, MapPin, X } from 'lucide-react';
 import type {
   DrainageAreaProfile,
   DrainageReference,
@@ -24,20 +24,12 @@ const SOURCE_ROWS: Array<{
   { key: 'roofs', label: 'Roofs', color: '#38bdf8' },
   { key: 'other_paved', label: 'Other paved', color: '#f59e0b' },
   { key: 'roads', label: 'Roads', color: '#a855f7' },
-  { key: 'unpaved', label: 'Unpaved ground', color: '#22c55e' },
+  { key: 'unpaved', label: 'Unpaved', color: '#22c55e' },
 ];
-
-const FALLBACK_LIMITS =
-  'Screening arithmetic without hydraulics: no surcharge, backwater or travel time; nearest sewer assumed for every roof. See docs/contribution-tracing.md.';
 
 function formatPct(val: number | null | undefined): string {
   if (val == null || Number.isNaN(val)) return '—';
   return `${Math.round(val * 100)}%`;
-}
-
-function formatNum(val: number | null | undefined, digits = 0): string {
-  if (val == null || Number.isNaN(val)) return '—';
-  return val.toFixed(digits);
 }
 
 interface SourceShareBlockProps {
@@ -67,19 +59,9 @@ function SourceShareBlock({ title, subtitle, shares, refShares, testId }: Source
             <div key={row.key}>
               <div className="control-row" style={{ fontSize: 11, marginBottom: 3 }}>
                 <span style={{ color: '#cbd5e1' }}>{row.label}</span>
-                <span style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                  <strong style={{ color: '#f8fafc', fontVariantNumeric: 'tabular-nums' }}>
-                    {formatPct(val)}
-                  </strong>
-                  {refPct != null && (
-                    <span
-                      style={{ fontSize: 10, color: '#64748b', fontVariantNumeric: 'tabular-nums' }}
-                      title="City-wide reference share for comparison"
-                    >
-                      ref {Math.round(refPct)}%
-                    </span>
-                  )}
-                </span>
+                <strong style={{ color: '#f8fafc', fontVariantNumeric: 'tabular-nums' }}>
+                  {formatPct(val)}
+                </strong>
               </div>
               <div className="source-bar-track">
                 <div
@@ -98,13 +80,6 @@ function SourceShareBlock({ title, subtitle, shares, refShares, testId }: Source
           );
         })}
       </div>
-
-      {refShares && (
-        <div className="source-ref-legend">
-          <span className="source-ref-tick-sample" />
-          <span>Vertical tick = city-wide reference line</span>
-        </div>
-      )}
     </div>
   );
 }
@@ -138,7 +113,7 @@ export function DrainageAreaProfileCard({
     ? traceResult.storm.type === 'historic' && traceResult.storm.storm
       ? `Historic ${traceResult.storm.storm}`
       : `${traceResult.storm.total_mm ?? 80} mm / ${traceResult.storm.duration_h ?? 2} h`
-    : 'Active viewer storm';
+    : 'Active storm';
 
   return (
     <aside className="glass-panel right-area-card" data-testid="drainage-area-profile-card">
@@ -174,9 +149,8 @@ export function DrainageAreaProfileCard({
             marginTop: 8,
           }}
         >
-          <span className="area-badge area-badge-id">{area.area_id}</span>
           <span className="area-badge area-badge-rank" data-testid="area-profile-rank">
-            {area.risk_rank != null ? `Risk Rank #${area.risk_rank} / 277` : 'Unranked'}
+            {area.risk_rank != null ? `#${area.risk_rank}` : 'Unranked'}
           </span>
           <span
             className={`area-badge ${
@@ -199,76 +173,38 @@ export function DrainageAreaProfileCard({
           <div className="area-stat-box">
             <span className="area-stat-label">Buildings</span>
             <strong className="area-stat-val">{area.n_buildings.toLocaleString()}</strong>
-            <span className="area-stat-sub">
-              {area.buildings_per_ha.toFixed(1)}/ha · {area.area_km2.toFixed(2)} km²
-            </span>
           </div>
           <div className="area-stat-box">
-            <span className="area-stat-label">Combined Sewers</span>
+            <span className="area-stat-label">Combined</span>
             <strong className="area-stat-val">{Math.round(area.combined_share * 100)}%</strong>
-            <span className="area-stat-sub">{area.sewer_system}</span>
           </div>
           <div className="area-stat-box">
-            <span className="area-stat-label">Exposed (Design)</span>
+            <span className="area-stat-label">Exposed (Synth.)</span>
             <strong className="area-stat-val">
               {area.exposed_design != null ? Math.round(area.exposed_design) : '—'}
             </strong>
-            <span className="area-stat-sub">
-              {area.buildings_on_overloaded_design != null
-                ? `${Math.round(area.buildings_on_overloaded_design)} on overloaded pipes`
-                : '80 mm in 2 h'}
-            </span>
           </div>
           <div className="area-stat-box">
-            <span className="area-stat-label">Exposed (Hist. Mean)</span>
+            <span className="area-stat-label">Exposed (Hist.)</span>
             <strong className="area-stat-val">
               {area.exposed_hist != null ? area.exposed_hist.toFixed(1) : '—'}
             </strong>
-            <span className="area-stat-sub">
-              {area.storms_hit_observed != null
-                ? `Hit in ${area.storms_hit_observed} obs. storms`
-                : '14 historic storms'}
-            </span>
           </div>
         </div>
 
-        {area.n_parts > 1 && area.largest_part_share < 0.9 && (
-          <div className="area-interlock-note">
-            Split geometry ({area.n_parts} parts, largest {Math.round(area.largest_part_share * 100)}
-            %): old-city sewers interlock with neighbouring areas.
-          </div>
-        )}
-
-        {/* Screening interpretation */}
-        <div className="area-measure-hint">
-          {isNoOverload ? (
-            <span>No overloaded street-water pipes in this area under baseline screening.</span>
-          ) : isRoofDom ? (
-            <span>
-              <strong>Leading source: {area.leading_source_design}.</strong> Roof measures address
-              the largest share of overloaded sewer load here.
-            </span>
-          ) : (
-            <span>
-              <strong>Leading source: {area.leading_source_design}.</strong> Street and ground
-              measures address the largest share of overloaded sewer load here.
-            </span>
-          )}
-        </div>
-
-        {/* Design storm 4-source shares + city-wide reference tick */}
+        {/* Synthetic storm 4-source shares + city-wide reference tick */}
         <SourceShareBlock
-          title="Design Storm Source Profile"
-          subtitle="80 mm in 2 h"
+          title="Synthetic Storm Profile"
+          subtitle="80 mm / 2 h"
           shares={designShares}
           refShares={reference?.city.design.load_share}
           testId="area-design-shares"
         />
 
-        {/* Historic storms 4-source shares + city-wide reference tick */}
+        {/* Historic storm 4-source shares + city-wide reference tick */}
         <SourceShareBlock
-          title="Historic Storms Source Profile"
-          subtitle="Mean of 14 storms"
+          title="Historic Storm Profile"
+          subtitle="14 storms"
           shares={histShares}
           refShares={reference?.city.hist.load_share}
           testId="area-historic-shares"
@@ -292,26 +228,19 @@ export function DrainageAreaProfileCard({
             </div>
           ) : isTracing && !traceResult ? (
             <div style={{ fontSize: 11, color: '#94a3b8' }}>
-              Running contribution trace for {area.area_id}...
+              Tracing {area.area_id}...
             </div>
           ) : traceResult ? (
             <>
-              <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 8 }}>
-                {stormLabel} · median rain {traceResult.storm.rain_mm.total_median} mm (peak 60m{' '}
-                {traceResult.storm.rain_mm.peak60_median} mm)
-              </div>
-
               <div className="trace-shares-grid" data-testid="trace-numeric-shares">
                 {SOURCE_ROWS.map((row) => {
                   const share = traceResult.kpis.contribution_share[row.key];
-                  const exp = traceResult.kpis.contribution_exposed_buildings[row.key];
                   return (
                     <div key={row.key} className="trace-share-cell">
                       <span className="trace-share-label" style={{ color: row.color }}>
                         {row.label}
                       </span>
                       <strong className="trace-share-pct">{formatPct(share)}</strong>
-                      <span className="trace-share-exp">{formatNum(exp, 1)} bldgs</span>
                     </div>
                   );
                 })}
@@ -328,27 +257,22 @@ export function DrainageAreaProfileCard({
                   <strong style={{ color: '#fbbf24' }}>
                     {traceResult.kpis.buildings_on_overloaded_pipes}
                   </strong>{' '}
-                  exposed bldgs ({traceResult.kpis.exposed_buildings.toFixed(1)} wtd)
-                </span>
-                <span>
-                  <strong style={{ color: '#22d3ee' }}>{traceResult.top_roofs.length}</strong> top
-                  roofs
+                  exposed
                 </span>
               </div>
 
               {traceResult.top_roofs.length > 0 && (
                 <div style={{ marginTop: 8 }}>
                   <div style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase', marginBottom: 4 }}>
-                    Top Contributing Roofs (on map in cyan)
+                    Top Roofs
                   </div>
                   <div className="top-roofs-list" data-testid="trace-top-roofs-list">
-                    {traceResult.top_roofs.slice(0, 5).map((roof) => (
+                    {traceResult.top_roofs.slice(0, 3).map((roof) => (
                       <div key={`${roof.rank}-${roof.pipe_id}`} className="top-roof-row">
                         <span style={{ color: '#22d3ee', fontWeight: 700 }}>#{roof.rank}</span>
                         <span>{roof.roof_m2.toLocaleString()} m²</span>
-                        <span style={{ color: '#94a3b8' }}>{roof.pipe_id}</span>
                         <span style={{ fontWeight: 600 }}>
-                          {roof.attributed_exposed_buildings.toFixed(2)} exp.
+                          {roof.attributed_exposed_buildings.toFixed(1)} exp.
                         </span>
                       </div>
                     ))}
@@ -357,12 +281,6 @@ export function DrainageAreaProfileCard({
               )}
             </>
           ) : null}
-        </div>
-
-        {/* Mandatory limits disclaimer */}
-        <div className="trace-limits-box" data-testid="trace-limits-note">
-          <AlertTriangle size={13} color="#fbbf24" style={{ flexShrink: 0, marginTop: 1 }} />
-          <span>{traceResult?.limits ?? FALLBACK_LIMITS}</span>
         </div>
       </div>
     </aside>

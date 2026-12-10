@@ -180,6 +180,12 @@ MEASURE_COSTS = {
 # block that floods in both historical presets and that blue roofs upstream can clear.
 GPU_DC = {
     "bldg_id": "TO3DM2025-101157",
+    "bldg_id_by_area": {
+        "area1": "TO3DM2025-101157",
+        "da034": "TO3DM2025-370848",  # Area 1 (Birchcliffe-Cliffside 2), 12,261 m2 industrial flat roof
+        "da208": "TO3DM2025-75947",   # Area 2 (Rockcliffe-Smythe 2), 10,367 m2 flat-roofed hall
+        "da036": "TO3DM2025-116908",  # Area 3 (Briar Hill-Belgravia), 1,215 m2 flat-roofed building
+    },
     "label": "Local AI / GPU Data Center (Critical Compute)",
     "alert": "GPU Cluster at risk — involuntary liquid cooling detected",
     "it_load_w": 20e6,  # ASSUMPTION: a 20 MW AI hall

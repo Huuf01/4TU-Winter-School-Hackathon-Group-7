@@ -87,15 +87,6 @@ export function KpiBar({
         >
           With measures
         </button>
-        <button
-          type="button"
-          className={`view-mode-btn ${viewMode === 'delta' ? 'active-delta' : ''}`}
-          disabled={!hasMeasuresApplied}
-          onClick={() => onChangeViewMode('delta')}
-          data-testid="view-mode-delta"
-        >
-          Δ depth
-        </button>
       </div>
 
       <div className="kpi-grid">

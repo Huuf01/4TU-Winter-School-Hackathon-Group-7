@@ -5,9 +5,6 @@ import type {
   BuildingGeoJsonCollection,
   BuildingResult,
   DepthGridData,
-  DrainageAreaGeoJsonCollection,
-  DrainageAreaProfile,
-  DrainageColorMode,
   MeasureType,
   PipeResult,
   SewerGeoJsonCollection,
@@ -54,88 +51,15 @@ interface MapViewProps {
   steamIntensity?: number;
   /** GRO-8: draw the basemap from the local Area 1 layers instead of OpenStreetMap (no Internet use) */
   offlineBasemap?: boolean;
-  /** GRO-14: 282 drainage areas layer, source profiles, and /trace overlay */
-  showDrainageAreas?: boolean;
-  drainageColorMode?: DrainageColorMode;
-  drainageGeoJson?: DrainageAreaGeoJsonCollection | null;
-  drainageProfileMap?: Map<string, DrainageAreaProfile>;
-  selectedAreaId?: string | null;
+  /** GRO-14: /trace overlay and camera flight */
   traceResult?: TraceResponse | null;
-  onSelectArea?: (areaId: string | null) => void;
-  cameraRequest?: { kind: 'top3' | 'bundle'; nonce: number } | null;
+  cameraRequest?: { kind: 'bundle'; nonce: number } | null;
 }
 
 const EMPTY_FC: GeoJSON.FeatureCollection = {
   type: 'FeatureCollection',
   features: [],
 };
-
-const DRAINAGE_SOURCE_COLOR_EXPR: maplibregl.ExpressionSpecification = [
-  'match',
-  ['get', 'leading_source_design'],
-  'roofs',
-  '#38bdf8',
-  'other paved',
-  '#f59e0b',
-  'roads',
-  '#a855f7',
-  'unpaved',
-  '#22c55e',
-  '#475569',
-];
-
-const DRAINAGE_RISK_COLOR_EXPR: maplibregl.ExpressionSpecification = [
-  'case',
-  ['==', ['get', 'has_risk_score'], true],
-  [
-    'interpolate',
-    ['linear'],
-    ['get', 'risk_score'],
-    0,
-    '#1e3a5f',
-    0.35,
-    '#0284c7',
-    0.6,
-    '#eab308',
-    0.8,
-    '#f97316',
-    1.0,
-    '#ef4444',
-  ],
-  '#334155',
-];
-
-function computeFeatureLonLatBounds(
-  geometry: DrainageAreaGeoJsonCollection['features'][number]['geometry'],
-): [[number, number], [number, number]] | null {
-  let minLon = Infinity;
-  let minLat = Infinity;
-  let maxLon = -Infinity;
-  let maxLat = -Infinity;
-
-  const visitRing = (ring: number[][]) => {
-    for (const pt of ring) {
-      if (pt[0] < minLon) minLon = pt[0];
-      if (pt[0] > maxLon) maxLon = pt[0];
-      if (pt[1] < minLat) minLat = pt[1];
-      if (pt[1] > maxLat) maxLat = pt[1];
-    }
-  };
-
-  if (geometry.type === 'Polygon') {
-    for (const ring of geometry.coordinates as number[][][]) visitRing(ring);
-  } else {
-    for (const poly of geometry.coordinates as number[][][][]) {
-      for (const ring of poly) visitRing(ring);
-    }
-  }
-
-  if (!Number.isFinite(minLon)) return null;
-  return [
-    [minLon, minLat],
-    [maxLon, maxLat],
-  ];
-}
 
 const PIPE_STATUS_COLOR_EXPR: maplibregl.ExpressionSpecification = [
   'match',
@@ -150,6 +74,26 @@ const PIPE_STATUS_COLOR_EXPR: maplibregl.ExpressionSpecification = [
   '#22c55e',
   '#64748b',
 ];
+
+function pipeMidpoint(
+  geom: { type: 'LineString' | 'MultiLineString'; coordinates: number[][] | number[][][] } | null | undefined,
+): [number, number] | null {
+  if (!geom) return null;
+  const coords =
+    geom.type === 'LineString'
+      ? (geom.coordinates as number[][])
+      : geom.type === 'MultiLineString'
+        ? (geom.coordinates as number[][][])[0]
+        : null;
+  if (!coords || coords.length === 0) return null;
+  const mid = coords[Math.floor(coords.length / 2)];
+  return [mid[0], mid[1]];
+}
+
+function approxMetresBetween(a: [number, number], b: [number, number]): number {
+  const kx = 111320 * Math.cos((a[1] * Math.PI) / 180);
+  return Math.hypot((a[0] - b[0]) * kx, (a[1] - b[1]) * 110540);
+}
 
 export function MapView({
   manifest,
@@ -180,13 +124,7 @@ export function MapView({
   gpuSite = null,
   steamIntensity = 0,
   offlineBasemap = false,
-  showDrainageAreas = false,
-  drainageColorMode = 'leading_source',
-  drainageGeoJson = null,
-  drainageProfileMap,
-  selectedAreaId = null,
   traceResult = null,
-  onSelectArea,
   cameraRequest = null,
 }: MapViewProps) {
   const offlineRef = useRef(offlineBasemap);
@@ -219,18 +157,12 @@ export function MapView({
   viewModeRef.current = viewMode;
   const showSewerOverlayRef = useRef(showSewerOverlay);
   showSewerOverlayRef.current = showSewerOverlay;
-  const showDrainageAreasRef = useRef(showDrainageAreas);
-  showDrainageAreasRef.current = showDrainageAreas;
-  const drainageColorModeRef = useRef(drainageColorMode);
-  drainageColorModeRef.current = drainageColorMode;
   const onSelectBuildingRef = useRef(onSelectBuilding);
   onSelectBuildingRef.current = onSelectBuilding;
   const onSelectStreetRef = useRef(onSelectStreet);
   onSelectStreetRef.current = onSelectStreet;
   const onSelectPipeRef = useRef(onSelectPipe);
   onSelectPipeRef.current = onSelectPipe;
-  const onSelectAreaRef = useRef(onSelectArea);
-  onSelectAreaRef.current = onSelectArea;
   const onPlaceHotspotRef = useRef(onPlaceHotspot);
   onPlaceHotspotRef.current = onPlaceHotspot;
   const manifestRef = useRef(manifest);
@@ -323,29 +255,6 @@ export function MapView({
     );
   }, [syntheticHotspot, manifest]);
 
-  const enrichedDrainageGeoJson = useMemo(() => {
-    if (!drainageGeoJson) return EMPTY_FC;
-    return {
-      type: 'FeatureCollection' as const,
-      features: drainageGeoJson.features.map((f) => {
-        const aid = f.properties.area_id;
-        const prof = drainageProfileMap?.get(aid);
-        return {
-          ...f,
-          properties: {
-            ...f.properties,
-            leading_source_design: prof?.leading_source_design ?? 'none',
-            type_design: prof?.type_design ?? 'no overload',
-            risk_score: prof?.risk_score ?? -1,
-            has_risk_score: prof?.risk_score != null,
-            risk_rank: prof?.risk_rank ?? null,
-            exposed_design: prof?.exposed_design ?? 0,
-          },
-        };
-      }),
-    };
-  }, [drainageGeoJson, drainageProfileMap]);
-
   const tracePipesGeoJson = useMemo<GeoJSON.FeatureCollection>(() => {
     if (!traceResult?.overloaded_pipes?.length) return EMPTY_FC;
     return {
@@ -366,59 +275,14 @@ export function MapView({
     };
   }, [traceResult]);
 
-  const traceExposedBuildingsGeoJson = useMemo<GeoJSON.FeatureCollection>(() => {
-    if (!traceResult?.exposed_buildings?.length) return EMPTY_FC;
-    return {
-      type: 'FeatureCollection',
-      features: traceResult.exposed_buildings.map((b) => ({
-        type: 'Feature',
-        properties: {
-          severity: b.severity,
-          roof_m2: b.roof_m2,
-          pipe_id: b.pipe_id,
-        },
-        geometry: {
-          type: 'Point',
-          coordinates: b.lonlat,
-        },
-      })),
-    };
-  }, [traceResult]);
-
-  const traceTopRoofsGeoJson = useMemo<GeoJSON.FeatureCollection>(() => {
-    if (!traceResult?.top_roofs?.length) return EMPTY_FC;
-    return {
-      type: 'FeatureCollection',
-      features: traceResult.top_roofs.map((r) => ({
-        type: 'Feature',
-        properties: {
-          rank: r.rank,
-          roof_m2: r.roof_m2,
-          attributed_exposed_buildings: r.attributed_exposed_buildings,
-          pipe_id: r.pipe_id,
-        },
-        geometry: {
-          type: 'Point',
-          coordinates: r.lonlat,
-        },
-      })),
-    };
-  }, [traceResult]);
-
   const latestBuildingsRef = useRef(enrichedBuildingsGeoJson);
   latestBuildingsRef.current = enrichedBuildingsGeoJson;
   const latestStreetsRef = useRef(enrichedStreetsGeoJson);
   latestStreetsRef.current = enrichedStreetsGeoJson;
   const latestSewersRef = useRef(enrichedSewersGeoJson);
   latestSewersRef.current = enrichedSewersGeoJson;
-  const latestDrainageRef = useRef(enrichedDrainageGeoJson);
-  latestDrainageRef.current = enrichedDrainageGeoJson;
   const latestTracePipesRef = useRef(tracePipesGeoJson);
   latestTracePipesRef.current = tracePipesGeoJson;
-  const latestTraceBuildingsRef = useRef(traceExposedBuildingsGeoJson);
-  latestTraceBuildingsRef.current = traceExposedBuildingsGeoJson;
-  const latestTraceRoofsRef = useRef(traceTopRoofsGeoJson);
-  latestTraceRoofsRef.current = traceTopRoofsGeoJson;
   baseFloodCanvasRef.current = baseFloodCanvas;
   const latestHotspotRef = useRef(hotspotGeoJson);
   latestHotspotRef.current = hotspotGeoJson;
@@ -428,8 +292,41 @@ export function MapView({
   latestSelectedStreetIdRef.current = selectedStreetId;
   const latestSelectedPipeIdRef = useRef(selectedPipeId);
   latestSelectedPipeIdRef.current = selectedPipeId;
-  const latestSelectedAreaIdRef = useRef(selectedAreaId);
-  latestSelectedAreaIdRef.current = selectedAreaId;
+
+  // Top up to 5 well-spaced high-pressure sewer spout locations for FX mode
+  const sewerSpoutSites = useMemo(() => {
+    if (!sewersGeoJson || activePipeResults.size === 0) return [];
+    const candidates: Array<{
+      lonLat: [number, number];
+      surcharged: boolean;
+      load: number;
+      pressure: number;
+    }> = [];
+    for (const f of sewersGeoJson.features) {
+      const res = activePipeResults.get(f.properties.pipe_id);
+      if (!res || (res.status !== 'surcharged' && res.status !== 'inlets_full')) continue;
+      const lonLat = pipeMidpoint(f.geometry);
+      if (!lonLat) continue;
+      const load = Math.max(res.load_ratio ?? 0, res.inlet_ratio ?? 0);
+      candidates.push({
+        lonLat,
+        surcharged: res.status === 'surcharged',
+        load,
+        pressure: Math.min(1, Math.max(0.35, load / 2)),
+      });
+    }
+    candidates.sort((a, b) => {
+      if (a.surcharged !== b.surcharged) return a.surcharged ? -1 : 1;
+      return b.load - a.load;
+    });
+    const picked: Array<{ lonLat: [number, number]; pressure: number }> = [];
+    for (const c of candidates) {
+      if (picked.some((p) => approxMetresBetween(p.lonLat, c.lonLat) < 100)) continue;
+      picked.push({ lonLat: c.lonLat, pressure: c.pressure });
+      if (picked.length >= 5) break;
+    }
+    return picked;
+  }, [sewersGeoJson, activePipeResults]);
 
   // Initialize MapLibre once
   useEffect(() => {
@@ -512,51 +409,6 @@ export function MapView({
         source: 'local-sewers',
         layout: { visibility: localVis },
         paint: { 'line-color': '#0e7490', 'line-width': 0.8, 'line-dasharray': [2, 2], 'line-opacity': 0.7 },
-      });
-
-      // 0b. City-wide 282 Drainage Areas Layer (GRO-14)
-      const drainageVis = showDrainageAreasRef.current ? 'visible' : 'none';
-      map.addSource('drainage-areas-source', {
-        type: 'geojson',
-        data: latestDrainageRef.current as GeoJSON.FeatureCollection,
-      });
-
-      map.addLayer({
-        id: 'drainage-areas-fill',
-        type: 'fill',
-        source: 'drainage-areas-source',
-        layout: { visibility: drainageVis },
-        paint: {
-          'fill-color':
-            drainageColorModeRef.current === 'risk_score'
-              ? DRAINAGE_RISK_COLOR_EXPR
-              : DRAINAGE_SOURCE_COLOR_EXPR,
-          'fill-opacity': 0.52,
-        },
-      });
-
-      map.addLayer({
-        id: 'drainage-areas-outline',
-        type: 'line',
-        source: 'drainage-areas-source',
-        layout: { visibility: drainageVis },
-        paint: {
-          'line-color': '#94a3b8',
-          'line-width': 1,
-          'line-opacity': 0.65,
-        },
-      });
-
-      map.addLayer({
-        id: 'drainage-areas-selected-outline',
-        type: 'line',
-        source: 'drainage-areas-source',
-        filter: ['==', ['get', 'area_id'], latestSelectedAreaIdRef.current ?? '__none__'],
-        layout: { visibility: drainageVis },
-        paint: {
-          'line-color': '#f8fafc',
-          'line-width': 3.2,
-        },
       });
 
       // 1. Flood depth canvas overlay draped over Area 1 bbox (supports animated water waves)
@@ -846,7 +698,7 @@ export function MapView({
         id: 'trace-overloaded-pipes',
         type: 'line',
         source: 'trace-pipes-source',
-        layout: { visibility: drainageVis, 'line-cap': 'round' },
+        layout: { visibility: 'visible', 'line-cap': 'round' },
         paint: {
           'line-color': [
             'interpolate',
@@ -864,42 +716,6 @@ export function MapView({
         },
       });
 
-      map.addSource('trace-buildings-source', {
-        type: 'geojson',
-        data: latestTraceBuildingsRef.current,
-      });
-      map.addLayer({
-        id: 'trace-exposed-buildings',
-        type: 'circle',
-        source: 'trace-buildings-source',
-        layout: { visibility: drainageVis },
-        paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 14, 4.8],
-          'circle-color': '#fbbf24',
-          'circle-opacity': 0.82,
-          'circle-stroke-color': '#78350f',
-          'circle-stroke-width': 0.8,
-        },
-      });
-
-      map.addSource('trace-roofs-source', {
-        type: 'geojson',
-        data: latestTraceRoofsRef.current,
-      });
-      map.addLayer({
-        id: 'trace-top-roofs',
-        type: 'circle',
-        source: 'trace-roofs-source',
-        layout: { visibility: drainageVis },
-        paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5.5, 14, 8.5],
-          'circle-color': '#22d3ee',
-          'circle-stroke-color': '#0f172a',
-          'circle-stroke-width': 2,
-          'circle-opacity': 0.95,
-        },
-      });
-
       loadedRef.current = true;
     });
 
@@ -911,9 +727,6 @@ export function MapView({
       const queryLayers = showSewerOverlayRef.current
         ? ['sewers-hit', 'buildings-3d', 'streets-hit']
         : ['buildings-3d', 'streets-hit'];
-      if (showDrainageAreasRef.current) {
-        queryLayers.push('drainage-areas-fill');
-      }
       const hits = map.queryRenderedFeatures(e.point, { layers: queryLayers });
       map.getCanvas().style.cursor = hits.length > 0 ? 'pointer' : '';
     });
@@ -923,16 +736,6 @@ export function MapView({
         const xy = lonLatToEpsg2952(e.lngLat.lng, e.lngLat.lat, manifestRef.current);
         onPlaceHotspotRef.current(xy);
         return;
-      }
-      if (showDrainageAreasRef.current && map.getZoom() < 13.0) {
-        const areaHits = map.queryRenderedFeatures(e.point, { layers: ['drainage-areas-fill'] });
-        if (areaHits.length > 0) {
-          const aid = areaHits[0].properties?.area_id as string | undefined;
-          if (aid) {
-            onSelectAreaRef.current?.(aid);
-            return;
-          }
-        }
       }
       if (showSewerOverlayRef.current) {
         const sewerHits = map.queryRenderedFeatures(e.point, { layers: ['sewers-hit'] });
@@ -960,20 +763,9 @@ export function MapView({
           return;
         }
       }
-      if (showDrainageAreasRef.current) {
-        const areaHits = map.queryRenderedFeatures(e.point, { layers: ['drainage-areas-fill'] });
-        if (areaHits.length > 0) {
-          const aid = areaHits[0].properties?.area_id as string | undefined;
-          if (aid) {
-            onSelectAreaRef.current?.(aid);
-            return;
-          }
-        }
-      }
       onSelectBuildingRef.current(null);
       onSelectStreetRef.current(null);
       onSelectPipeRef.current(null);
-      onSelectAreaRef.current?.(null);
     });
 
     mapRef.current = map;
@@ -1198,105 +990,19 @@ export function MapView({
     }
   }, [hotspotGeoJson]);
 
-  // GRO-14: Update drainage areas GeoJSON, trace GeoJSON, visibility, color mode, and selection
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !loadedRef.current) return;
-    const source = map.getSource('drainage-areas-source') as maplibregl.GeoJSONSource | undefined;
-    if (source) {
-      source.setData(enrichedDrainageGeoJson as GeoJSON.FeatureCollection);
-    }
-  }, [enrichedDrainageGeoJson]);
-
+  // GRO-14: Update trace GeoJSON and bundle camera flight
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loadedRef.current) return;
     const pipesSrc = map.getSource('trace-pipes-source') as maplibregl.GeoJSONSource | undefined;
     if (pipesSrc) pipesSrc.setData(tracePipesGeoJson);
-    const bldgsSrc = map.getSource('trace-buildings-source') as maplibregl.GeoJSONSource | undefined;
-    if (bldgsSrc) bldgsSrc.setData(traceExposedBuildingsGeoJson);
-    const roofsSrc = map.getSource('trace-roofs-source') as maplibregl.GeoJSONSource | undefined;
-    if (roofsSrc) roofsSrc.setData(traceTopRoofsGeoJson);
-  }, [tracePipesGeoJson, traceExposedBuildingsGeoJson, traceTopRoofsGeoJson]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !loadedRef.current) return;
-    const vis = showDrainageAreas ? 'visible' : 'none';
-    for (const lid of [
-      'drainage-areas-fill',
-      'drainage-areas-outline',
-      'drainage-areas-selected-outline',
-      'trace-overloaded-pipes',
-      'trace-exposed-buildings',
-      'trace-top-roofs',
-    ]) {
-      if (map.getLayer(lid)) {
-        map.setLayoutProperty(lid, 'visibility', vis);
-      }
-    }
-  }, [showDrainageAreas]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !loadedRef.current) return;
-    if (map.getLayer('drainage-areas-fill')) {
-      map.setPaintProperty(
-        'drainage-areas-fill',
-        'fill-color',
-        drainageColorMode === 'risk_score' ? DRAINAGE_RISK_COLOR_EXPR : DRAINAGE_SOURCE_COLOR_EXPR,
-      );
-    }
-  }, [drainageColorMode]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !loadedRef.current) return;
-    if (map.getLayer('drainage-areas-selected-outline')) {
-      map.setFilter('drainage-areas-selected-outline', [
-        '==',
-        ['get', 'area_id'],
-        selectedAreaId ?? '__none__',
-      ]);
-    }
-  }, [selectedAreaId]);
+  }, [tracePipesGeoJson]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !cameraRequest) return;
 
     const move = () => {
-      if (cameraRequest.kind === 'top3') {
-        let minLon = Infinity;
-        let minLat = Infinity;
-        let maxLon = -Infinity;
-        let maxLat = -Infinity;
-        for (const f of drainageGeoJson?.features ?? []) {
-          const b = computeFeatureLonLatBounds(f.geometry);
-          if (b) {
-            minLon = Math.min(minLon, b[0][0]);
-            minLat = Math.min(minLat, b[0][1]);
-            maxLon = Math.max(maxLon, b[1][0]);
-            maxLat = Math.max(maxLat, b[1][1]);
-          }
-        }
-        const bounds: [[number, number], [number, number]] = Number.isFinite(minLon)
-          ? [
-              [minLon, minLat],
-              [maxLon, maxLat],
-            ]
-          : [
-              [-79.56, 43.62],
-              [-79.22, 43.78],
-            ];
-        map.fitBounds(bounds, {
-          padding: { top: 90, bottom: 70, left: 370, right: 60 },
-          pitch: 0,
-          bearing: 0,
-          duration: 950,
-        });
-        return;
-      }
       if (cameraRequest.kind === 'bundle') {
         const [minLon, minLat, maxLon, maxLat] = manifest.lonlat_bbox;
         map.flyTo({
@@ -1311,7 +1017,7 @@ export function MapView({
 
     if (loadedRef.current) move();
     else map.once('load', move);
-  }, [cameraRequest, drainageGeoJson, manifest]);
+  }, [cameraRequest, manifest]);
 
   // GRO-8: switch between OpenStreetMap and the local offline basemap
   useEffect(() => {
@@ -1410,6 +1116,129 @@ export function MapView({
     };
   }, [gpuSite]);
 
+  // Pressurized sewer water spouts at top overloaded manholes/pipes when FX is on
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !weatherFxEnabled || sewerSpoutSites.length === 0) return;
+
+    let raf = 0;
+    let lastDraw = 0;
+    let cancelled = false;
+
+    const circlePoly = (
+      cx: number,
+      cy: number,
+      radiusM: number,
+      kx: number,
+      ky: number,
+      sides = 10,
+    ): [number, number][] => {
+      const ring: [number, number][] = [];
+      for (let a = 0; a <= sides; a += 1) {
+        const th = (a / sides) * 2 * Math.PI;
+        ring.push([cx + radiusM * Math.cos(th) * kx, cy + radiusM * Math.sin(th) * ky]);
+      }
+      return ring;
+    };
+
+    const start = () => {
+      if (cancelled) return;
+      if (!map.getSource('sewer-spouts-source')) {
+        map.addSource('sewer-spouts-source', { type: 'geojson', data: EMPTY_FC });
+        map.addLayer({
+          id: 'sewer-spouts-3d',
+          type: 'fill-extrusion',
+          source: 'sewer-spouts-source',
+          paint: {
+            'fill-extrusion-color': ['get', 'color'],
+            'fill-extrusion-base': ['get', 'base'],
+            'fill-extrusion-height': ['get', 'top'],
+            'fill-extrusion-opacity': 0.84,
+          },
+        });
+      }
+
+      const tick = (t: number) => {
+        if (t - lastDraw >= 36) {
+          lastDraw = t;
+          const feats: GeoJSON.Feature[] = [];
+          sewerSpoutSites.forEach((site, sIdx) => {
+            const [lon0, lat0] = site.lonLat;
+            const kx = 1 / (111320 * Math.cos((lat0 * Math.PI) / 180));
+            const ky = 1 / 110540;
+            const maxH = 14 + 18 * site.pressure;
+            const pulse = 0.88 + 0.12 * Math.sin(t * 0.008 + sIdx * 1.7);
+
+            // Base splash collar
+            feats.push({
+              type: 'Feature',
+              properties: { base: 0.2, top: 1.4, color: '#bae6fd' },
+              geometry: {
+                type: 'Polygon',
+                coordinates: [circlePoly(lon0, lat0, 4.5 + 2.5 * site.pressure * pulse, kx, ky, 12)],
+              },
+            });
+
+            // Central water jet column
+            feats.push({
+              type: 'Feature',
+              properties: { base: 0, top: maxH * pulse, color: '#7dd3fc' },
+              geometry: {
+                type: 'Polygon',
+                coordinates: [circlePoly(lon0, lat0, 2.2, kx, ky, 10)],
+              },
+            });
+
+            // 8 arcing spray droplets around the jet
+            const DROPS = 8;
+            for (let i = 0; i < DROPS; i += 1) {
+              const p = (t / 1150 + i / DROPS + sIdx * 0.19) % 1;
+              const angle = (i / DROPS) * Math.PI * 2 + sIdx * 0.7;
+              const spread = (3.5 + 11 * site.pressure) * p;
+              const rise = maxH * 4 * p * (1 - p);
+              const dx = Math.cos(angle) * spread * kx;
+              const dy = Math.sin(angle) * spread * ky;
+              const dropH = 2.4 + 1.8 * (1 - Math.abs(p - 0.5) * 2);
+              const color = p > 0.3 && p < 0.7 ? '#e0f2fe' : '#38bdf8';
+              feats.push({
+                type: 'Feature',
+                properties: {
+                  base: Math.max(0.2, rise),
+                  top: Math.max(0.8, rise + dropH),
+                  color,
+                },
+                geometry: {
+                  type: 'Polygon',
+                  coordinates: [circlePoly(lon0 + dx, lat0 + dy, 1.45, kx, ky, 8)],
+                },
+              });
+            }
+          });
+
+          const src = map.getSource('sewer-spouts-source') as maplibregl.GeoJSONSource | undefined;
+          src?.setData({ type: 'FeatureCollection', features: feats });
+        }
+        raf = requestAnimationFrame(tick);
+      };
+
+      raf = requestAnimationFrame(tick);
+    };
+
+    if (loadedRef.current) start();
+    else map.once('load', start);
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+      try {
+        if (map.getLayer('sewer-spouts-3d')) map.removeLayer('sewer-spouts-3d');
+        if (map.getSource('sewer-spouts-source')) map.removeSource('sewer-spouts-source');
+      } catch {
+        // map already removed on unmount
+      }
+    };
+  }, [weatherFxEnabled, sewerSpoutSites]);
+
   return (
     <div className="map-container">
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} data-testid="map-canvas" />
@@ -1449,7 +1278,7 @@ export function MapView({
                 ? 'Δ Flood Depth Reduction (After − Baseline)'
                 : 'Overland Flood Depth (m)'}
             </span>
-            <span>{viewMode === 'delta' ? '0 → -0.25 m+' : '0.03 → 0.75 m+'}</span>
+            <span>{viewMode === 'delta' ? '0 → -0.25 m+' : '0.03 → 1.50 m+'}</span>
           </div>
           <div className={viewMode === 'delta' ? 'delta-ramp-bar' : 'depth-ramp-bar'} />
         </div>
@@ -1512,7 +1341,7 @@ export function MapView({
           </div>
         )}
 
-        {showDrainageAreas && (
+        {traceResult && (
           <div
             style={{
               marginTop: 4,
@@ -1522,50 +1351,13 @@ export function MapView({
             data-testid="drainage-legend"
           >
             <div className="section-label" style={{ marginBottom: 4 }}>
-              <span>Top 3 Risk Areas</span>
-              <span style={{ color: '#94a3b8', fontWeight: 500 }}>
-                {drainageColorMode === 'risk_score' ? 'Risk Score' : 'Leading Source'}
+              <span>Contribution Trace</span>
+            </div>
+            <div className="legend-row">
+              <span className="legend-swatch">
+                <span className="swatch-dot" style={{ background: '#f97316' }} /> Overloaded pipe
               </span>
             </div>
-
-            {drainageColorMode === 'leading_source' ? (
-              <div className="legend-row">
-                <span className="legend-swatch">
-                  <span className="swatch-dot" style={{ background: '#38bdf8' }} /> Roofs
-                </span>
-                <span className="legend-swatch">
-                  <span className="swatch-dot" style={{ background: '#f59e0b' }} /> Other paved
-                </span>
-                <span className="legend-swatch">
-                  <span className="swatch-dot" style={{ background: '#a855f7' }} /> Roads
-                </span>
-                <span className="legend-swatch">
-                  <span className="swatch-dot" style={{ background: '#22c55e' }} /> Unpaved
-                </span>
-              </div>
-            ) : (
-              <div>
-                <div className="risk-ramp-bar" />
-                <div className="control-row" style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>
-                  <span>Lower risk</span>
-                  <span>Higher risk (rank 1)</span>
-                </div>
-              </div>
-            )}
-
-            {traceResult && (
-              <div className="legend-row" style={{ marginTop: 5 }}>
-                <span className="legend-swatch">
-                  <span className="swatch-dot" style={{ background: '#f97316' }} /> Overloaded pipe
-                </span>
-                <span className="legend-swatch">
-                  <span className="swatch-dot" style={{ background: '#fbbf24' }} /> Exposed bldg
-                </span>
-                <span className="legend-swatch">
-                  <span className="swatch-dot" style={{ background: '#22d3ee' }} /> Top roof
-                </span>
-              </div>
-            )}
           </div>
         )}
       </div>

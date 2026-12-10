@@ -69,34 +69,33 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
+const DEPTH_STOPS: Array<{ d: number; rgba: [number, number, number, number] }> = [
+  { d: 0.03, rgba: [186, 230, 253, 65] },
+  { d: 0.1, rgba: [56, 189, 248, 125] },
+  { d: 0.25, rgba: [6, 182, 212, 175] },
+  { d: 0.5, rgba: [37, 99, 235, 212] },
+  { d: 0.9, rgba: [99, 102, 241, 232] },
+  { d: 1.5, rgba: [192, 38, 211, 248] },
+];
+
 function depthToRgba(depthM: number): [number, number, number, number] {
-  if (depthM < 0.03) return [0, 0, 0, 0];
-  const t = Math.min(1, (depthM - 0.03) / 0.72);
-  if (t < 0.35) {
-    const u = t / 0.35;
-    return [
-      Math.round(lerp(56, 14, u)),
-      Math.round(lerp(189, 165, u)),
-      Math.round(lerp(248, 233, u)),
-      Math.round(lerp(145, 190, u)),
-    ];
+  if (depthM < DEPTH_STOPS[0].d) return [0, 0, 0, 0];
+  const last = DEPTH_STOPS[DEPTH_STOPS.length - 1];
+  if (depthM >= last.d) return last.rgba;
+  for (let i = 0; i < DEPTH_STOPS.length - 1; i += 1) {
+    const a = DEPTH_STOPS[i];
+    const b = DEPTH_STOPS[i + 1];
+    if (depthM <= b.d) {
+      const u = (depthM - a.d) / (b.d - a.d);
+      return [
+        Math.round(lerp(a.rgba[0], b.rgba[0], u)),
+        Math.round(lerp(a.rgba[1], b.rgba[1], u)),
+        Math.round(lerp(a.rgba[2], b.rgba[2], u)),
+        Math.round(lerp(a.rgba[3], b.rgba[3], u)),
+      ];
+    }
   }
-  if (t < 0.72) {
-    const u = (t - 0.35) / 0.37;
-    return [
-      Math.round(lerp(14, 2, u)),
-      Math.round(lerp(165, 132, u)),
-      Math.round(lerp(233, 199, u)),
-      Math.round(lerp(190, 220, u)),
-    ];
-  }
-  const u = (t - 0.72) / 0.28;
-  return [
-    Math.round(lerp(2, 29, u)),
-    Math.round(lerp(132, 78, u)),
-    Math.round(lerp(199, 216, u)),
-    Math.round(lerp(220, 235, u)),
-  ];
+  return last.rgba;
 }
 
 function deltaToRgba(deltaM: number): [number, number, number, number] {
