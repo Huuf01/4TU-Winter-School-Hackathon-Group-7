@@ -117,6 +117,43 @@ Passive roofs with an 83 mm store, wet start, worst step of the replay (`data/li
 - **Limits.** The city model has no roof shapes (LoD1 blocks), so it is not known which of the small roofs are flat; a pitched roof cannot hold a crate layer. The load reserve of the roofs is not known either; where it limits the store, the store is smaller (30 mm in Cirkel et al. 2018, [[roof-storage|Roof storage per storm]]). The ranking favours large roofs (runoff grows with roof area). One storm (7 Aug 2018) accounts for about half of the area's exposed buildings summed over the 13 storms, in both areas, so it weighs most in the ranking. The ten street measures are the ones chosen before the decision (on top of the roofs of 200 m² or more); they were not chosen again.
 - `python -m live_triage.roof_study --area da036` (from `src/`) writes the file; `python src/live_triage/figure.py --roofs data/live_triage 2024-07-16 da036=… da272=…` draws the figure. About 3 minutes per area with 22 processes.
 
+## Synthetic sewer sensors (`sensors.py`)
+
+**Synthetic, generated from the team's own model. Not measurements; they cannot validate the model.** Toronto publishes no open sewer sensor data. For the idea in [[stage2-offline|Stage 2 without internet]] (a few battery level sensors on a private radio network), this module shows the path sensor → triage → action list with made-up readings.
+
+- **Sites, by triage** (`sensors.site`): the pipes inside the drainage area that are over capacity in the most of the 13 other past storms of the city-wide screen (the replayed storm is left out); ties go to the pipe with more of the area's buildings on it and downstream of it. A site needs at least 50 such buildings and 150 m distance to the sites already chosen. Eight sensors per area. *The numbers 8, 50 and 150 m are proposals.*
+- **Readings** (`sensors.readings`): at every 5-minute step of the replay without measures, the flow of the last 60 minutes at the sensor's pipe, as a share of the pipe's capacity (the same load the replay uses), is turned into a water level with Manning's formula for a part-full circular pipe; above capacity the pipe is shown as full. Then noise is added (standard deviation 2 % of the diameter) and 3 % of the readings are dropped. An internet outage from 10:30 to 12:00 is marked per step (`internet: false`); readings continue through it, because the sensors talk to a local gateway by radio. *Noise, share of lost readings and the outage are proposals without a source.* The random seed is fixed, so the file can be reproduced.
+- **Alert:** a sensor alerts when two readings in a row are at 0.7 of the diameter or more (*proposal*).
+- Run: `python -m live_triage.sensors --area da036`. File: `data/live_triage/<area>/sensors_<storm>.json`, served by `GET /replay/sensors` ([[api-contract|API contract]]). Figure: `python src/live_triage/figure.py --sensors data/live_triage 2024-07-16 da036 da272` → `data/live_triage/<area>/sensors_<storm>.png`.
+
+Storm of 16 July 2024, no measures in place ("buildings downstream" = buildings of the area on the sensor's pipe and on the pipes downstream of it; "at risk" = on a sewer over capacity in the model):
+
+| Sensor | Pipe | Diameter (mm) | Over capacity in past storms | Buildings downstream | Sensor alert | Model: pipe over capacity | Buildings downstream at risk at the alert | … at their peak |
+|---|---|---|---|---|---|---|---|---|
+| DA036 S1 | SL5745 | 300 | 11 of 13 | 287 | 08:30 | 08:25 | 9 | 132 at 11:05 |
+| DA036 S2 | SL51484 | 300 | 10 of 13 | 97 | 08:35 | 08:30 | 6 | 24 at 10:40 |
+| DA036 S3 | SL31561 | 300 | 8 of 13 | 304 | 08:40 | 09:10 | 4 | 144 at 11:05 |
+| DA036 S4 | SL5394 | 375 | 8 of 13 | 245 | 08:35 | 09:15 | 4 | 157 at 11:05 |
+| DA036 S5 | SL5436 | 450 | 8 of 13 | 209 | 09:20 | 09:15 | 4 | 121 at 11:05 |
+| DA036 S6 | SL5665 | 375 | 7 of 13 | 227 | 10:15 | 10:15 | 32 | 189 at 11:05 |
+| DA036 S7 | SL5695 | 525 | 7 of 13 | 199 | 10:15 | 10:25 | 4 | 161 at 11:05 |
+| DA036 S8 | SL31926 | 300 | 7 of 13 | 189 | 10:15 | 10:30 | 4 | 122 at 11:05 |
+| DA272 S1 | SL1467548 | 450 | 12 of 13 | 131 | 08:30 | 08:30 | 0 | 106 at 11:00 |
+| DA272 S2 | SL1440984 | 300 | 10 of 13 | 112 | 08:35 | 08:30 | 4 | 108 at 10:55 |
+| DA272 S3 | SL1442144 | 375 | 10 of 13 | 106 | 08:45 | 09:05 | 0 | 105 at 10:55 |
+| DA272 S4 | SL1467807 | 600 | 9 of 13 | 131 | 08:40 | 09:10 | 0 | 106 at 11:00 |
+| DA272 S5 | SL50782 | 450 | 8 of 13 | 229 | 09:10 | 09:15 | 0 | 106 at 10:55 |
+| DA272 S6 | SL53071 | 300 | 8 of 13 | 193 | 10:15 | 10:15 | 61 | 115 at 10:55 |
+| DA272 S7 | SL50697 | 600 | 8 of 13 | 173 | 10:15 | 10:15 | 34 | 89 at 10:55 |
+| DA272 S8 | SL50872 | 375 | 7 of 13 | 265 | 10:15 | 10:15 | 59 | 142 at 10:55 |
+
+What this shows, and what it does not:
+
+- The first sensors alert at 08:30, in the first burst of rain; the model then has 10 (DA036) and 4 (DA272) buildings of the area on a sewer over capacity. The peak is at 11:05 with 992 and 735. All eight sensors of both areas have alerted by 10:15, before the demo's internet outage starts.
+- **This is not a warning time.** The tracing has no travel time and no backwater: the level at a sensor and the state of the buildings downstream are computed from the same hour of rain at the same step. That the alerts come early has two causes, both built into the set-up: the sensors sit on the pipes that overload most easily, and the alert level (0.7 of the diameter) lies below the pipe's capacity. In the model a rain gauge carries the same information.
+- What a real sensor would add is exactly what the model lacks: the measured state of the pipe, including travel time, blockages and backwater. How many minutes that gives needs a hydraulic model or measured levels.
+- No comparison with the 311 reports: their timestamps say when a report was filed, not when the flooding began.
+
 ## Run times and files
 
 - One scenario of the 5-hour storm (60 steps): 21 to 30 s per area on a 24-core Linux machine, most of it 60 engine runs. The choice of street measures: 83 s (DA036) and about 3 minutes (Wychwood) with 16 processes. This is why the API serves stored replays.

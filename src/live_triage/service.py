@@ -69,6 +69,11 @@ class Replayer:
         p.write_text(json.dumps(r, default=str))
         return r
 
+    def sensors(self, area: str, storm_id: str) -> dict | None:
+        """The stored SYNTHETIC sensor sites and readings (live_triage.sensors), or None."""
+        p = self._path(area, storm_id, "sensors")
+        return json.loads(p.read_text()) if p.exists() else None
+
     # ---------------------------------------------------------------- replay
     def replay(self, req: dict, save: bool = True) -> dict:
         """req: {"area", "storm", "scenario", "start", "programme", "window", "ids", "recompute"} (docs/api-contract.md, POST /replay).

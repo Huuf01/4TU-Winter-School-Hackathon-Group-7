@@ -273,8 +273,108 @@ def roofs_from_store(store: str, areas: list[str], storm: str, names: dict | Non
     return out
 
 
+def _day(iso: str) -> str:
+    import datetime
+    d = datetime.date.fromisoformat(iso)
+    return f"{d.day} {d:%B %Y}"
+
+
+RAMP = ("#eef5fe", "#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e")  # one hue, light to dark: water level
+
+
+def draw_sensors(d: dict, out: str, name: str | None = None, dpi: int = 200):
+    """The synthetic sensor readings of one area (the file of live_triage.sensors): rain, one row per sensor coloured
+    by water level, and the buildings on sewers over capacity in the model."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib.colors import LinearSegmentedColormap
+    steps, sens = d["steps"], d["sensors"]
+    t = [x["t"][11:] for x in steps]
+    idx = {v: i for i, v in enumerate(x["t"] for x in steps)}
+    order = sorted(range(len(sens)), key=lambda i: (sens[i]["alert_at"] or "9", sens[i]["id"]))
+    z = np.array([[np.nan if x["readings"][sens[i]["id"]] is None else x["readings"][sens[i]["id"]] for x in steps] for i in order])
+    off = [i for i, x in enumerate(steps) if not x["internet"]]
+    fig, (a0, a1, a2) = plt.subplots(3, 1, figsize=(13.3, 8.2), sharex=True, gridspec_kw={"height_ratios": [1.0, 3.2, 1.5]})
+    a0.bar(range(len(t)), [x["rain_mm"] for x in steps], width=0.85, color=BASE, zorder=3)
+    a0.set_title("Rain at the area (mm per 5 minutes), recorded", fontsize=10.5, color=INK, loc="left", fontweight="bold")
+    cmap = LinearSegmentedColormap.from_list("level", RAMP)
+    cmap.set_bad("#ffffff")
+    im = a1.imshow(np.ma.masked_invalid(z), aspect="auto", cmap=cmap, vmin=0.0, vmax=1.0, interpolation="nearest", zorder=2)
+    for r in range(1, len(order)):  # a gap between the rows
+        a1.axhline(r - 0.5, color="white", linewidth=2.0, zorder=3)
+    for r, i in enumerate(order):
+        s_ = sens[i]
+        if s_["alert_at"]:
+            a1.scatter(idx[s_["alert_at"]], r, marker="D", s=46, color=INK, edgecolor="white", linewidth=1.0, zorder=5)
+    a1.set_yticks(range(len(order)))
+    a1.set_yticklabels([f"{sens[i]['id']} · {sens[i]['diameter_mm']} mm pipe · {sens[i]['buildings_downstream']} buildings" for i in order], fontsize=8.5, color=INK)
+    a1.set_title(f"Synthetic water level at {len(sens)} sensors (share of the pipe diameter), one row per sensor", fontsize=10.5, color=INK, loc="left", fontweight="bold")
+    from matplotlib.patches import Patch
+    h = [a1.scatter([], [], marker="D", s=46, color=INK, edgecolor="white"), Patch(facecolor="white", edgecolor=INK2, linewidth=0.8)]
+    a1.legend(h, ["sensor alert (level 0.7 of the diameter or more, twice in a row)", "reading lost"], loc="lower left", bbox_to_anchor=(0.0, -0.165),
+              ncol=2, frameon=False, fontsize=9, labelcolor=INK, handletextpad=0.5, columnspacing=2.0)
+    cax = a1.inset_axes([0.845, 1.025, 0.15, 0.035])
+    cb = fig.colorbar(im, cax=cax, orientation="horizontal", ticks=[0, 0.5, 1.0])
+    cb.ax.xaxis.set_ticks_position("top")
+    cb.ax.set_xticklabels(["empty", "half", "full"], fontsize=8.5, color=INK2)
+    cb.outline.set_visible(False)
+    cb.ax.tick_params(length=0, pad=1)
+    a2.plot(range(len(t)), [x["buildings_on_sewers_over_capacity"] for x in steps], color=INK, linewidth=2.0, zorder=3)
+    a2.set_title("Model: buildings of the area on a sewer over capacity", fontsize=10.5, color=INK, loc="left", fontweight="bold")
+    y = [x["buildings_on_sewers_over_capacity"] for x in steps]
+    al = sorted({idx[s_["alert_at"]] for s_ in sens if s_["alert_at"]})
+    a2.scatter(al, [y[k] for k in al], marker="D", s=46, color=INK, edgecolor="white", linewidth=1.0, zorder=5)
+    pk = int(np.argmax(y))
+    a2.set_ylim(0, max(y) * 1.22)
+    if al:
+        a2.annotate(f"first sensor alert {t[al[0]]}: {y[al[0]]:,} buildings", (al[0], y[al[0]]), xytext=(0, 14), textcoords="offset points",
+                    fontsize=9, color=INK, ha="left", va="bottom", arrowprops={"arrowstyle": "-", "color": INK2, "linewidth": 0.8})
+        a2.annotate(f"last sensor alert {t[al[-1]]}: {y[al[-1]]:,}", (al[-1], y[al[-1]]), xytext=(-8, 16), textcoords="offset points",
+                    fontsize=9, color=INK, ha="right", va="bottom", arrowprops={"arrowstyle": "-", "color": INK2, "linewidth": 0.8})
+    a2.annotate(f"peak {t[pk]}: {y[pk]:,}", (pk, y[pk]), xytext=(8, 2), textcoords="offset points", fontsize=9, color=INK, ha="left", va="bottom")
+    if off:
+        for ax in (a0, a2):
+            ax.axvspan(off[0] - 0.5, off[-1] + 0.5, color="#efefef", zorder=1, linewidth=0)
+        for x in (off[0] - 0.5, off[-1] + 0.5):
+            a1.axvline(x, color=INK, linewidth=1.2, linestyle=(0, (3, 2)), zorder=6)
+        a0.text((off[0] + off[-1]) / 2, a0.get_ylim()[1] * 0.97, "internet down (demo):\nreadings still reach the local gateway by radio",
+                fontsize=8.5, color=INK, ha="center", va="top", linespacing=1.2)
+    for ax in (a0, a2):
+        ax.yaxis.grid(True, color=GRID, linewidth=0.8, zorder=0)
+        ax.tick_params(axis="y", labelsize=8.5, colors=INK2, length=0)
+    for ax in (a0, a1, a2):
+        ax.tick_params(axis="x", labelsize=9.5, colors=INK, length=0)
+        for s_ in ("top", "right", "left"):
+            ax.spines[s_].set_visible(False)
+        ax.spines["bottom"].set_color(INK2)
+    a1.tick_params(axis="y", length=0)
+    a1.spines["bottom"].set_visible(False)
+    ticks = [i for i, v in enumerate(t) if v[3:] in ("00", "30")]
+    a2.set_xticks(ticks)
+    a2.set_xticklabels([t[i] for i in ticks])
+    a2.set_xlim(-0.6, len(t) - 0.4)
+    fig.suptitle(f"SYNTHETIC sewer sensor readings for {name or d['area']}, storm of {_day(d['storm'])} replayed",
+                 fontsize=14, color=INK, x=0.012, ha="left", fontweight="bold", y=0.985)
+    fig.text(0.012, 0.935, "Synthetic, generated from the team's own model. Not measurements.", fontsize=10.5, color=INK2, ha="left", va="bottom")
+    fig.text(0.012, 0.012, "Synthetic, generated from the team's own model: not measurements, and they cannot validate the model. Replay of recorded rain, not live data.\n"
+             "Sensor sites: the pipes of the area most often over capacity in 13 past storms (sewer tracing), each with 50 or more buildings of the area on it and downstream (row label). No measures in place.\n"
+             "Noise (2 % of the diameter), lost readings (3 %), alert rule and the internet outage are proposals for the demo, without a source.\n"
+             "The tracing has no travel time, and levels and buildings come from the same rain: this is not a measured or modelled warning time. Rows ordered by alert time.",
+             fontsize=8.5, color=INK2, ha="left", va="bottom", linespacing=1.3)
+    fig.subplots_adjust(left=0.175, right=0.985, top=0.875, bottom=0.145, hspace=0.5)
+    fig.savefig(out, dpi=dpi, facecolor="white")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
-    if sys.argv[1] == "--roofs":  # python figure.py --roofs data/live_triage 2024-07-16 da036[=Name] [da272[=Name] ...]
+    if sys.argv[1] == "--sensors":  # python figure.py --sensors data/live_triage 2024-07-16 da036[=Name] ...
+        for x in sys.argv[4:]:
+            a_, _, nm = x.partition("=")
+            draw_sensors(json.load(open(f"{sys.argv[2]}/{a_}/sensors_{sys.argv[3]}.json")), f"{sys.argv[2]}/{a_}/sensors_{sys.argv[3]}.png", nm or None)
+            print(f"{sys.argv[2]}/{a_}/sensors_{sys.argv[3]}.png")
+    elif sys.argv[1] == "--roofs":  # python figure.py --roofs data/live_triage 2024-07-16 da036[=Name] [da272[=Name] ...]
         pairs = [x.split("=", 1) + [x] for x in sys.argv[4:]]
         print(roofs_from_store(sys.argv[2], [p[0] for p in pairs], sys.argv[3], {p[0]: p[1] for p in pairs if "=" in p[2]}))
     elif sys.argv[1] == "--store":  # python figure.py --store data/live_triage 2024-07-16 da036[=Name] [da272[=Name] ...]
