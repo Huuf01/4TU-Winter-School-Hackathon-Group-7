@@ -1,0 +1,209 @@
+{
+ "note": "Replay of recorded rain (City of Toronto rain gauges, 5-minute values), not live data. The forecast is the recorded rain of the next 60 minutes (a perfect forecast). Model estimates, not observations: static flood engine (still pictures without travel time) and sewer tracing without hydraulics.",
+ "area": "da036",
+ "storm": "2024-07-16",
+ "buildings_in_area": 3899,
+ "release_model": "live_triage.release:release_step",
+ "street_measures": [
+  {
+   "type": "sewer_relief",
+   "pipe_id": "SL24707",
+   "added_capacity_m3s": 1.3042,
+   "length_m": 55.3,
+   "cells": 13,
+   "cost_tier": "high",
+   "estimated_cost_cad": 248850.0
+  },
+  {
+   "type": "sewer_relief",
+   "pipe_id": "SL53210",
+   "added_capacity_m3s": 1.9354,
+   "length_m": 3.5,
+   "cells": 1,
+   "cost_tier": "high",
+   "estimated_cost_cad": 15750.0
+  },
+  {
+   "type": "sewer_relief",
+   "pipe_id": "SL31427",
+   "added_capacity_m3s": 2.4443,
+   "length_m": 36.2,
+   "cells": 9,
+   "cost_tier": "high",
+   "estimated_cost_cad": 162900.0
+  },
+  {
+   "type": "sewer_relief",
+   "pipe_id": "SL5515",
+   "added_capacity_m3s": 1.6039,
+   "length_m": 67.5,
+   "cells": 16,
+   "cost_tier": "high",
+   "estimated_cost_cad": 303750.0
+  },
+  {
+   "type": "sewer_relief",
+   "pipe_id": "SL31498",
+   "added_capacity_m3s": 1.3413,
+   "length_m": 88.5,
+   "cells": 20,
+   "cost_tier": "high",
+   "estimated_cost_cad": 398250.0
+  },
+  {
+   "type": "sewer_relief",
+   "pipe_id": "SL5640",
+   "added_capacity_m3s": 1.1363,
+   "length_m": 106.5,
+   "cells": 23,
+   "cost_tier": "high",
+   "estimated_cost_cad": 479250.0
+  },
+  {
+   "type": "sewer_relief",
+   "pipe_id": "SL31658",
+   "added_capacity_m3s": 1.3799,
+   "length_m": 78.2,
+   "cells": 18,
+   "cost_tier": "high",
+   "estimated_cost_cad": 351900.0
+  },
+  {
+   "type": "sewer_relief",
+   "pipe_id": "SL31410",
+   "added_capacity_m3s": 1.6759,
+   "length_m": 103.9,
+   "cells": 24,
+   "cost_tier": "high",
+   "estimated_cost_cad": 467550.0
+  },
+  {
+   "type": "green_infiltration_corridor",
+   "street_id": 14071845,
+   "length_m": 96.9,
+   "storage_m3": 64.7,
+   "cells": 23,
+   "cost_tier": "medium",
+   "estimated_cost_cad": 116247.0
+  },
+  {
+   "type": "sewer_relief",
+   "pipe_id": "SL7095",
+   "added_capacity_m3s": 2.2429,
+   "length_m": 123.8,
+   "cells": 29,
+   "cost_tier": "high",
+   "estimated_cost_cad": 557100.0
+  }
+ ],
+ "scenarios": {
+  "wet": {
+   "none": {
+    "critical_high": 442,
+    "critical_high_at": "2024-07-16T12:05",
+    "critical_high_end": 442,
+    "people_displaced": 4415,
+    "people_displaced_end": 4415,
+    "exposed_peak": 266.3,
+    "exposed_peak_at": "2024-07-16T11:05",
+    "held_m3": 4,
+    "at_risk_now_peak": 1259,
+    "at_risk_now_peak_at": "2024-07-16T11:05",
+    "buildings_at_risk_at_any_step": 1265
+   },
+   "passive": {
+    "critical_high": 430,
+    "critical_high_at": "2024-07-16T11:35",
+    "critical_high_end": 430,
+    "people_displaced": 4134,
+    "people_displaced_end": 4134,
+    "exposed_peak": 209.0,
+    "exposed_peak_at": "2024-07-16T11:05",
+    "held_m3": 10558,
+    "at_risk_now_peak": 1127,
+    "at_risk_now_peak_at": "2024-07-16T11:05",
+    "buildings_at_risk_at_any_step": 1132
+   },
+   "smart": {
+    "critical_high": 425,
+    "critical_high_at": "2024-07-16T11:40",
+    "critical_high_end": 425,
+    "people_displaced": 4134,
+    "people_displaced_end": 4134,
+    "exposed_peak": 206.3,
+    "exposed_peak_at": "2024-07-16T11:05",
+    "held_m3": 11494,
+    "at_risk_now_peak": 1123,
+    "at_risk_now_peak_at": "2024-07-16T11:05",
+    "buildings_at_risk_at_any_step": 1126
+   },
+   "smart_street": {
+    "critical_high": 378,
+    "critical_high_at": "2024-07-16T11:40",
+    "critical_high_end": 378,
+    "people_displaced": 3845,
+    "people_displaced_end": 3845,
+    "exposed_peak": 192.1,
+    "exposed_peak_at": "2024-07-16T11:05",
+    "held_m3": 11553,
+    "at_risk_now_peak": 1062,
+    "at_risk_now_peak_at": "2024-07-16T11:05",
+    "buildings_at_risk_at_any_step": 1065
+   }
+  },
+  "dry": {
+   "none": {
+    "critical_high": 442,
+    "critical_high_at": "2024-07-16T12:05",
+    "critical_high_end": 442,
+    "people_displaced": 4415,
+    "people_displaced_end": 4415,
+    "exposed_peak": 266.3,
+    "exposed_peak_at": "2024-07-16T11:05",
+    "held_m3": 80,
+    "at_risk_now_peak": 1259,
+    "at_risk_now_peak_at": "2024-07-16T11:05",
+    "buildings_at_risk_at_any_step": 1265
+   },
+   "passive": {
+    "critical_high": 430,
+    "critical_high_at": "2024-07-16T11:35",
+    "critical_high_end": 430,
+    "people_displaced": 4134,
+    "people_displaced_end": 4134,
+    "exposed_peak": 209.0,
+    "exposed_peak_at": "2024-07-16T11:05",
+    "held_m3": 10678,
+    "at_risk_now_peak": 1127,
+    "at_risk_now_peak_at": "2024-07-16T11:05",
+    "buildings_at_risk_at_any_step": 1132
+   },
+   "smart": {
+    "critical_high": 425,
+    "critical_high_at": "2024-07-16T11:40",
+    "critical_high_end": 425,
+    "people_displaced": 4134,
+    "people_displaced_end": 4134,
+    "exposed_peak": 206.3,
+    "exposed_peak_at": "2024-07-16T11:05",
+    "held_m3": 11572,
+    "at_risk_now_peak": 1123,
+    "at_risk_now_peak_at": "2024-07-16T11:05",
+    "buildings_at_risk_at_any_step": 1126
+   },
+   "smart_street": {
+    "critical_high": 378,
+    "critical_high_at": "2024-07-16T11:40",
+    "critical_high_end": 378,
+    "people_displaced": 3845,
+    "people_displaced_end": 3845,
+    "exposed_peak": 192.1,
+    "exposed_peak_at": "2024-07-16T11:05",
+    "held_m3": 11631,
+    "at_risk_now_peak": 1062,
+    "at_risk_now_peak_at": "2024-07-16T11:05",
+    "buildings_at_risk_at_any_step": 1065
+   }
+  }
+ }
+}

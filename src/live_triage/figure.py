@@ -130,6 +130,56 @@ def draw_timeline(data: dict, out: str, dpi: int = 200):
     plt.close(fig)
 
 
+LABELS = (("none", "No\nmeasures", "No measures"), ("passive", "Passive\nroofs", "Passive roofs"),
+          ("smart", "Smart\nroofs", "Smart roofs"), ("smart_street", "Smart roofs\n+ {n} street\nmeasures", "Smart roofs + {n} street measures"))
+
+
+def from_store(store: str, areas: list[str], storm: str, names: dict | None = None, start: str = "wet") -> list[str]:
+    """Draw the figures from the files of `python -m live_triage.precompute`: the impact figure (one row per area)
+    and one timeline per area. Returns the paths written (next to the stored replays of the first area)."""
+    from pathlib import Path
+    store, names, rows, out = Path(store), names or {}, [], []
+    for a in areas:
+        imp = json.load(open(store / a / f"impact_{storm}.json"))
+        rep = {k: json.load(open(store / a / f"replay_{k}_{start}_{storm}.json")) for k, _, _ in LABELS}
+        n_st = len(imp["street_measures"])
+        kinds = {}
+        for x in imp["street_measures"]:
+            kinds[x["type"].replace("_", " ")] = kinds.get(x["type"].replace("_", " "), 0) + 1
+        n_roofs = sum(rep["smart"]["steps"][0]["roofs"]["valves"].values())
+        placeholder = " The smart-valve rule is a placeholder." if rep["smart"].get("release_model_is_placeholder") else ""
+        name = f"{names.get(a, a)} ({imp['buildings_in_area']:,} buildings)"
+        caveat = (f"Replay of recorded rain in 5-minute steps (City of Toronto rain gauges, {rep['none']['rain_total_mm']:.0f} mm at the area), not live data. "
+                  "Forecast = recorded rain of the next hour (a perfect forecast).\n"
+                  "Model estimates, not observations: static flood engine and sewer tracing without hydraulics.{pct}\n"
+                  f"Roofs: blue-green stores (83 mm) on the {n_roofs:,} roofs of 200 m² or more; start state from the recorded rain of the days before.{placeholder}\n"
+                  f"Street measures: {', '.join(f'{v} x {k}' for k, v in kinds.items())}, chosen by the engine; the water relief sewers carry away is not counted as held back.")
+        sc = [{"label": lab.format(n=n_st), **{k: imp["scenarios"][start][key][k] for k in ("critical_high", "people_displaced", "exposed_peak", "held_m3")}} for key, lab, _ in LABELS]
+        rows.append({"name": name, "note": f"{n_roofs:,} roofs of 200 m² or more · {n_st} street measures", "scenarios": sc, "caveat": caveat})
+        tl = {"title": f"{storm}: storm replayed in 5-minute steps for {name}", "caveat": caveat.format(pct=""),
+              "t": [x["t"] for x in rep["none"]["steps"]], "rain_mm": [x["rain_mm"] for x in rep["none"]["steps"]],
+              "series": [{"label": lab.format(n=n_st), "at_risk_now": [x["at_risk_now"] for x in rep[key]["steps"]]} for key, _, lab in LABELS]}
+        out.append(str(store / a / f"timeline_{storm}.png"))
+        draw_timeline(tl, out[-1])
+    pct = " Percentages: change against no measures."
+    if len(rows) == 1:
+        d = {"title": f"{storm}: storm replayed for {rows[0]['name']}", "caveat": rows[0]["caveat"].format(pct=pct), "scenarios": rows[0]["scenarios"]}
+        out.append(str(store / areas[0] / f"impact_{storm}.png"))
+        draw(d, out[-1])
+    else:
+        cav = rows[0]["caveat"].format(pct=pct).split("\n")
+        d = {"title": f"{storm}: storm replayed for {len(rows)} drainage areas, four scenarios of measures",
+             "caveat": "\n".join(cav[:2] + ["Roofs: blue-green stores (83 mm) on every roof of 200 m² or more; start state from the recorded rain of the days before. Street measures chosen by the engine."]),
+             "areas": rows}
+        out.append(str(store / f"impact_{storm}_{'_'.join(areas)}.png"))
+        draw_areas(d, out[-1])
+    return out
+
+
 if __name__ == "__main__":
-    d = json.load(open(sys.argv[1]))
-    (draw_areas if "areas" in d else draw_timeline if "series" in d else draw)(d, sys.argv[2])
+    if sys.argv[1] == "--store":  # python figure.py --store data/live_triage 2024-07-16 da036[=Name] [da272[=Name] ...]
+        pairs = [x.split("=", 1) + [x] for x in sys.argv[4:]]
+        print("\n".join(from_store(sys.argv[2], [p[0] for p in pairs], sys.argv[3], {p[0]: p[1] for p in pairs if "=" in p[2]})))
+    else:
+        d = json.load(open(sys.argv[1]))
+        (draw_areas if "areas" in d else draw_timeline if "series" in d else draw)(d, sys.argv[2])

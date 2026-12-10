@@ -152,6 +152,8 @@ def run(study: StudyArea, table: RN.RainTable, window_start, window_end, scenari
     if scenario not in SCENARIOS:
         raise ValueError(f"scenario must be one of {SCENARIOS}")
     storm = storm or load_storm(study, table, window_start, window_end)
+    if storm.i1 <= storm.i0:
+        raise ValueError("the window holds no step of the rain table")
     cum = pipe_rain(study, table, storm) if cum is None else cum
     net, i0, i1 = study.net, storm.i0, storm.i1
     n, k_win = i1 - i0, int(SW.WINDOW_MIN / storm.step_min)
@@ -260,3 +262,20 @@ def run(study: StudyArea, table: RN.RainTable, window_start, window_end, scenari
             "release_model_is_placeholder": fn is REL.release_step,
             "window": [T_[0], T_[-1]], "step_min": storm.step_min, "rain_total_mm": round(float(w.sum()), 1), "gauges": storm.gauges,
             "street_measures": items, "impact": impact, "steps": steps}
+
+
+def street_measures(study: StudyArea, table: RN.RainTable, window_start, window_end, programme: str = "large_roofs",
+                    release_fn=None, n: int | None = None, workers: int = 8, log=print) -> dict:
+    """The street measures of scenario "smart_street": chosen once, for the whole storm, on top of the smart roofs
+    (wet start), by live_triage.street.choose. Returns {"chosen", "trace", "base", "placed"}."""
+    from . import street as ST
+    storm = load_storm(study, table, window_start, window_end)
+    fn = release_fn or REL.configured()
+    roofs = start_state(study, storm, programme, fn, "wet")
+    s0 = roofs.stored.copy()
+    run_roofs(roofs, storm, storm.i0, storm.i1, fn)
+    held = held_per_building(study, roofs, roofs.stored, s0)
+    req = S.storm_so_far(storm.rain[storm.i0:storm.i1], storm.step_min)
+    chosen, trace, base = ST.choose(study, req, held, n=n or ST.N_MEASURES, workers=workers, log=log)
+    _, placed = S.run(study, req, held, chosen)
+    return {"chosen": chosen, "trace": trace, "base": base, "placed": placed}

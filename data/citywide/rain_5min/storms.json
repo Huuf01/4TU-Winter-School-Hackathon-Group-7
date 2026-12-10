@@ -1,0 +1,11 @@
+{
+ "source": "City of Toronto open data, 'Rain gauge locations and precipitation' (Open Government Licence - Toronto): 5-minute values of the city rain gauges, file for 2024, cut to 8-18 July 2024 as a table time x gauge (mm per 5 minutes; empty = no record). The City does not state the time zone of the time stamps.",
+ "storms": {
+  "2024-07-16": {
+   "label": "Storm of 16 July 2024",
+   "table": "rain_5min_2024-07-08_2024-07-18",
+   "window": ["2024-07-16T08:00", "2024-07-16T13:00"],
+   "note": "The days before the window (from 8 July) give the wet start of the roof stores."
+  }
+ }
+}

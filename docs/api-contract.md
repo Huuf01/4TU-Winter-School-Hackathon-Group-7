@@ -165,6 +165,73 @@ Response:
 - `top_roofs`: roofs anywhere upstream, ranked by the exposed buildings attributed to them. A roof with a high value is where storage relieves the receivers most.
 - Errors: 400 with a message for an unknown storm, area or bundle.
 
+## `POST /replay` — a recorded storm in 5-minute steps (GRO-18)
+
+Stage 2: [[live-triage|Live triage during a storm]]. **A replay of recorded rain, not live data; model estimates.** Code: `src/live_triage/`. Stored replays (`data/live_triage/<area>/`) answer in about 0.1 s; anything else is computed on the first call (about half a minute to a few minutes) and then stored.
+
+Request:
+
+```json
+{
+  "area": "da036",
+  "storm": "2024-07-16",
+  "scenario": "smart",
+  "start": "wet",
+  "ids": true
+}
+```
+
+- `area`: an area bundle under `data/` with a `drainage_area.gpkg` (the numbers count the buildings inside the outline).
+- `storm`: an id from `GET /replay/options` (today `2024-07-16`).
+- `scenario`: `none` | `passive` | `smart` | `smart_street` (smart roofs plus street measures). Default `smart`.
+- `start`: `wet` (roof stores as the recorded rain of the days before leaves them, default) | `dry`.
+- `ids`: `false` leaves out the id lists per step (0.2 MB instead of about 1 MB).
+- `window` (optional): `["2024-07-16T09:00", "2024-07-16T10:00"]`, a part of the storm; computed, not stored.
+- `recompute` (optional): `true` ignores the stored replay.
+
+Response:
+
+```json
+{
+  "note": "Replay of recorded rain (…), not live data. …",
+  "area": "da036", "buildings_in_area": 3899, "storm": "2024-07-16", "scenario": "smart", "start": "wet",
+  "release_model": "live_triage.release:release_step", "release_model_is_placeholder": true,
+  "window": ["2024-07-16T08:00", "2024-07-16T12:55"], "step_min": 5, "rain_total_mm": 73.5,
+  "street_measures": [],
+  "impact": {"critical_high": 425, "people_displaced": 4134, "exposed_peak": 206.3, "held_m3": 11494,
+             "at_risk_now_peak": 1123, "at_risk_now_peak_at": "2024-07-16T11:05", "buildings_at_risk_at_any_step": 1126},
+  "steps": [
+    {"t": "2024-07-16T11:00", "rain_mm": 2.19, "rain_so_far_mm": 68.2, "forecast_next_hour_mm": 5.1,
+     "at_risk_now": 1099, "at_risk_within_hour": 30,
+     "roofs": {"with_store": 258, "stored_m3": 12634, "free_m3": 1588, "held_of_this_storm_m3": 10603, "to_sewer_m3": 8.7,
+               "valves": {"closed": 250, "throttled": 0, "open": 0}},
+     "sewers": {"exposed": 201.5, "pipes_over_capacity": 84, "buildings_on_these_pipes": 790,
+                "load_shares": {"roof": 0.25, "road": 0.15, "paved": 0.41, "perv": 0.19}},
+     "surface": {"critical": 164, "high": 245, "moderate": 444, "people_displaced": 4116, "ponded_m3": 35062,
+                 "street_storage_m3": 0, "relief_sewer_m3": 0},
+     "contributing_roofs": [{"bldg_id": "…", "x": 308952, "y": 4839538, "roof_m2": 1440, "exposed_buildings_caused": 0.74}],
+     "actions": {
+       "valves": {"hold": 250, "release_slowly": 0, "empty": 0, "changed_now": [], "changed_now_count": 0},
+       "inlets_to_clear_first": [{"pipe_id": "SL12407", "water_left_on_street_m3": 674, "pipe_load_ratio": 0.5}],
+       "buildings_to_warn": {"new_at_risk_now": 87, "new_within_hour": 0,
+                             "list": [{"bldg_id": "…", "when": "now", "reason": "sewer"}]}},
+     "ids": {"at_risk_now": ["…"], "at_risk_within_hour": ["…"], "pipes_over_capacity": ["SL…"]}}
+  ]
+}
+```
+
+- One entry in `steps` per 5 minutes; the example values show the shape, not exact results. A time slider indexes `steps`.
+- `at_risk_now`: buildings on a pipe that is over capacity now (runoff of the last 60 minutes) or in tier Critical or High of the surface picture for the rain so far. `at_risk_within_hour`: not at risk now, at risk in one of the next 12 steps (a perfect forecast).
+- `ids.at_risk_now` / `ids.at_risk_within_hour`: `bldg_id` as in `web/buildings_4326.geojson`. `ids.pipes_over_capacity`: `pipe_id` as in the bundle's `sewers.gpkg` (pipes outside the box can appear).
+- `sewers.exposed`: the weighted indicator of the tracing (see `POST /trace`), for the receivers inside the drainage area.
+- `surface`: the engine's triage tiers and people displaced for the buildings inside the drainage area, for the rain so far.
+- `actions.valves`: `hold` = closed, `release_slowly` = throttled, `empty` = open; `changed_now` lists up to 20 roofs whose valve changed in this step, largest first. `inlets_to_clear_first`: pipes that still have room while their street inlets are full. `buildings_to_warn.list`: up to 20, new ones first; `reason` is `sewer`, `surface` or `sewer and surface`.
+- `contributing_roofs`: up to 20 roofs that load the pipes over capacity most in this step, after the stores (x, y in EPSG:2952).
+- `impact`: worst step of the scenario for each number; `held_m3` is the most water of this storm held at one step (roofs and street storage).
+- `GET /replay/options` → storms, scenarios, starts, `areas_with_stored_replays`, the release model in use.
+- `GET /replay/impact?area=da036&storm=2024-07-16` → the before/after table: `scenarios.wet|dry.<scenario>` = the `impact` object of each scenario, plus the placed street measures. 404 when `python -m live_triage.precompute` has not run for the area.
+- Errors: 400 with a message for an unknown area, storm, scenario or start.
+
 ## `GET /drainage-areas` and `GET /drainage-areas/profiles` (GRO-12)
 
 - `GET /drainage-areas` → `{"count": 282, "geojson_url": "data/citywide/areas/areas_4326.geojson", "profiles_url": "drainage-areas/profiles", "id_field": "area_id", "storms": ["2010-06-27", …], "design_storm": {"total_mm": 80.0, "duration_min": 120.0}}`. The GeoJSON (EPSG:4326, 2.3 MB) is served by the existing `/data` mount; its properties are `area_id`, `name`, `neighbourhood`, `area_km2`, `n_buildings`, `buildings_per_ha`, `roof_share`, `impervious_share`, `combined_share`, `drains_to`, `end_kind`, `study_area`, `upstream`, `downstream`.
@@ -178,4 +245,5 @@ Returns `manifest.json` of the bundle plus URLs of `web/buildings_4326.geojson` 
 
 - **One CRS (EPSG:2952) in the contract**, reprojection to EPSG:4326 only in the viewer or in `web/` copies. *Ruled out:* mixed CRS between engine and viewer.
 - **Tracing and drainage areas under their own paths** (`/trace`, `/drainage-areas`), not under `/areas/…`, which is taken by the area bundles. The routes live in `src/drainage_areas/api.py`; `flood_engine/api.py` only includes the router.
+- **The replay under its own path** (`/replay`), with its routes in `src/live_triage/api.py`; `flood_engine/api.py` only includes the router. It is labelled as a replay in every response (`note`).
 - **No numeric defaults for measures or design storms in the contract**: retention depths and return-period storms need a cited source first. *Ruled out:* the uncited values in the project brief.
