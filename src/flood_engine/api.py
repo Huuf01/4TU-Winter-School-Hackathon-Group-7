@@ -23,6 +23,8 @@ app.mount("/runs", StaticFiles(directory=RUNS_DIR), name="runs")
 app.mount("/data", StaticFiles(directory=REPO / "data"), name="data")
 from drainage_areas.api import router as drainage_router  # noqa: E402  /trace and /drainage-areas live in src/drainage_areas/
 app.include_router(drainage_router)
+from live_triage.api import router as replay_router  # noqa: E402  /replay lives in src/live_triage/ (GRO-18)
+app.include_router(replay_router)
 
 
 @app.on_event("startup")
