@@ -1,0 +1,28 @@
+# Stage 2 without internet: playbooks and a few sewer sensors
+
+*10 Dec 2026. For the pitch: how the triage during a storm still works when power and internet are down, after the budget cuts ([[budget-cuts|Budget cuts]]). Ideas and arguments, not built features.*
+
+## 1. Triage playbooks, prepared before the storm season
+
+- The contribution tracing and the flood engine are deterministic and fast (tracing about 0.1 s for the whole city, engine under 2 s per area).
+- **Before** the season, the team computes for each drainage area and a set of storm types (for example 40, 60, 80, 100 mm in 2 hours; uniform or as a storm cell) the action list of stage 2 ([[live-triage|Live triage]]): **buildings to warn, in order** (Critical before High), and **street inlets to clear first**.
+- The lists go out **on paper or USB** to fire stations and work crews.
+- **During a blackout** the crew estimates the rain (radio report, eyewitness, a simple rain gauge), picks the matching row and works down the list.
+- Costs almost nothing and needs no power, network or software in the field. It replaces the cut blackout mode with something cheaper.
+
+## 2. A few sewer level sensors, placed by triage
+
+Aleksandra's concept ([[Toronto-Cloudburst-Triage-System|Toronto Cloudburst Triage System]], section "Offline release control") already describes battery sewer level sensors in manholes on a **private low-power radio network** (LoRa mesh / LoRaWAN) to neighbourhood gateways and an on-premises control point. The public internet only adds forecasts and remote access.
+
+- **Without internet:** the sensors talk by radio to a gateway in the neighbourhood; the gateway and one laptop decide locally. Battery LoRaWAN level sensors on storm sewers are specified for at least three years without a battery change (source given in the concept, Pepperl+Fuchs).
+- **What they add:** water rises first at upstream junctions. A sensor there tells the downstream buildings that the pipe is filling **before** backup reaches them. The lead time is the travel time through the pipes; our static model has no travel time, so we cannot put a number on it yet.
+- **What they do not do:** a sewer sensor cannot warn *before the rain starts*. That warning comes from rain gauges and forecasts.
+- **Few sensors, chosen by triage:** at the pipes that are most often over capacity in each area, or where street sewers meet the trunk sewer. The tracing knows these pipes.
+- **With the playbooks:** a sensor reading above a threshold picks the playbook row automatically and sounds a local alarm.
+- **Budget:** a few sensors per area instead of a valve, sensor, battery and radio on every roof (cut).
+
+## 3. Synthetic sensor data (demo only)
+
+- Toronto publishes no open sewer sensor data. The tracing computes every 5 minutes how full each pipe is; from that, **synthetic** readings (level, noise, dropouts, a blackout gap) could be generated for a few sensor points.
+- Purpose: show the path sensor → triage → action list. **Synthetic data from our own model cannot validate the model**; every chart must say "synthetic".
+- Not a viewer feature: a pitch figure at most.

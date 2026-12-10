@@ -18,3 +18,4 @@ Build an interactive 3D web GIS cloudburst flood simulation and building triage 
 [[roof-storage|Roof storage per storm]]: recommended storage per roof type (green, blue, blue-green, cistern) with sources; storm start state; what changes in the engine and the roof triage.
 [[budget-cuts|Budget cuts]]: the three features removed for the budget curveball (trained model, smart valves, blackout mode), before/after and the numbers behind each cut.
 [[live-triage|Live triage during a storm]]: stage 2: replay of a recorded storm in 5-minute steps for a study area; at risk now, action list, five scenarios (passive roofs and street measures; smart valves as the comparison before the budget cuts), impact figure, `POST /replay`, interface to the release model, limits.
+[[stage2-offline|Stage 2 without internet]]: triage playbooks prepared before the season, a few sewer level sensors on a private radio network, synthetic sensor data as a demo only.
