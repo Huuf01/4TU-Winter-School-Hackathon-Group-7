@@ -14,6 +14,12 @@ from live_triage.service import Replayer  # noqa: E402
 
 AREA = "da036"
 WINDOW = ["2024-07-16T08:15", "2024-07-16T08:45"]
+
+
+def _n_roofs(replayer) -> int:
+    """Every roof inside the drainage area without an existing green roof gets a store (programme "all_roofs")."""
+    study = replayer.study(AREA)
+    return int((study.inside & ~study.a.buildings["existing_green_roof"].astype(bool).to_numpy()).sum())
 pytestmark = pytest.mark.skipif(not (REPO / "data" / AREA / "manifest.json").exists()
                                 or not (REPO / "data" / "citywide" / "rain_5min" / "storms.json").exists(), reason="area bundle or rain table missing")
 
@@ -35,12 +41,13 @@ def test_one_entry_per_step_and_it_says_replay(smart):
     assert [s["t"][11:] for s in smart["steps"]][:2] == ["08:15", "08:20"]
 
 
-def test_rain_adds_up_and_roofs_fill(smart):
+def test_rain_adds_up_and_roofs_fill(smart, replayer):
     st = smart["steps"]
     assert st[-1]["rain_so_far_mm"] == pytest.approx(sum(s["rain_mm"] for s in st), abs=0.1)
     assert st[-1]["roofs"]["stored_m3"] > st[0]["roofs"]["stored_m3"]
-    assert sum(st[0]["roofs"]["valves"].values()) == 250  # the blue-green roofs of 200 m2 or more in the area
-    assert st[-1]["roofs"]["valves"]["closed"] == 250  # it rains: the placeholder holds
+    n = _n_roofs(replayer)  # every roof of the area without an existing green roof gets a blue-green store
+    assert sum(st[0]["roofs"]["valves"].values()) == n
+    assert st[-1]["roofs"]["valves"]["closed"] == n  # it rains: the placeholder holds
 
 
 def test_at_risk_sets_match_their_counts(smart):
@@ -63,7 +70,7 @@ def test_another_release_model_is_used(replayer, monkeypatch):
     out = replayer.replay({"area": AREA, "scenario": "smart", "window": WINDOW, "ids": False}, save=False)
     assert out["release_model"] == "live_triage.release:passive_step"
     assert out["release_model_is_placeholder"] is False
-    assert out["steps"][-1]["roofs"]["valves"]["throttled"] == 250
+    assert out["steps"][-1]["roofs"]["valves"]["throttled"] == _n_roofs(replayer)
 
 
 def test_passive_roofs_with_street_measures(replayer):
@@ -71,7 +78,7 @@ def test_passive_roofs_with_street_measures(replayer):
         pytest.skip("street measures not stored (python -m live_triage.precompute)")
     out = replayer.replay({"area": AREA, "scenario": "passive_street", "window": WINDOW, "ids": False}, save=False)
     assert len(out["street_measures"]) == 10
-    assert out["steps"][-1]["roofs"]["valves"]["throttled"] == 250
+    assert out["steps"][-1]["roofs"]["valves"]["throttled"] == _n_roofs(replayer)
     assert out["release_model"] == "live_triage.release:passive_step"
 
 
@@ -88,7 +95,10 @@ def test_roofs_chosen_by_contribution(replayer):
     assert len(RP.make_roofs(study, "by_contribution:0", "2024-07-16").rows) == existing
     r50 = RP.make_roofs(study, "by_contribution:50", "2024-07-16")
     assert r50.selection["roofs_with_new_store"] == 50 and r50.type.count("blue_green") == 50
-    assert sorted(RP.make_roofs(study, "by_contribution:100%", "2024-07-16").rows) == sorted(RP.make_roofs(study, "large_roofs").rows)
+    every = RP.make_roofs(study, "all_roofs")
+    assert every.type.count("blue_green") == _n_roofs(replayer)
+    assert sorted(RP.make_roofs(study, "by_contribution:100%", "2024-07-16").rows) == sorted(every.rows)
+    assert RP.make_roofs(study, "large_roofs").type.count("blue_green") == 250  # the engine's rule: 200 m2 or more
     with pytest.raises(ValueError):
         RP.make_roofs(study, "biggest_first")
 

@@ -16,8 +16,9 @@ from . import replay as RP
 from . import selection as SEL
 from .service import Replayer
 
-COUNTS = (0, 10, 25, 50, 100, 150, 200, 250, 300)  # points of the curve; the 80 % point and all roofs are added
-SHARE = "80%"  # PROPOSAL: as many roofs as carry 80 % of the contribution of all eligible roofs
+COUNTS = (0, 10, 25, 50, 100, 200, 400, 800, 1200, 1600, 2400, 3200)  # points of the curve; the 80 % point and all roofs are added
+VARIANTS = ("large_roofs", "all_eligible")  # for comparison: the engine's size rule (see roofs.programme)
+SHARE = "80%"  # PROPOSAL: as many roofs as carry 80 % of the contribution of all roofs of the area
 TOP = 50  # PROPOSAL: a short list for comparison
 _R = {}
 
@@ -25,8 +26,9 @@ _R = {}
 def _one(job):
     area, storm_id, scen, n = job
     r, st = _R["r"], _R["r"].storm(storm_id)
+    prog = n if isinstance(n, str) else f"{SEL.KIND}:{n}"
     out = RP.run(r.study(area), r.table(st["table"]), *st["window"], scenario=scen, start="wet",
-                 programme=f"{SEL.KIND}:{n}", street_items=_R["items"] if scen in RP.WITH_STREET else None, ids=False)
+                 programme=prog, street_items=_R["items"] if scen in RP.WITH_STREET else None, ids=False)
     i = out["impact"]
     return {"roofs": n, "scenario": scen, "roofs_with_store": out["steps"][-1]["roofs"]["with_store"],
             **{k: i[k] for k in ("critical_high", "people_displaced", "exposed_peak", "held_m3", "at_risk_now_peak")}}
@@ -47,20 +49,21 @@ def main(argv=None):
     cand = rk["rows"]
     top_same = set(cand[np.argsort(-same[cand], kind="stable")][:TOP].tolist())
     counts = sorted({n for n in COUNTS if n < n_all} | {n_share, min(TOP, n_all), n_all})
-    jobs = [(a.area, a.storm, s, n) for n in counts for s in ("passive", "passive_street")]
+    jobs = [(a.area, a.storm, s, n) for n in counts + list(VARIANTS) for s in ("passive", "passive_street")]
     with get_context("fork").Pool(min(a.workers, len(jobs))) as pool:
         res = pool.map(_one, jobs, chunksize=1)
     out = {"note": RP.NOTE, "area": a.area, "storm": a.storm, "start": "wet",
-           "rule": "eligible roofs (200 m2 or more) ranked by their mean contribution to the exposed buildings of the area in the "
-                   "past storms of the city-wide screen, without the replayed storm; each chosen roof gets an 83 mm blue-green store",
-           "ranked_on_storms": rk["storms"], "storm_left_out": a.storm, "eligible_roofs": n_all,
+           "rule": "all roofs of the area (whatever their size) ranked by their mean contribution to the exposed buildings of the area in "
+                   "the past storms of the city-wide screen, without the replayed storm; each chosen roof gets an 83 mm blue-green store",
+           "ranked_on_storms": rk["storms"], "storm_left_out": a.storm, "roofs_in_area": n_all,
            "roofs_for_80_percent": n_share, "top": min(TOP, n_all),
            "cum_share_of_roof_contribution": [round(float(x), 4) for x in rk["cum_share"]],
            "top_overlap_with_ranking_on_replayed_storm": len(top_same & set(cand[:TOP].tolist())),
            "roof_m2": [round(float(x)) for x in study.roof_m2[cand]],
-           "points": res}
+           "points": [x for x in res if not isinstance(x["roofs"], str)],
+           "variants": [x for x in res if isinstance(x["roofs"], str)]}
     r._path(a.area, a.storm, "roof_selection").write_text(json.dumps(out, indent=1, default=float))
-    print(f"{a.area}: {n_all} eligible roofs, {n_share} carry 80 %, top {TOP} carry {rk['cum_share'][min(TOP, n_all) - 1]:.0%}; "
+    print(f"{a.area}: {n_all} roofs, {n_share} carry 80 %, top {TOP} carry {rk['cum_share'][min(TOP, n_all) - 1]:.0%}; "
           f"overlap of the top {TOP} with the ranking on the replayed storm: {out['top_overlap_with_ranking_on_replayed_storm']}")
     for x in res:
         print(x, flush=True)

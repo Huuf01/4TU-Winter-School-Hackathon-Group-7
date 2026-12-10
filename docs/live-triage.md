@@ -9,28 +9,29 @@ Answers, **step by step during a storm**: which buildings are at risk now, whose
 - **Storm:** 16 July 2024, 08:00 to 13:00, from the City's 5-minute rain gauges (`data/citywide/rain_5min/`). At Briar Hill-Belgravia (DA036) it brought 73.5 mm, 34.3 mm in the wettest 60 minutes (to 11:05). The gauge RG_045 stands 130 m from the centre of the area.
 - **Five scenarios:** no measures; passive roofs (stores with an outlet that is always slowly open); passive roofs plus street measures chosen with the flood engine; smart roofs (the same stores, valves set by the release model of GRO-17); smart roofs plus the same street measures.
 - **After the budget cuts of 10 Dec 2026 the solution is passive roofs plus street measures** ([[budget-cuts|Budget cuts]]). The two smart scenarios stay as the comparison "before the cuts".
-- **Result for DA036 (3,899 buildings), worst step of the replay:**
+- **Roofs (team decision of 10 Dec 2026): every roof of the area gets a blue-green store of 83 mm, whatever its size.** This is an **upper bound**: the city model has no roof shapes, and the flood engine's own rule allows such a store only on roofs of 200 m² or more (its stand-in for a flat roof that can carry storage). With the engine's rule the roofs do far less; see "How many roofs" below.
+- **Result for DA036 (3,899 buildings, 3,894 roofs with a new store), worst step of the replay:**
 
 | Scenario | Buildings Critical + High | People displaced (estimate) | Buildings exposed to sewer backup (weighted) | Buildings at risk now, worst step | Water held back |
 |---|---|---|---|---|---|
 | No measures | 442 | 4,415 | 266.3 | 1,259 | 4 m³ |
-| Passive roofs | 430 | 4,134 | 209.0 | 1,127 | 10,558 m³ |
-| **Passive roofs + 10 street measures (after the cuts)** | **383** | **3,845** | **194.8** | **1,066** | **10,617 m³** |
-| Smart roofs (placeholder rule; cut) | 425 | 4,134 | 206.3 | 1,123 | 11,494 m³ |
-| Smart roofs + 10 street measures (before the cuts) | 378 | 3,845 | 192.1 | 1,062 | 11,553 m³ |
+| Passive roofs | 392 | 3,972 | 88.5 | 725 | 33,348 m³ |
+| **Passive roofs + 10 street measures (after the cuts)** | **344** | **3,689** | **83.8** | **658** | **33,401 m³** |
+| Smart roofs (placeholder rule; cut) | 387 | 3,963 | 82.9 | 704 | 36,305 m³ |
+| Smart roofs + 10 street measures (before the cuts) | 337 | 3,605 | 78.7 | 636 | 36,358 m³ |
 
-- **Second area, Wychwood (DA272, 3,892 buildings, 77.2 mm):** roofs are the leading source of the sewer load there (39 %, [[drainage-areas|Drainage areas]]); in DA036 they are not (33 %). Same storm, same rules:
+- **Second area, Wychwood (DA272, 3,892 buildings, 3,887 roofs with a new store, 77.2 mm):** roofs are the leading source of the sewer load there (39 %, [[drainage-areas|Drainage areas]]); in DA036 they are not (33 %). Same storm, same rules:
 
 | Scenario | Buildings Critical + High | People displaced (estimate) | Buildings exposed to sewer backup (weighted) | Buildings at risk now, worst step | Water held back |
 |---|---|---|---|---|---|
 | No measures | 363 | 3,525 | 163.5 | 1,007 | 13 m³ |
-| Passive roofs | 345 | 3,277 | 114.1 | 776 | 12,217 m³ |
-| **Passive roofs + 10 street measures (after the cuts)** | **288** | **2,634** | **112.6** | **724** | **12,217 m³** |
-| Smart roofs (placeholder rule; cut) | 343 | 3,198 | 112.3 | 775 | 13,327 m³ |
-| Smart roofs + 10 street measures (before the cuts) | 287 | 2,555 | 110.9 | 723 | 13,327 m³ |
+| Passive roofs | 302 | 3,012 | 32.2 | 480 | 38,608 m³ |
+| **Passive roofs + 10 street measures (after the cuts)** | **252** | **2,423** | **32.2** | **428** | **38,608 m³** |
+| Smart roofs (placeholder rule; cut) | 300 | 2,856 | 28.6 | 465 | 42,117 m³ |
+| Smart roofs + 10 street measures (before the cuts) | 247 | 2,267 | 28.6 | 413 | 42,117 m³ |
 
-- **Roofs help the sewers more than the surface, in both areas.** With passive roofs sewer backup falls by 22 % in DA036 and by 30 % in Wychwood (23 % and 31 % with smart roofs); buildings in tier Critical or High fall by 3 % and 5 % (4 % and 6 %). The street measures add the larger step on the surface (to −13 % and −21 % with passive roofs) and almost nothing against sewer backup in Wychwood.
-- **The cut of the smart valves costs little in this storm:** before and after the cuts differ by 5 buildings in tier Critical or High in DA036 (378 against 383) and by 1 in Wychwood (287 against 288), and by about 1 % of the sewer-backup indicator.
+- **Roofs help the sewers more than the surface, in both areas.** With passive roofs on every roof, sewer backup falls by 67 % in DA036 and by 80 % in Wychwood; buildings in tier Critical or High fall by 11 % and 17 %. The street measures add about as much again on the surface (to −22 % and −31 %) and little against sewer backup.
+- **The cut of the smart valves costs little in this storm:** before and after the cuts differ by 7 buildings in tier Critical or High in DA036 (337 against 344) and by 5 in Wychwood (247 against 252).
 - **Passive and smart roofs are almost equal in this storm.** A blue-green store (83 mm) that is empty at the start can hold nearly the whole storm, and the stores were empty in both cases: the 19.5 mm of the afternoon before had drained by the morning. A dry start gives the same numbers. The smart valve matters when storms follow each other within the drain time; this storm does not test that.
 - **The smart-valve rule is a placeholder** until GRO-17 delivers the release model (`src/live_triage/release.py`).
 - Figures: `data/live_triage/impact_2024-07-16_da036_da272.png` (both areas), `data/live_triage/<area>/impact_2024-07-16.png` (DA036), `timeline_2024-07-16.png` (each area).
@@ -48,7 +49,7 @@ The engine and the tracing are imported and not changed. `flood_engine/api.py` i
 
 ## Roofs and street measures in the scenarios
 
-- **Roof programme (`roofs.programme`, kind `large_roofs`):** a blue-green store on every roof inside the drainage area that the engine's roof rules allow one on (footprint of 200 m² or more, `flood_engine/triage.py`). DA036: 250 roofs, 170,387 m²; Wychwood: 368 roofs. Existing green roofs stay as they are. Kind `all_eligible` adds a green roof or a cistern on every other eligible roof; it is an upper bound and not used in the scenarios.
+- **Roof programme (`roofs.programme`, kind `all_roofs`, the default since the team's decision of 10 Dec 2026):** a blue-green store of 83 mm on every roof inside the drainage area, whatever its size; a roof that already has a green roof keeps it. DA036: 3,894 roofs; Wychwood: 3,887 roofs. The engine's size rule (`flood_engine/triage.py`: blue-green from 200 m², green from 50 m², a cistern below; roof size stands in for the unknown roof shape) is **not** applied, so this is an upper bound. For comparison: kind `large_roofs` applies the rule for the blue-green store (DA036: 250 roofs, 170,387 m²; Wychwood: 368 roofs; the programme before the decision), kind `all_eligible` gives every roof the largest store the rule allows it.
 - **Start state.** Wet start (default): the stores as the recorded rain of 8 to 15 July leaves them. Dry start: all stores empty.
 - **Street measures (`street.py`):** ten measures, added one at a time: the candidate that lowers the flood depth at the buildings of the area most per dollar of its planning cost. Candidates: every street as a green infiltration corridor, every storm or combined pipe as an underground tank and as a relief sewer (engine defaults and costs, [[flood-engine|Flood engine]]). DA036: 9 relief sewers and 1 corridor, 3.1 million CAD by the engine's planning costs; Wychwood: 10 relief sewers, 2.3 million CAD. The choice is made once for the whole storm, on top of the smart roofs, and the same measures are used with passive roofs, so that the two street scenarios differ in the valve only.
 
@@ -77,18 +78,20 @@ Placeholder rule: valve closed while it rains or rain is forecast for the next h
 | Forecast horizon | 60 minutes | Interface agreed for GRO-17 |
 | Placeholder: valve opens after | 60 dry minutes | **Proposal**, tied to the 60-minute window |
 | Tiers that count as "at risk now" | Critical, High | **Proposal** |
-| Roof programme | blue-green on every eligible roof of 200 m² or more (upper bound); or the roofs chosen by contribution: 80 % of the roof contribution, or the top 50 | **Proposals**; the 200 m² limit is the engine's |
+| Roof programme | blue-green (83 mm) on every roof of the area, whatever its size (upper bound) | **Team decision of 10 Dec 2026**; the engine's 200 m² rule is not applied |
+| Roof lists by contribution | 80 % of the roof contribution, or the top 50 | **Proposals** |
 | Number of street measures | 10 | **Proposal** |
 | Planning costs of street measures | engine values | `flood_engine/config.py` `MEASURE_COSTS`, an assumption there |
 
 ## How many roofs: choosing by contribution (`selection.py`, `roof_study.py`)
 
-A store on every roof of 200 m² or more is the upper bound. The question is whether a few roofs bring most of the effect.
+A store on every roof is the upper bound. The question is whether a part of the roofs brings most of the effect, and what the engine's size rule would leave of it.
 
-- **Ranking.** The eligible roofs (the engine's rule stays the filter: 200 m² or more, inside the drainage area) are ranked by their contribution to the overloaded sewers: the exposed buildings of the area that the tracing attributes to the roof's peak-hour runoff (`trace.run`, `b_attr`, [[contribution-tracing|Contribution tracing]]).
-- **Which storms.** The mean of the 13 other past storms of the city-wide screen, **without** the replayed storm of 16 July 2024. Reason: roofs are built before the storm, so the ranking must not know it; ranking on the replayed storm would flatter the result. For comparison only: of the top 50 roofs, 49 (DA036) and 44 (Wychwood) are also in the top 50 of a ranking on the replayed storm.
-- **Upstream roofs outside the area.** The tracing follows every roof's runoff down the pipes and credits it with the overloaded pipes downstream of it, so roofs anywhere in the city can count. For these two areas they hardly do: 99.9 % (DA036) and 99.6 % (Wychwood) of the roof contribution to the area's exposed buildings comes from roofs inside the area, because the drainage areas are sewer catchments. The candidates are therefore the roofs inside the area. Roofs of 200 m² or more carry about 35 % of the roof contribution; the rest comes from smaller roofs, which the engine's rule excludes from a blue-green store.
-- **Limits of the list (both proposals):** as many roofs as carry 80 % of the contribution of all eligible roofs, and the top 50.
+- **Ranking.** All roofs inside the drainage area (without those that already have a green roof) are ranked by their contribution to the overloaded sewers: the exposed buildings of the area that the tracing attributes to the roof's peak-hour runoff (`trace.run`, `b_attr`, [[contribution-tracing|Contribution tracing]]).
+- **Which storms.** The mean of the 13 other past storms of the city-wide screen, **without** the replayed storm of 16 July 2024. Reason: roofs are built before the storm, so the ranking must not know it; ranking on the replayed storm would flatter the result. For comparison only: of the top 50 roofs, 46 (DA036) and 47 (Wychwood) are also in the top 50 of a ranking on the replayed storm.
+- **Upstream roofs outside the area.** The tracing follows every roof's runoff down the pipes and credits it with the overloaded pipes downstream of it, so roofs anywhere in the city can count. For these two areas they hardly do: 99.9 % (DA036) and 99.6 % (Wychwood) of the roof contribution to the area's exposed buildings comes from roofs inside the area, because the drainage areas are sewer catchments. The candidates are therefore the roofs inside the area.
+- **Why all roofs.** Roofs of 200 m² or more carry only about 35 % of the roof contribution; the rest comes from smaller roofs. This was the reason for the team's decision to include every roof.
+- **Limits of the list (both proposals):** as many roofs as carry 80 % of the contribution of all roofs, and the top 50.
 - **Programme strings:** `by_contribution:50`, `by_contribution:80%` (in `replay.run` and as `programme` in `POST /replay`).
 
 Passive roofs with an 83 mm store, wet start, worst step of the replay (`data/live_triage/<area>/roof_selection_2024-07-16.json`; figure `data/live_triage/roofs_2024-07-16_da036_da272.png`):
@@ -96,18 +99,23 @@ Passive roofs with an 83 mm store, wet start, worst step of the replay (`data/li
 | Area | Roofs with a new store | Share of the roof contribution | Exposed to sewer backup | Critical + High | With the 10 street measures: sewer backup / Critical + High | Held on roofs |
 |---|---|---|---|---|---|---|
 | DA036 | none | 0 % | 266.3 | 442 | 250.7 / 394 | 4 m³ |
-| | top 31 (80 % rule) | 80 % | 223.6 | 441 | 209.0 / 393 | 3,367 m³ |
-| | top 50 | 89 % | 217.5 | 441 | 203.2 / 393 | 4,134 m³ |
-| | all 250 (upper bound) | 100 % | 209.0 | 430 | 194.8 / 383 | 10,558 m³ |
+| | top 50 | 33 % | 216.3 | 441 | 201.8 / 393 | 3,710 m³ |
+| | top 785 (80 % rule) | 80 % | 112.5 | 431 | 106.4 / 383 | 10,667 m³ |
+| | **all 3,894 (team decision, upper bound)** | 100 % | **88.5** | **392** | **83.8 / 344** | 33,348 m³ |
+| | *comparison: the 250 roofs of 200 m² or more (engine's rule)* | | 209.0 | 430 | 194.8 / 383 | 10,558 m³ |
+| | *comparison: every roof with the store the engine's rule allows it* | | 206.5 | 430 | 192.4 / 383 | 10,891 m³ |
 | Wychwood | none | 0 % | 163.5 | 363 | 161.8 / 303 | 13 m³ |
-| | top 50 | 71 % | 131.1 | 359 | 129.6 / 301 | 3,941 m³ |
-| | top 77 (80 % rule) | 80 % | 125.1 | 358 | 123.6 / 300 | 5,039 m³ |
-| | all 368 (upper bound) | 100 % | 114.1 | 345 | 112.6 / 288 | 12,217 m³ |
+| | top 50 | 26 % | 131.8 | 359 | 130.3 / 302 | 2,711 m³ |
+| | top 1,092 (80 % rule) | 80 % | 52.5 | 333 | 51.9 / 279 | 16,382 m³ |
+| | **all 3,887 (team decision, upper bound)** | 100 % | **32.2** | **302** | **32.2 / 252** | 38,608 m³ |
+| | *comparison: the 368 roofs of 200 m² or more (engine's rule)* | | 114.1 | 345 | 112.6 / 288 | 12,217 m³ |
+| | *comparison: every roof with the store the engine's rule allows it* | | 113.6 | 345 | 112.1 / 288 | 12,575 m³ |
 
-- **A few roofs bring most of the effect on the sewers.** DA036: 31 of 250 roofs (12 % of the roofs, 32 % of their area) give 75 % of the reduction that all roofs give; 50 roofs give 85 %. Wychwood: 77 of 368 roofs (21 % of the roofs, 41 % of their area) give 78 %; 50 roofs give 66 %.
-- **The surface tiers need many roofs.** With the short lists, buildings in tier Critical or High fall by 1 (DA036) and 4 to 5 (Wychwood); the reduction with all roofs (12 and 18 buildings) comes mostly from the roofs lower in the ranking. The ranking looks at the sewers, not at ponding on the surface.
-- **Limits.** The ranking favours large roofs (runoff grows with roof area). One storm (7 Aug 2018) accounts for about half of the area's exposed buildings summed over the 13 storms, in both areas, so it weighs most in the ranking. Whether a roof can carry 83 mm of water is not known; where the roof load limits it, the store is smaller (30 mm in Cirkel et al. 2018, [[roof-storage|Roof storage per storm]]) and the effect with it.
-- `python -m live_triage.roof_study --area da036` (from `src/`) writes the file; `python src/live_triage/figure.py --roofs data/live_triage 2024-07-16 da036=… da272=…` draws the figure. About 1.5 minutes per area with 20 processes.
+- **A fifth to a quarter of the roofs bring most of the effect on the sewers.** DA036: 785 of 3,894 roofs (20 % of the roofs, 32 % of the roof area) give 87 % of the reduction that all roofs give. Wychwood: 1,092 of 3,887 roofs (28 %, 42 % of the roof area) give 85 %. A short list of 50 roofs gives 28 % and 24 %.
+- **The surface tiers need nearly all roofs.** With the 80 % lists, buildings in tier Critical or High fall by 11 (DA036) and 30 (Wychwood), against 50 and 61 with all roofs. The ranking looks at the sewers, not at ponding on the surface.
+- **The result rests on the small roofs carrying 83 mm.** With the engine's size rule, the sewer indicator falls to 209 (DA036) and 114 (Wychwood) instead of 88 and 32, and giving the small roofs the stores the rule allows them (a 20 mm green roof from 50 m², a 5 mm cistern below) changes this by 1 % or less in this storm. The truth lies between the two; where, depends on how many small roofs are flat and strong enough, which the data do not say.
+- **Limits.** The city model has no roof shapes (LoD1 blocks), so it is not known which of the small roofs are flat; a pitched roof cannot hold a crate layer. The load reserve of the roofs is not known either; where it limits the store, the store is smaller (30 mm in Cirkel et al. 2018, [[roof-storage|Roof storage per storm]]). The ranking favours large roofs (runoff grows with roof area). One storm (7 Aug 2018) accounts for about half of the area's exposed buildings summed over the 13 storms, in both areas, so it weighs most in the ranking. The ten street measures are the ones chosen before the decision (on top of the roofs of 200 m² or more); they were not chosen again.
+- `python -m live_triage.roof_study --area da036` (from `src/`) writes the file; `python src/live_triage/figure.py --roofs data/live_triage 2024-07-16 da036=… da272=…` draws the figure. About 3 minutes per area with 22 processes.
 
 ## Run times and files
 

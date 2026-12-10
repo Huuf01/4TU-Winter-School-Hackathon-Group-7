@@ -185,7 +185,7 @@ Request:
 - `storm`: an id from `GET /replay/options` (today `2024-07-16`).
 - `scenario`: `none` | `passive` | `passive_street` (passive roofs plus street measures: the solution after the [[budget-cuts|budget cuts]]) | `smart` | `smart_street` (smart roofs plus the same street measures; the comparison "before the cuts"). Default `smart`.
 - `start`: `wet` (roof stores as the recorded rain of the days before leaves them, default) | `dry`.
-- `programme` (optional): which roofs get a store. `large_roofs` (default: every roof of 200 m² or more) | `by_contribution:50` | `by_contribution:80%` (the roofs that contribute most to the overloaded sewers, [[live-triage|Live triage]]); other than the default is computed, not stored (20 to 50 s). The response then carries `roof_selection`.
+- `programme` (optional): which roofs get a store. `all_roofs` (default: every roof of the area gets an 83 mm store, whatever its size; an upper bound) | `large_roofs` (only roofs of 200 m² or more, the flood engine's rule) | `all_eligible` (every roof with the store the engine's rule allows it) | `by_contribution:50` | `by_contribution:80%` (the roofs that contribute most to the overloaded sewers, [[live-triage|Live triage]]); other than the default is computed, not stored (20 to 50 s). The response then carries `roof_selection`.
 - `ids`: `false` leaves out the id lists per step (0.2 MB instead of about 1 MB).
 - `window` (optional): `["2024-07-16T09:00", "2024-07-16T10:00"]`, a part of the storm; computed, not stored.
 - `recompute` (optional): `true` ignores the stored replay.
@@ -196,25 +196,26 @@ Response:
 {
   "note": "Replay of recorded rain (…), not live data. …",
   "area": "da036", "buildings_in_area": 3899, "storm": "2024-07-16", "scenario": "smart", "start": "wet",
+  "programme": "all_roofs", "roof_selection": null,
   "release_model": "live_triage.release:release_step", "release_model_is_placeholder": true,
   "window": ["2024-07-16T08:00", "2024-07-16T12:55"], "step_min": 5, "rain_total_mm": 73.5,
   "street_measures": [],
-  "impact": {"critical_high": 425, "people_displaced": 4134, "exposed_peak": 206.3, "held_m3": 11494,
-             "at_risk_now_peak": 1123, "at_risk_now_peak_at": "2024-07-16T11:05", "buildings_at_risk_at_any_step": 1126},
+  "impact": {"critical_high": 387, "people_displaced": 3963, "exposed_peak": 82.9, "held_m3": 36305,
+             "at_risk_now_peak": 704, "at_risk_now_peak_at": "2024-07-16T11:05", "buildings_at_risk_at_any_step": 711},
   "steps": [
     {"t": "2024-07-16T11:00", "rain_mm": 2.19, "rain_so_far_mm": 68.2, "forecast_next_hour_mm": 5.1,
-     "at_risk_now": 1099, "at_risk_within_hour": 30,
-     "roofs": {"with_store": 258, "stored_m3": 12634, "free_m3": 1588, "held_of_this_storm_m3": 10603, "to_sewer_m3": 8.7,
-               "valves": {"closed": 250, "throttled": 0, "open": 0}},
-     "sewers": {"exposed": 201.5, "pipes_over_capacity": 84, "buildings_on_these_pipes": 790,
-                "load_shares": {"roof": 0.25, "road": 0.15, "paved": 0.41, "perv": 0.19}},
-     "surface": {"critical": 164, "high": 245, "moderate": 444, "people_displaced": 4116, "ponded_m3": 35062,
+     "at_risk_now": 688, "at_risk_within_hour": 23,
+     "roofs": {"with_store": 3902, "stored_m3": 39744, "free_m3": 5016, "held_of_this_storm_m3": 33492, "to_sewer_m3": 8.7,
+               "valves": {"closed": 3894, "throttled": 0, "open": 0}},
+     "sewers": {"exposed": 79.9, "pipes_over_capacity": 37, "buildings_on_these_pipes": 350,
+                "load_shares": {"roof": 0.0, "road": 0.198, "paved": 0.553, "perv": 0.249}},
+     "surface": {"critical": 149, "high": 229, "moderate": 381, "people_displaced": 3927, "ponded_m3": 33049,
                  "street_storage_m3": 0, "relief_sewer_m3": 0},
-     "contributing_roofs": [{"bldg_id": "…", "x": 308952, "y": 4839538, "roof_m2": 1440, "exposed_buildings_caused": 0.74}],
+     "contributing_roofs": [{"bldg_id": "…", "x": 308324, "y": 4839031, "roof_m2": 236, "exposed_buildings_caused": 0.02}],
      "actions": {
-       "valves": {"hold": 250, "release_slowly": 0, "empty": 0, "changed_now": [], "changed_now_count": 0},
+       "valves": {"hold": 3894, "release_slowly": 0, "empty": 0, "changed_now": [], "changed_now_count": 0},
        "inlets_to_clear_first": [{"pipe_id": "SL12407", "water_left_on_street_m3": 674, "pipe_load_ratio": 0.5}],
-       "buildings_to_warn": {"new_at_risk_now": 87, "new_within_hour": 0,
+       "buildings_to_warn": {"new_at_risk_now": 21, "new_within_hour": 0,
                              "list": [{"bldg_id": "…", "when": "now", "reason": "sewer"}]}},
      "ids": {"at_risk_now": ["…"], "at_risk_within_hour": ["…"], "pipes_over_capacity": ["SL…"]}}
   ]

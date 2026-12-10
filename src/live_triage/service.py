@@ -75,7 +75,7 @@ class Replayer:
         A request with its own `window` is computed and not stored."""
         area, storm_id = str(req.get("area", "")), str(req.get("storm", "2024-07-16"))
         scen, start = req.get("scenario", "smart"), req.get("start", "wet")
-        prog = str(req.get("programme") or "large_roofs")  # another roof programme is computed and not stored
+        prog = str(req.get("programme") or RP.PROGRAMME)  # another roof programme is computed and not stored
         if scen not in RP.SCENARIOS:
             raise ValueError(f"scenario must be one of {list(RP.SCENARIOS)}")
         if start not in STARTS:
@@ -84,7 +84,7 @@ class Replayer:
         window = req.get("window") or st["window"]
         if len(window) != 2 or not str(window[0]) < str(window[1]):
             raise ValueError("window must be [start, end] as ISO times, start before end")
-        own_window = list(window) != list(st["window"]) or prog != "large_roofs"
+        own_window = list(window) != list(st["window"]) or prog != RP.PROGRAMME
         p = self._path(area, storm_id, f"replay_{scen}_{start}")
         out = None
         if p.exists() and not req.get("recompute") and not own_window:

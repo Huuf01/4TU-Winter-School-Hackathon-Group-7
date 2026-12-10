@@ -164,10 +164,10 @@ def from_store(store: str, areas: list[str], storm: str, names: dict | None = No
         caveat = (f"Replay of recorded rain in 5-minute steps (City of Toronto rain gauges, {rep['none']['rain_total_mm']:.1f} mm at the area), not live data. "
                   "Forecast = recorded rain of the next hour (a perfect forecast).\n"
                   "Model estimates, not observations: static flood engine and sewer tracing without hydraulics.{pct}\n"
-                  f"Roofs: blue-green stores (83 mm) on the {n_roofs:,} roofs of 200 m² or more; start state from the recorded rain of the days before.{placeholder} " + "{cutnote}\n"
+                  f"Roofs: blue-green stores (83 mm) on all {n_roofs:,} roofs of the area, whatever their size (an upper bound: the roof shape is not known); start state from the recorded rain of the days before.{placeholder} " + "{cutnote}\n"
                   f"Street measures: {', '.join(f'{v} x {k}' for k, v in kinds.items())}, chosen by the engine; the water relief sewers carry away is not counted as held back.")
         sc = [{"label": lab.format(n=n_st), "cut": cut, **{k: imp["scenarios"][start][key][k] for k in ("critical_high", "people_displaced", "exposed_peak", "held_m3")}} for key, lab, _, cut in LABELS]
-        rows.append({"name": short, "note": " · ".join(x for x in (extra, f"{imp['buildings_in_area']:,} buildings", f"{rep['none']['rain_total_mm']:.1f} mm of rain", f"{n_roofs:,} roofs of 200 m² or more") if x),
+        rows.append({"name": short, "note": " · ".join(x for x in (extra, f"{imp['buildings_in_area']:,} buildings", f"{rep['none']['rain_total_mm']:.1f} mm of rain", f"{n_roofs:,} roofs with a store") if x),
                      "full": name, "placeholder": placeholder, "scenarios": sc, "caveat": caveat})
         tl = {"title": f"{storm}: storm replayed in 5-minute steps for {name}", "caveat": caveat.format(pct="", cutnote="Smart valves were cut from the budget."),
               "t": [x["t"] for x in rep["none"]["steps"]], "rain_mm": [x["rain_mm"] for x in rep["none"]["steps"]],
@@ -184,7 +184,7 @@ def from_store(store: str, areas: list[str], storm: str, names: dict | None = No
         d = {"title": f"{storm}: storm replayed for {len(rows)} drainage areas, five scenarios of measures",
              "caveat": ("Replay of recorded rain in 5-minute steps (City of Toronto rain gauges), not live data. Forecast = recorded rain of the next hour (a perfect forecast).\n"
                         "Model estimates, not observations: static flood engine and sewer tracing without hydraulics." + pct + "\n"
-                        "Roofs: blue-green stores (83 mm) on every roof of 200 m² or more; start state from the recorded rain of the days before." + rows[0]["placeholder"] + "\n"
+                        "Roofs: blue-green stores (83 mm) on every roof of the area, whatever its size (an upper bound: the roof shape is not known); start state from the recorded rain of the days before." + rows[0]["placeholder"] + "\n"
                         "Street measures: 10 per area, chosen by the engine (mostly relief sewers); the water relief sewers carry away is not counted as held back.\n" + CUT_NOTE),
              "areas": rows}
         out.append(str(store / f"impact_{storm}_{'_'.join(areas)}.png"))
@@ -221,19 +221,20 @@ def draw_roofs(data: dict, out: str, dpi: int = 200):
                         ax.plot([n, n], [0, y], color=INK2, linewidth=0.9, linestyle=(0, (2, 2)), zorder=2)
                         full = ys[0] - ys[-1]
                         part = f"{(ys[0] - y) / full * 100:.0f} % of the effect of all roofs" if full > 0 else ""
-                        if r == 0:
-                            ax.text(n + ar["eligible"] * 0.012, top * 0.48 if name.startswith("top") else top * 0.18,
-                                    f"{name}: {n} roofs\n{y:,.0f} ({part})", fontsize=8.5, color=INK, va="center", linespacing=1.15)
+                        if r == 0:  # the curve falls steeply at the left: the two notes go to the free upper right
+                            ax.text(0.99, 0.90 if name.startswith("top") else 0.72,
+                                    f"{name}, {n:,} roofs:\n{y:,.0f} ({part})", transform=ax.transAxes, fontsize=8.5, color=INK, ha="right", va="center", linespacing=1.15)
+                            ax.text(n + ar["eligible"] * 0.008, top * 0.035, f"{n:,}", fontsize=8, color=INK2, va="bottom")
                         else:
                             ax.text(n + ar["eligible"] * 0.012, top * 0.48 if name.startswith("top") else top * 0.18,
-                                    f"{n} roofs: {y:,.0f}", fontsize=8.5, color=INK, va="center")
+                                    f"{n:,} roofs: {y:,.0f}", fontsize=8.5, color=INK, va="center")
                     ax.text(xs[0], ys[0] + top * 0.03, f"{ys[0]:,.0f}", fontsize=9, color=INK, ha="left", va="bottom")
                     ax.text(xs[-1], ys[-1] + top * 0.03, f"{ys[-1]:,.0f}", fontsize=9, color=INK, ha="right", va="bottom")
             ax.set_ylim(0, top * 1.15)
             ax.set_xlim(-ar["eligible"] * 0.02, ar["eligible"] * 1.03)
             ax.set_title(title, fontsize=11, color=INK, loc="left", pad=16, fontweight="bold")
             ax.text(0, 1.015, sub, transform=ax.transAxes, fontsize=8, color=INK2, va="bottom")
-            ax.set_xlabel(f"roofs with a new 83 mm store, chosen by contribution (of {ar['eligible']} roofs of 200 m² or more)" if r == len(ROOF_PANELS) - 1 else "", fontsize=9, color=INK2)
+            ax.set_xlabel(f"roofs with a new 83 mm store, chosen by contribution (of {ar['eligible']:,} roofs in the area)" if r == len(ROOF_PANELS) - 1 else "", fontsize=9, color=INK2)
             ax.yaxis.grid(True, color=GRID, linewidth=0.8, zorder=0)
             ax.tick_params(axis="y", labelsize=8.5, colors=INK2, length=0)
             ax.tick_params(axis="x", labelsize=9, colors=INK, length=0)
@@ -259,15 +260,15 @@ def roofs_from_store(store: str, areas: list[str], storm: str, names: dict | Non
         d = json.load(open(store / a / f"roof_selection_{storm}.json"))
         cs = d["cum_share_of_roof_contribution"]
         short, _, extra = names.get(a, a).partition("|")
-        rows.append({"name": short, "eligible": d["eligible_roofs"], "n_share": d["roofs_for_80_percent"], "top": d["top"], "points": d["points"],
-                     "note": " · ".join(x for x in (extra, f"top {d['top']} roofs carry {cs[d['top'] - 1] * 100:.0f} % of the roof contribution, "
-                                                                 f"{d['roofs_for_80_percent']} roofs carry 80 %") if x)})
+        rows.append({"name": short, "eligible": d["roofs_in_area"], "n_share": d["roofs_for_80_percent"], "top": d["top"], "points": d["points"],
+                     "note": " · ".join(x for x in (extra, f"top {d['top']} roofs carry {cs[d['top'] - 1] * 100:.0f} %, "
+                                                                 f"{d['roofs_for_80_percent']:,} roofs carry 80 % of the roof contribution") if x)})
     n_st = len(json.load(open(store / areas[0] / f"roof_selection_{storm}.json"))["ranked_on_storms"])
     out = str(store / f"roofs_{storm}_{'_'.join(areas)}.png")
     draw_roofs({"title": f"{storm}: effect of passive roofs against the number of roofs, roofs chosen by contribution", "areas": rows,
                 "caveat": ("Replay of recorded rain in 5-minute steps (City of Toronto rain gauges), not live data. Model estimates, not observations: static flood engine and sewer tracing without hydraulics.\n"
                            f"Roofs ranked by their contribution to the exposed buildings of the area (sewer tracing), mean of {n_st} past storms without the replayed one. The limits \"top 50\" and \"80 %\" are proposals.\n"
-                           "Each chosen roof gets a passive blue-green store of 83 mm; whether a roof can carry it is not known. Start state from the recorded rain of the days before.\n"
+                           "Each chosen roof gets a passive blue-green store of 83 mm, whatever its size; whether a roof can carry it is not known (roof shape and load reserve). Start state from the recorded rain of the days before.\n"
                            "Street measures: the same 10 per area in every point (mostly relief sewers), chosen by the engine.")}, out)
     return out
 

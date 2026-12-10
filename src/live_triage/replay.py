@@ -31,6 +31,7 @@ from .area import StudyArea
 SCENARIOS = ("none", "passive", "passive_street", "smart", "smart_street")
 WITH_STREET = ("passive_street", "smart_street")
 SMART = ("smart", "smart_street")
+PROGRAMME = "all_roofs"  # the team's decision of 10 Dec 2026: every roof of the area, not only those of 200 m2 or more
 FORECAST_MIN = 60.0  # the interface gives the release model the forecast for the next hour (GRO-17 comment, 10 Dec 2026)
 RISK_TIERS = ("Critical", "High")  # PROPOSAL: tiers of the flood engine that count as "at risk now"
 LIST_MAX = 20  # PROPOSAL: length of each action list per step (the full sets are in "ids")
@@ -65,7 +66,7 @@ def load_storm(study: StudyArea, table: RN.RainTable, window_start, window_end) 
 
 
 def make_roofs(study: StudyArea, programme: str | None, leave_out: str | None = None) -> RF.Roofs:
-    """Roofs with a store. programme None = existing green roofs only; "large_roofs", "all_eligible"
+    """Roofs with a store. programme None = existing green roofs only; "all_roofs", "large_roofs", "all_eligible"
     (live_triage/roofs.py) or "by_contribution:<n>" / "by_contribution:<p>%" (live_triage/selection.py), where
     leave_out is the storm the ranking must not know (the one that is replayed)."""
     b = study.a.buildings
@@ -78,10 +79,10 @@ def make_roofs(study: StudyArea, programme: str | None, leave_out: str | None = 
         if kind == SEL.KIND:
             rk = SEL.rank(study, leave_out)
             n_sel = SEL.count(rk, arg)
-            select, kind = set(rk["rows"][:n_sel].tolist()), "large_roofs"
+            select, kind = set(rk["rows"][:n_sel].tolist()), "all_roofs"
             selection = SEL.describe(rk, n_sel, programme)
-        elif kind not in ("large_roofs", "all_eligible") or arg:
-            raise ValueError("programme must be large_roofs, all_eligible, by_contribution:<n> or by_contribution:<p>%")
+        elif kind not in ("all_roofs", "large_roofs", "all_eligible") or arg:
+            raise ValueError("programme must be all_roofs, large_roofs, all_eligible, by_contribution:<n> or by_contribution:<p>%")
         types = RF.programme(b, study.eligible, study.inside, kind, select)
     idx = np.array(sorted(types), dtype=np.int64)
     r = RF.Roofs(study.bldg_id[idx], study.roof_m2[idx], [types[i] for i in idx], b["existing_green_roof"].astype(bool).to_numpy()[idx])
@@ -101,8 +102,11 @@ def run_roofs(roofs: RF.Roofs, storm: Storm, a: int, b: int, release_fn) -> dict
     to_sewer, stored, valve_open = np.zeros((n, m)), np.zeros((n, m)), np.zeros((n, m), bool)
     over, rel, valve = np.zeros((n, m)), np.zeros((n, m)), np.zeros((n, m), np.int8)
     for k in range(n):
-        t = storm.times[a + k].astype("datetime64[s]").item()
-        roofs.take_valves(release_fn(t, float(storm.rain[a + k]), float(fc[a + k]), roofs.as_dicts()))
+        if release_fn is REL.passive_step:  # the same result without a dict per roof and step (thousands of roofs)
+            roofs.valve[roofs.has_valve] = "throttled"
+        else:
+            t = storm.times[a + k].astype("datetime64[s]").item()
+            roofs.take_valves(release_fn(t, float(storm.rain[a + k]), float(fc[a + k]), roofs.as_dicts()))
         o = roofs.step(float(q[k + 1] - q[k]), storm.step_min)
         to_sewer[k], stored[k], valve_open[k] = o["to_sewer"], roofs.stored, roofs.valve != "closed"
         over[k], rel[k] = o["overflow"] * roofs.to_sewer, o["released"] * roofs.to_sewer
@@ -160,7 +164,7 @@ def pipe_rain(study: StudyArea, table: RN.RainTable, storm: Storm) -> np.ndarray
 
 
 def run(study: StudyArea, table: RN.RainTable, window_start, window_end, scenario: str = "smart", start: str = "wet",
-        programme: str = "large_roofs", release_fn=None, street_items: list | None = None, ids: bool = True,
+        programme: str = PROGRAMME, release_fn=None, street_items: list | None = None, ids: bool = True,
         storm: Storm | None = None, cum: np.ndarray | None = None) -> dict:
     """The replay of one scenario: one entry per 5-minute step with the rain, the roof stores, the sewer load now
     (tracing, runoff of the last 60 minutes), the surface water so far (flood engine), the buildings at risk now and
@@ -284,7 +288,7 @@ def run(study: StudyArea, table: RN.RainTable, window_start, window_end, scenari
             "street_measures": items, "impact": impact, "steps": steps}
 
 
-def street_measures(study: StudyArea, table: RN.RainTable, window_start, window_end, programme: str = "large_roofs",
+def street_measures(study: StudyArea, table: RN.RainTable, window_start, window_end, programme: str = PROGRAMME,
                     release_fn=None, n: int | None = None, workers: int = 8, log=print) -> dict:
     """The street measures of the scenarios with street measures: chosen once, for the whole storm, on top of the
     smart roofs (wet start), by live_triage.street.choose, and used with passive and with smart roofs alike, so that

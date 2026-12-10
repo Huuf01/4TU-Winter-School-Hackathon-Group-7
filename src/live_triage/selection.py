@@ -1,4 +1,4 @@
-"""Which roofs get a store: the eligible roofs ranked by what they contribute to the overloaded sewers.
+"""Which roofs get a store: the roofs of the area ranked by what they contribute to the overloaded sewers.
 
 The contribution of a roof is the tracing's attribution (contribution_tracing.trace.run, `b_attr`): the exposed
 buildings inside the drainage area that the roof's peak-hour runoff accounts for, on the pipes downstream of it.
@@ -8,7 +8,9 @@ hydraulics, as the tracing itself (docs/contribution-tracing.md).
 
 Programme strings (PROPOSALS, like the other roof programmes):
     "by_contribution:50"    the 50 roofs with the largest contribution
-    "by_contribution:80%"   as many roofs, from the top, as carry 80 % of the contribution of all eligible roofs
+    "by_contribution:80%"   as many roofs, from the top, as carry 80 % of the contribution of all roofs of the area
+Candidates: every roof inside the drainage area without an existing green roof, whatever its size (the team's decision
+of 10 Dec 2026; see roofs.programme, kind "all_roofs").
 """
 from __future__ import annotations
 
@@ -17,7 +19,6 @@ import numpy as np
 from contribution_tracing import trace as T
 
 KIND = "by_contribution"
-STORE_MEASURE = "blue_green_roof"  # the engine's eligibility rule stays the filter (roofs of 200 m2 or more)
 
 
 def storms(screen) -> list[str]:
@@ -39,12 +40,12 @@ def contribution(study, names: list[str]) -> tuple[np.ndarray, dict]:
 
 
 def rank(study, leave_out: str | None = None) -> dict:
-    """The eligible roofs inside the drainage area, largest contribution first. Cached on the study area."""
+    """The roofs inside the drainage area, largest contribution first. Cached on the study area."""
     cache = study.__dict__.setdefault("_roof_rank", {})
     if leave_out not in cache:
         names = [s for s in storms(study.data_dir / "citywide") if s != leave_out]
         c, per = contribution(study, names)
-        cand = np.flatnonzero(np.array([STORE_MEASURE in e for e in study.eligible]) & study.inside)
+        cand = np.flatnonzero(study.inside & ~study.a.buildings["existing_green_roof"].astype(bool).to_numpy())
         order = cand[np.argsort(-c[cand], kind="stable")]
         v = c[order]
         cache[leave_out] = {"rows": order, "value": v, "cum_share": np.cumsum(v) / v.sum() if v.sum() > 0 else np.zeros(len(v)),
@@ -67,6 +68,6 @@ def count(rk: dict, arg: str) -> int:
 
 
 def describe(rk: dict, n: int, programme: str) -> dict:
-    return {"rule": programme, "roofs_with_new_store": n, "eligible_roofs": int(len(rk["rows"])),
+    return {"rule": programme, "roofs_with_new_store": n, "roofs_in_area": int(len(rk["rows"])),
             "share_of_roof_contribution": round(float(rk["cum_share"][n - 1]), 3) if n > 0 else 0.0,
             "ranked_on_storms": list(rk["storms"]), "storm_left_out": rk["left_out"]}
