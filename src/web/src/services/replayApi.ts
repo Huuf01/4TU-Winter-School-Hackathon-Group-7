@@ -62,6 +62,23 @@ export async function fetchReplaySensors(
   return null;
 }
 
+/**
+ * Synthetic sensor readings for the replay with roofs and street measures. Not part of the stage 2 data: computed
+ * for the viewer copy with the functions of live_triage (src/web/scripts/build_sensors_with_measures.py).
+ */
+export async function fetchReplaySensorsWithMeasures(
+  bundle: string,
+  signal?: AbortSignal,
+): Promise<ReplaySensorsResponse | null> {
+  try {
+    const res = await fetch(`/synthetic-sensors/sensors_${bundle}_passive_street_${REPLAY_STORM}.json`, { signal });
+    if (res.ok) return (await res.json()) as ReplaySensorsResponse;
+  } catch (err) {
+    if (signal?.aborted) throw err;
+  }
+  return null;
+}
+
 /** "2024-07-16T11:05" -> "11:05" */
 export function clock(t: string): string {
   return t.slice(11, 16);

@@ -33,6 +33,7 @@ import {
   clock,
   fetchReplay,
   fetchReplaySensors,
+  fetchReplaySensorsWithMeasures,
 } from './services/replayApi';
 import { fetchAreaLayer, runSimulation } from './services/simulationApi';
 import { HIGHVIEW_BASIN_VOLUME_M3, HIGHVIEW_PARK_ID } from './utils/costCatalog';
@@ -174,7 +175,8 @@ export default function App() {
   const [replayPlaying, setReplayPlaying] = useState<boolean>(false);
   const [replayError, setReplayError] = useState<string | null>(null);
   const [showReplayCard, setShowReplayCard] = useState<boolean>(true);
-  const [replaySensors, setReplaySensors] = useState<ReplaySensorsResponse | null>(null);
+  const [replaySensorsNone, setReplaySensorsNone] = useState<ReplaySensorsResponse | null>(null);
+  const [replaySensorsStreet, setReplaySensorsStreet] = useState<ReplaySensorsResponse | null>(null);
   const [selectedSensorId, setSelectedSensorId] = useState<string | null>(null);
   const replayAvailable = REPLAY_BUNDLES.includes(activeBundle);
   const sewerOverlayBeforeReplay = useRef<boolean | null>(null);
@@ -193,7 +195,8 @@ export default function App() {
     setReplayRuns({});
     setReplayIndex(0);
     setReplayError(null);
-    setReplaySensors(null);
+    setReplaySensorsNone(null);
+    setReplaySensorsStreet(null);
     setSelectedSensorId(null);
   }, [activeBundle]);
 
@@ -216,13 +219,20 @@ export default function App() {
       });
     fetchReplaySensors(activeBundle, controller.signal)
       .then((s) => {
-        if (!controller.signal.aborted) setReplaySensors(s);
+        if (!controller.signal.aborted) setReplaySensorsNone(s);
+      })
+      .catch(() => undefined);
+    fetchReplaySensorsWithMeasures(activeBundle, controller.signal)
+      .then((s) => {
+        if (!controller.signal.aborted) setReplaySensorsStreet(s);
       })
       .catch(() => undefined);
     return () => controller.abort();
   }, [replayOn, replayAvailable, activeBundle]);
 
   const replayRun = replayOn ? replayRuns[replayScenario] ?? null : null;
+  // the sensor readings that belong to the scenario shown
+  const replaySensors = replayScenario === 'none' ? replaySensorsNone : replaySensorsStreet;
   const replayStepCount = replayRun?.steps.length ?? 0;
   const replayStep = replayRun?.steps[Math.min(replayIndex, replayStepCount - 1)] ?? null;
   const replayBaseStep = replayOn ? replayRuns.none?.steps[replayIndex] ?? null : null;
@@ -901,7 +911,7 @@ export default function App() {
   const replayMapState = useMemo<ReplayMapState | null>(() => {
     if (!replayOn) return null;
     // the synthetic sensors were generated from the replay without measures: shown with it only
-    const sensorStep = replayScenario === 'none' && replayStep ? replaySensors?.steps[replayIndex] : undefined;
+    const sensorStep = replayStep ? replaySensors?.steps[replayIndex] : undefined;
     return {
       atRiskNow: new Set(replayStep?.ids?.at_risk_now ?? []),
       atRiskWithinHour: new Set(replayStep?.ids?.at_risk_within_hour ?? []),
@@ -914,7 +924,7 @@ export default function App() {
           }))
         : [],
     };
-  }, [replayOn, replayStep, replayScenario, replaySensors, replayIndex]);
+  }, [replayOn, replayStep, replaySensors, replayIndex]);
 
   const replayPipeResults = useMemo(() => {
     const map = new Map<string, PipeResult>();
@@ -1351,11 +1361,7 @@ export default function App() {
           playing={replayPlaying}
           loading={!replayRun && !replayError}
           error={replayError}
-          outage={
-            replayScenario === 'none'
-              ? (replaySensors?.steps ?? []).flatMap((s, i) => (s.internet ? [] : [i]))
-              : []
-          }
+          outage={(replaySensors?.steps ?? []).flatMap((s, i) => (s.internet ? [] : [i]))}
           onChangeIndex={(i) => {
             setReplayPlaying(false);
             setReplayIndex(i);
@@ -1370,7 +1376,6 @@ export default function App() {
       {replayOn &&
         replaySensors &&
         selectedSensorId &&
-        replayScenario === 'none' &&
         !showAreaProfileCard &&
         !(offline && showOfflineCard) && (
         <ReplaySensorCard
@@ -1384,7 +1389,7 @@ export default function App() {
       {replayOn &&
         replayStep &&
         showReplayCard &&
-        !(selectedSensorId && replayScenario === 'none') &&
+        !selectedSensorId &&
         !showAreaProfileCard &&
         !(offline && showOfflineCard) &&
         !selectedFeature &&
