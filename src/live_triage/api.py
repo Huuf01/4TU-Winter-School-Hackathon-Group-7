@@ -2,7 +2,7 @@
 
     POST /replay           one scenario of a recorded storm in 5-minute steps for one study area
     GET  /replay/options   storms, scenarios and the areas that have stored replays
-    GET  /replay/impact    the before/after table of the four scenarios for one area and storm
+    GET  /replay/impact    the before/after table of the scenarios for one area and storm
 """
 from __future__ import annotations
 

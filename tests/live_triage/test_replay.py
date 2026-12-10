@@ -66,6 +66,15 @@ def test_another_release_model_is_used(replayer, monkeypatch):
     assert out["steps"][-1]["roofs"]["valves"]["throttled"] == 250
 
 
+def test_passive_roofs_with_street_measures(replayer):
+    if not (REPO / "data" / "live_triage" / AREA / "street_2024-07-16.json").exists():
+        pytest.skip("street measures not stored (python -m live_triage.precompute)")
+    out = replayer.replay({"area": AREA, "scenario": "passive_street", "window": WINDOW, "ids": False}, save=False)
+    assert len(out["street_measures"]) == 10
+    assert out["steps"][-1]["roofs"]["valves"]["throttled"] == 250
+    assert out["release_model"] == "live_triage.release:passive_step"
+
+
 def test_bad_requests(replayer):
     with pytest.raises(ValueError):
         replayer.replay({"area": AREA, "scenario": "magic"})

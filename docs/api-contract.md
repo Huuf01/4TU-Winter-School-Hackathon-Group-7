@@ -183,7 +183,7 @@ Request:
 
 - `area`: an area bundle under `data/` with a `drainage_area.gpkg` (the numbers count the buildings inside the outline).
 - `storm`: an id from `GET /replay/options` (today `2024-07-16`).
-- `scenario`: `none` | `passive` | `smart` | `smart_street` (smart roofs plus street measures). Default `smart`.
+- `scenario`: `none` | `passive` | `passive_street` (passive roofs plus street measures: the solution after the [[budget-cuts|budget cuts]]) | `smart` | `smart_street` (smart roofs plus the same street measures; the comparison "before the cuts"). Default `smart`.
 - `start`: `wet` (roof stores as the recorded rain of the days before leaves them, default) | `dry`.
 - `ids`: `false` leaves out the id lists per step (0.2 MB instead of about 1 MB).
 - `window` (optional): `["2024-07-16T09:00", "2024-07-16T10:00"]`, a part of the storm; computed, not stored.

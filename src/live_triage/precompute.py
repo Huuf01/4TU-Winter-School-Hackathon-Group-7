@@ -1,4 +1,4 @@
-"""Compute and store the replays of one study area: the street measures, the four scenarios with a wet and a dry
+"""Compute and store the replays of one study area: the street measures, every scenario with a wet and a dry
 start, and the before/after table. The API serves these files (live_triage/service.py).
 
 Usage (from src/): python -m live_triage.precompute --area da036 [--storm 2024-07-16] [--workers 8]

@@ -88,11 +88,11 @@ class Replayer:
         out = None
         if p.exists() and not req.get("recompute") and not own_window:
             out = json.loads(p.read_text())
-            if scen in ("smart", "smart_street") and out.get("release_model") != self._model():
+            if scen in RP.SMART and out.get("release_model") != self._model():
                 out = None  # made with another release model
         if out is None:
             study = self.study(area)
-            items = self.street(area, storm_id)["chosen"] if scen == "smart_street" else None
+            items = self.street(area, storm_id)["chosen"] if scen in RP.WITH_STREET else None
             out = RP.run(study, self.table(st["table"]), *window, scenario=scen, start=start, street_items=items)
             out["storm"] = storm_id
             if save and not own_window:

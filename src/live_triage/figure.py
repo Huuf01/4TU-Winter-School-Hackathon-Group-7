@@ -1,4 +1,4 @@
-"""The impact figure: four scenarios, four measures of impact, one small panel each (each measure has its own unit,
+"""The impact figure: the scenarios, four measures of impact, one small panel each (each measure has its own unit,
 so each gets its own axis). Needs matplotlib only."""
 from __future__ import annotations
 
@@ -23,13 +23,13 @@ def draw(data: dict, out: str, dpi: int = 200):
     fig, axes = plt.subplots(1, len(PANELS), figsize=(13.3, 6.0))
     for ax, (key, title, sub) in zip(axes, PANELS):
         v = [float(s[key]) for s in sc]
-        bars = ax.bar(range(len(sc)), v, width=0.55, color=[BASE] + [HUE] * (len(sc) - 1), zorder=3)
+        bars = ax.bar(range(len(sc)), v, width=0.55, color=_colors(sc), zorder=3)
         top = max(v) if max(v) > 0 else 1.0
         for i, (b, x) in enumerate(zip(bars, v)):
             txt = f"{x:,.0f}"
             if i > 0 and key != "held_m3" and v[0] > 0:
                 txt += f"\n{(x - v[0]) / v[0] * 100:+.0f} %"
-            ax.text(b.get_x() + b.get_width() / 2, x + top * 0.015, txt, ha="center", va="bottom", fontsize=10, color=INK, linespacing=1.15)
+            ax.text(b.get_x() + b.get_width() / 2, x + top * 0.015, txt, ha="center", va="bottom", fontsize=9 if len(sc) > 4 else 10, color=INK, linespacing=1.15)
         ax.set_ylim(0, top * 1.22)
         ax.set_xticks(range(len(sc)))
         ax.set_xticklabels([s["label"] for s in sc], fontsize=8.5, color=INK, linespacing=1.1)
@@ -49,7 +49,7 @@ def draw(data: dict, out: str, dpi: int = 200):
 
 
 def draw_areas(data: dict, out: str, dpi: int = 200):
-    """The same four scenarios for several study areas, one row per area, so that the mix of measures can be compared.
+    """The same scenarios for several study areas, one row per area, so that the mix of measures can be compared.
     data: {"title", "caveat", "areas": [{"name", "note", "scenarios": [...as in draw...]}, ...]}."""
     import matplotlib
     matplotlib.use("Agg")
@@ -60,13 +60,13 @@ def draw_areas(data: dict, out: str, dpi: int = 200):
         sc = area["scenarios"]
         for ax, (key, title, sub) in zip(axes, PANELS):
             v = [float(s[key]) for s in sc]
-            bars = ax.bar(range(len(sc)), v, width=0.55, color=[BASE] + [HUE] * (len(sc) - 1), zorder=3)
+            bars = ax.bar(range(len(sc)), v, width=0.55, color=_colors(sc), zorder=3)
             top = max(v) if max(v) > 0 else 1.0
             for i, (b, x) in enumerate(zip(bars, v)):
                 txt = f"{x:,.0f}"
                 if i > 0 and key != "held_m3" and v[0] > 0:
                     txt += f"\n{(x - v[0]) / v[0] * 100:+.0f} %"
-                ax.text(b.get_x() + b.get_width() / 2, x + top * 0.02, txt, ha="center", va="bottom", fontsize=9.5, color=INK, linespacing=1.1)
+                ax.text(b.get_x() + b.get_width() / 2, x + top * 0.02, txt, ha="center", va="bottom", fontsize=8.5 if len(sc) > 4 else 9.5, color=INK, linespacing=1.1)
             ax.set_ylim(0, top * 1.32)
             ax.set_xticks(range(len(sc)))
             ax.set_xticklabels([s["label"] for s in sc] if r == len(areas) - 1 else [""] * len(sc), fontsize=8.5, color=INK, linespacing=1.1)
@@ -104,14 +104,15 @@ def draw_timeline(data: dict, out: str, dpi: int = 200):
     ser = data["series"]
     ends = []
     for s_, c in zip(ser, LINES):
-        a1.plot(t, s_["at_risk_now"], color=c, linewidth=2.2, zorder=3)
+        c, ls = s_.get("color", c), s_.get("linestyle", "-")
+        a1.plot(t, s_["at_risk_now"], color=c, linewidth=2.2, linestyle=ls, zorder=3)
         k = int(np.argmax(s_["at_risk_now"]))
-        ends.append((s_["at_risk_now"][k], s_["label"], c, t[k]))
+        ends.append((s_["at_risk_now"][k], s_["label"], c, ls))
     a1.set_title("Buildings at risk now (on a sewer over capacity, or surface tier Critical or High)", fontsize=11, color=INK, loc="left", fontweight="bold")
     top = max(e[0] for e in ends)
-    for i, (v, lab, c, tk) in enumerate(ends):  # legend as a list beside the lines, in the order of the peaks
+    for i, (v, lab, c, ls) in enumerate(ends):  # legend as a list beside the lines
         y = top * (0.97 - 0.085 * i)
-        a1.plot([0.012, 0.035], [y / (top * 1.08)] * 2, color=c, linewidth=2.2, transform=a1.transAxes, zorder=4)
+        a1.plot([0.012, 0.035], [y / (top * 1.08)] * 2, color=c, linewidth=2.2, linestyle=ls, transform=a1.transAxes, zorder=4)
         a1.text(0.042, y / (top * 1.08), f"{lab}: {v:,.0f} at the worst step", transform=a1.transAxes, fontsize=10, color=INK, va="center")
     a1.set_ylim(0, top * 1.08)
     for ax in (a0, a1):
@@ -130,8 +131,18 @@ def draw_timeline(data: dict, out: str, dpi: int = 200):
     plt.close(fig)
 
 
-LABELS = (("none", "No\nmeasures", "No measures"), ("passive", "Passive\nroofs", "Passive roofs"),
-          ("smart", "Smart\nroofs", "Smart roofs"), ("smart_street", "Smart roofs\n+ {n} street\nmeasures", "Smart roofs + {n} street measures"))
+# (scenario, bar label, line label, cut): cut = needs the smart valves that were cut from the budget (docs/budget-cuts.md)
+LABELS = (("none", "None", "No measures", False), ("passive", "Passive\nroofs", "Passive roofs", False),
+          ("passive_street", "Passive\n+ street", "Passive roofs + {n} street measures (after the cuts)", False),
+          ("smart", "Smart\nroofs", "Smart roofs", True),
+          ("smart_street", "Smart\n+ street", "Smart roofs + {n} street measures (before the cuts)", True))
+CUT = "#9ec5f4"  # lighter step of the same hue: scenarios that need the cut smart valves
+CUT_NOTE = ("\"+ street\" = plus the street measures. Dark blue: the solution after the budget cuts (passive roofs, street measures). "
+            "Light blue: with smart valves, cut from the budget.")
+
+
+def _colors(sc):
+    return [BASE] + [CUT if s_.get("cut") else HUE for s_ in sc[1:]]
 
 
 def from_store(store: str, areas: list[str], storm: str, names: dict | None = None, start: str = "wet") -> list[str]:
@@ -141,7 +152,7 @@ def from_store(store: str, areas: list[str], storm: str, names: dict | None = No
     store, names, rows, out = Path(store), names or {}, [], []
     for a in areas:
         imp = json.load(open(store / a / f"impact_{storm}.json"))
-        rep = {k: json.load(open(store / a / f"replay_{k}_{start}_{storm}.json")) for k, _, _ in LABELS}
+        rep = {k: json.load(open(store / a / f"replay_{k}_{start}_{storm}.json")) for k, _, _, _ in LABELS}
         n_st = len(imp["street_measures"])
         kinds = {}
         for x in imp["street_measures"]:
@@ -153,27 +164,28 @@ def from_store(store: str, areas: list[str], storm: str, names: dict | None = No
         caveat = (f"Replay of recorded rain in 5-minute steps (City of Toronto rain gauges, {rep['none']['rain_total_mm']:.1f} mm at the area), not live data. "
                   "Forecast = recorded rain of the next hour (a perfect forecast).\n"
                   "Model estimates, not observations: static flood engine and sewer tracing without hydraulics.{pct}\n"
-                  f"Roofs: blue-green stores (83 mm) on the {n_roofs:,} roofs of 200 m² or more; start state from the recorded rain of the days before.{placeholder}\n"
+                  f"Roofs: blue-green stores (83 mm) on the {n_roofs:,} roofs of 200 m² or more; start state from the recorded rain of the days before.{placeholder} " + "{cutnote}\n"
                   f"Street measures: {', '.join(f'{v} x {k}' for k, v in kinds.items())}, chosen by the engine; the water relief sewers carry away is not counted as held back.")
-        sc = [{"label": lab.format(n=n_st), **{k: imp["scenarios"][start][key][k] for k in ("critical_high", "people_displaced", "exposed_peak", "held_m3")}} for key, lab, _ in LABELS]
+        sc = [{"label": lab.format(n=n_st), "cut": cut, **{k: imp["scenarios"][start][key][k] for k in ("critical_high", "people_displaced", "exposed_peak", "held_m3")}} for key, lab, _, cut in LABELS]
         rows.append({"name": short, "note": " · ".join(x for x in (extra, f"{imp['buildings_in_area']:,} buildings", f"{rep['none']['rain_total_mm']:.1f} mm of rain", f"{n_roofs:,} roofs of 200 m² or more") if x),
                      "full": name, "placeholder": placeholder, "scenarios": sc, "caveat": caveat})
-        tl = {"title": f"{storm}: storm replayed in 5-minute steps for {name}", "caveat": caveat.format(pct=""),
+        tl = {"title": f"{storm}: storm replayed in 5-minute steps for {name}", "caveat": caveat.format(pct="", cutnote="Smart valves were cut from the budget."),
               "t": [x["t"] for x in rep["none"]["steps"]], "rain_mm": [x["rain_mm"] for x in rep["none"]["steps"]],
-              "series": [{"label": lab.format(n=n_st), "at_risk_now": [x["at_risk_now"] for x in rep[key]["steps"]]} for key, _, lab in LABELS]}
+              "series": [{"label": lab.format(n=n_st), "at_risk_now": [x["at_risk_now"] for x in rep[key]["steps"]], "color": col, "linestyle": ls}
+                         for (key, _, lab, _), (col, ls) in zip([LABELS[i] for i in (0, 1, 2, 4)], ((BASE, "-"), (CUT, "-"), (HUE, "-"), ("#0b3a75", (0, (4, 2)))))]}
         out.append(str(store / a / f"timeline_{storm}.png"))
         draw_timeline(tl, out[-1])
     pct = " Percentages: change against no measures."
     if len(rows) == 1:
-        d = {"title": f"{storm}: storm replayed for {rows[0]['full']}", "caveat": rows[0]["caveat"].format(pct=pct), "scenarios": rows[0]["scenarios"]}
+        d = {"title": f"{storm}: storm replayed for {rows[0]['full']}", "caveat": rows[0]["caveat"].format(pct=pct, cutnote="") + "\n" + CUT_NOTE, "scenarios": rows[0]["scenarios"]}
         out.append(str(store / areas[0] / f"impact_{storm}.png"))
         draw(d, out[-1])
     else:
-        d = {"title": f"{storm}: storm replayed for {len(rows)} drainage areas, four scenarios of measures",
+        d = {"title": f"{storm}: storm replayed for {len(rows)} drainage areas, five scenarios of measures",
              "caveat": ("Replay of recorded rain in 5-minute steps (City of Toronto rain gauges), not live data. Forecast = recorded rain of the next hour (a perfect forecast).\n"
                         "Model estimates, not observations: static flood engine and sewer tracing without hydraulics." + pct + "\n"
                         "Roofs: blue-green stores (83 mm) on every roof of 200 m² or more; start state from the recorded rain of the days before." + rows[0]["placeholder"] + "\n"
-                        "Street measures: 10 per area, chosen by the engine (mostly relief sewers); the water relief sewers carry away is not counted as held back."),
+                        "Street measures: 10 per area, chosen by the engine (mostly relief sewers); the water relief sewers carry away is not counted as held back.\n" + CUT_NOTE),
              "areas": rows}
         out.append(str(store / f"impact_{storm}_{'_'.join(areas)}.png"))
         draw_areas(d, out[-1])

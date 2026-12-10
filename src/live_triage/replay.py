@@ -1,9 +1,12 @@
-"""Replay of a recorded storm in 5-minute steps for one study area, in four scenarios.
+"""Replay of a recorded storm in 5-minute steps for one study area, in five scenarios.
 
-    none      no measures (existing green roofs only)
-    passive   roofs with stores, outlets always in the slow-release position (no control)
-    smart     the same roofs, valves set by the release model (PLACEHOLDER until GRO-17, live_triage/release.py)
-    smart_street  smart roofs plus street measures chosen with the flood engine (live_triage/street.py)
+    none            no measures (existing green roofs only)
+    passive         roofs with stores, outlets always in the slow-release position (no control)
+    passive_street  passive roofs plus street measures chosen with the flood engine (live_triage/street.py);
+                    the solution after the budget cuts of 10 Dec 2026 (docs/budget-cuts.md)
+    smart           the same roofs, valves set by the release model (PLACEHOLDER until GRO-17, live_triage/release.py);
+                    smart valves were cut from the budget, the scenario stays for the comparison "before the cuts"
+    smart_street    smart roofs plus the same street measures
 
 A REPLAY of recorded rain, not live data: Toronto publishes the gauge files monthly and no sewer sensor data are open.
 The "forecast" in the replay is the recorded rain of the next hour (a perfect forecast).
@@ -24,7 +27,9 @@ from . import sewers as SW
 from . import surface as S
 from .area import StudyArea
 
-SCENARIOS = ("none", "passive", "smart", "smart_street")
+SCENARIOS = ("none", "passive", "passive_street", "smart", "smart_street")
+WITH_STREET = ("passive_street", "smart_street")
+SMART = ("smart", "smart_street")
 FORECAST_MIN = 60.0  # the interface gives the release model the forecast for the next hour (GRO-17 comment, 10 Dec 2026)
 RISK_TIERS = ("Critical", "High")  # PROPOSAL: tiers of the flood engine that count as "at risk now"
 LIST_MAX = 20  # PROPOSAL: length of each action list per step (the full sets are in "ids")
@@ -147,7 +152,7 @@ def run(study: StudyArea, table: RN.RainTable, window_start, window_end, scenari
     (tracing, runoff of the last 60 minutes), the surface water so far (flood engine), the buildings at risk now and
     within the hour, and the action list. See docs/live-triage.md for the method and its limits.
 
-    street_items: the street measures of scenario "smart_street" in the flood engine's request form
+    street_items: the street measures of the scenarios with street measures, in the flood engine's request form
     (live_triage.street.choose). ids=False leaves out the id lists per step (smaller result)."""
     if scenario not in SCENARIOS:
         raise ValueError(f"scenario must be one of {SCENARIOS}")
@@ -158,11 +163,11 @@ def run(study: StudyArea, table: RN.RainTable, window_start, window_end, scenari
     net, i0, i1 = study.net, storm.i0, storm.i1
     n, k_win = i1 - i0, int(SW.WINDOW_MIN / storm.step_min)
     w, fc = storm.rain[i0:i1], storm.forecast[i0:i1]
-    fn = REL.passive_step if scenario in ("none", "passive") else (release_fn or REL.configured())
+    fn = (release_fn or REL.configured()) if scenario in SMART else REL.passive_step
     roofs = start_state(study, storm, None if scenario == "none" else programme, fn, start)
     s0 = roofs.stored.copy()
     rr = run_roofs(roofs, storm, i0, i1, fn)
-    items = list(street_items or []) if scenario == "smart_street" else []
+    items = list(street_items or []) if scenario in WITH_STREET else []
     extra = None
     if items:
         from flood_engine import interventions as I
@@ -266,8 +271,9 @@ def run(study: StudyArea, table: RN.RainTable, window_start, window_end, scenari
 
 def street_measures(study: StudyArea, table: RN.RainTable, window_start, window_end, programme: str = "large_roofs",
                     release_fn=None, n: int | None = None, workers: int = 8, log=print) -> dict:
-    """The street measures of scenario "smart_street": chosen once, for the whole storm, on top of the smart roofs
-    (wet start), by live_triage.street.choose. Returns {"chosen", "trace", "base", "placed"}."""
+    """The street measures of the scenarios with street measures: chosen once, for the whole storm, on top of the
+    smart roofs (wet start), by live_triage.street.choose, and used with passive and with smart roofs alike, so that
+    the two differ in the valve only. Returns {"chosen", "trace", "base", "placed"}."""
     from . import street as ST
     storm = load_storm(study, table, window_start, window_end)
     fn = release_fn or REL.configured()

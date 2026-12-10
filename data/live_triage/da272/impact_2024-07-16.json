@@ -124,6 +124,19 @@
     "at_risk_now_peak_at": "2024-07-16T11:05",
     "buildings_at_risk_at_any_step": 780
    },
+   "passive_street": {
+    "critical_high": 288,
+    "critical_high_at": "2024-07-16T11:25",
+    "critical_high_end": 287,
+    "people_displaced": 2634,
+    "people_displaced_end": 2618,
+    "exposed_peak": 112.6,
+    "exposed_peak_at": "2024-07-16T11:05",
+    "held_m3": 12217,
+    "at_risk_now_peak": 724,
+    "at_risk_now_peak_at": "2024-07-16T11:05",
+    "buildings_at_risk_at_any_step": 727
+   },
    "smart": {
     "critical_high": 343,
     "critical_high_at": "2024-07-16T12:10",
@@ -177,6 +190,19 @@
     "at_risk_now_peak": 776,
     "at_risk_now_peak_at": "2024-07-16T11:05",
     "buildings_at_risk_at_any_step": 780
+   },
+   "passive_street": {
+    "critical_high": 288,
+    "critical_high_at": "2024-07-16T11:25",
+    "critical_high_end": 285,
+    "people_displaced": 2634,
+    "people_displaced_end": 2618,
+    "exposed_peak": 112.6,
+    "exposed_peak_at": "2024-07-16T11:05",
+    "held_m3": 12586,
+    "at_risk_now_peak": 724,
+    "at_risk_now_peak_at": "2024-07-16T11:05",
+    "buildings_at_risk_at_any_step": 727
    },
    "smart": {
     "critical_high": 343,
