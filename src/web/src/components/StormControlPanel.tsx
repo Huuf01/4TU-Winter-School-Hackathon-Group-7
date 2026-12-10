@@ -70,6 +70,11 @@ interface StormControlPanelProps {
   onClearMeasures: () => void;
   onRerunSimulation: () => void;
   drainagePanel?: ReactNode;
+  /** Stage 2: the replay tab (only for areas with stored replays) */
+  replayAvailable?: boolean;
+  replayActive?: boolean;
+  onStartReplay?: () => void;
+  replayInfo?: ReactNode;
 }
 
 const shortLabel = (label: string) => label.split(' ').slice(1, 3).join(' '); // "16 July 2024 Cloudburst" -> "July 2024"
@@ -111,6 +116,10 @@ export function StormControlPanel({
   onClearMeasures,
   onRerunSimulation,
   drainagePanel,
+  replayAvailable = false,
+  replayActive = false,
+  onStartReplay,
+  replayInfo,
 }: StormControlPanelProps) {
   const [stormOpen, setStormOpen] = useState(true);
   const [measuresOpen, setMeasuresOpen] = useState(true);
@@ -231,10 +240,10 @@ export function StormControlPanel({
           <summary className="section-label">
             <span>Storm</span>
           </summary>
-          <div className="segmented-tabs">
+          <div className="segmented-tabs three">
             <button
               type="button"
-              className={`seg-btn ${stormMode === 'historical' ? 'active' : ''}`}
+              className={`seg-btn ${!replayActive && stormMode === 'historical' ? 'active' : ''}`}
               onClick={() => onChangeStormMode('historical')}
               data-testid="tab-historical"
             >
@@ -242,15 +251,31 @@ export function StormControlPanel({
             </button>
             <button
               type="button"
-              className={`seg-btn ${stormMode === 'synthetic' ? 'active' : ''}`}
+              className={`seg-btn ${!replayActive && stormMode === 'synthetic' ? 'active' : ''}`}
               onClick={() => onChangeStormMode('synthetic')}
               data-testid="tab-synthetic"
             >
               Synthetic
             </button>
+            <button
+              type="button"
+              className={`seg-btn ${replayActive ? 'active' : ''}`}
+              disabled={!replayAvailable}
+              onClick={onStartReplay}
+              title={
+                replayAvailable
+                  ? 'Stage 2: the storm of 16 July 2024 in 5-minute steps'
+                  : 'No stored replay for this area (Briar Hill-Belgravia and Wychwood have one)'
+              }
+              data-testid="tab-replay"
+            >
+              Replay
+            </button>
           </div>
 
-          {stormMode === 'historical' ? (
+          {replayActive ? (
+            <div data-testid="replay-info">{replayInfo}</div>
+          ) : stormMode === 'historical' ? (
             <div data-testid="historical-preset-list">
               <div className="chip-row">
                 {HISTORICAL_PRESETS.map((preset) => (
@@ -366,7 +391,12 @@ export function StormControlPanel({
           )}
         </details>
 
-        <details className="fold" open={measuresOpen} onToggle={(e) => setMeasuresOpen(e.currentTarget.open)}>
+        <details
+          className="fold"
+          open={measuresOpen}
+          onToggle={(e) => setMeasuresOpen(e.currentTarget.open)}
+          style={replayActive ? { display: 'none' } : undefined}
+        >
           <summary className="section-label">
             <span>Measures</span>
           </summary>
@@ -467,7 +497,7 @@ export function StormControlPanel({
         </details>
       </div>
 
-      <div className="panel-footer">{rerun}</div>
+      {!replayActive && <div className="panel-footer">{rerun}</div>}
     </aside>
   );
 }

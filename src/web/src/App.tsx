@@ -13,6 +13,8 @@ import { KpiBar } from './components/KpiBar';
 import { ModeMenu } from './components/ModeMenu';
 import { MapView } from './components/MapView';
 import { OfflineDataCard } from './components/OfflineDataCard';
+import { ReplayActionCard } from './components/ReplayActionCard';
+import { ReplayTimeline } from './components/ReplayTimeline';
 import { SewerDetailCard } from './components/SewerDetailCard';
 import { StormControlPanel } from './components/StormControlPanel';
 import { StreetDetailCard } from './components/StreetDetailCard';
@@ -25,6 +27,7 @@ import {
   fetchDrainageProfiles,
   runDrainageTrace,
 } from './services/drainageAreasApi';
+import { REPLAY_BUNDLES, REPLAY_STORM_LABEL, clock, fetchReplay } from './services/replayApi';
 import { fetchAreaLayer, runSimulation } from './services/simulationApi';
 import { HIGHVIEW_BASIN_VOLUME_M3, HIGHVIEW_PARK_ID } from './utils/costCatalog';
 import type {
@@ -46,6 +49,16 @@ import type {
   TraceResponse,
   ViewMode,
 } from './types/contract';
+import type { ReplayMapState, ReplayResponse, ReplayScenario } from './types/replay';
+
+// Stage 2: stable empty inputs for the map while the replay runs
+const NO_BUILDING_RESULTS = new Map<string, BuildingResult>();
+const NO_STAGED_MEASURES: Record<string, MeasureType> = {};
+const REPLAY_SCENARIO_LABEL: Partial<Record<ReplayScenario, string>> = {
+  none: 'No measures',
+  passive_street: 'Passive roofs + street measures',
+};
+const REPLAY_STEP_MS = 700;
 
 export default function App() {
   const [manifest, setManifest] = useState<AreaManifest | null>(null);
@@ -130,6 +143,64 @@ export default function App() {
     kind: 'bundle';
     nonce: number;
   } | null>(null);
+
+  // Stage 2 (GRO-18): replay of the recorded storm in 5-minute steps
+  const [replayOn, setReplayOn] = useState<boolean>(false);
+  const [replayScenario, setReplayScenario] = useState<ReplayScenario>('none');
+  const [replayRuns, setReplayRuns] = useState<Partial<Record<ReplayScenario, ReplayResponse>>>({});
+  const [replayIndex, setReplayIndex] = useState<number>(0);
+  const [replayPlaying, setReplayPlaying] = useState<boolean>(false);
+  const [replayError, setReplayError] = useState<string | null>(null);
+  const [showReplayCard, setShowReplayCard] = useState<boolean>(true);
+  const replayAvailable = REPLAY_BUNDLES.includes(activeBundle);
+
+  // the replay belongs to one area: leave it when the area changes
+  useEffect(() => {
+    setReplayOn(false);
+    setReplayPlaying(false);
+    setReplayRuns({});
+    setReplayIndex(0);
+    setReplayError(null);
+  }, [activeBundle]);
+
+  // load the stored replays of the area once the tab is opened: without measures and the solution
+  useEffect(() => {
+    if (!replayOn || !replayAvailable) return;
+    const controller = new AbortController();
+    setReplayError(null);
+    Promise.all([
+      fetchReplay(activeBundle, 'none', controller.signal),
+      fetchReplay(activeBundle, 'passive_street', controller.signal),
+    ])
+      .then(([none, passiveStreet]) => {
+        if (!controller.signal.aborted) setReplayRuns({ none, passive_street: passiveStreet });
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) {
+          setReplayError(err instanceof Error ? err.message : 'The replay could not be loaded');
+        }
+      });
+    return () => controller.abort();
+  }, [replayOn, replayAvailable, activeBundle]);
+
+  const replayRun = replayOn ? replayRuns[replayScenario] ?? null : null;
+  const replayStepCount = replayRun?.steps.length ?? 0;
+  const replayStep = replayRun?.steps[Math.min(replayIndex, replayStepCount - 1)] ?? null;
+  const replayBaseStep = replayOn ? replayRuns.none?.steps[replayIndex] ?? null : null;
+
+  useEffect(() => {
+    if (!replayPlaying || replayStepCount === 0) return;
+    const id = window.setInterval(() => {
+      setReplayIndex((i) => {
+        if (i >= replayStepCount - 1) {
+          setReplayPlaying(false);
+          return i;
+        }
+        return i + 1;
+      });
+    }, REPLAY_STEP_MS);
+    return () => window.clearInterval(id);
+  }, [replayPlaying, replayStepCount]);
 
   // Load active area bundle assets + street/sewer layers whenever activeAreaId changes
   useEffect(() => {
@@ -319,6 +390,20 @@ export default function App() {
     }
   }, [manifest, buildingsGeoJson, activeBundle, simResult, executeSimulation]);
 
+  const handleStartReplay = () => {
+    if (!replayAvailable) return;
+    setReplayOn(true);
+    setReplayPlaying(false);
+    setPlacingHotspot(false);
+    setSelectedBldgId(null);
+    setSelectedStreetId(null);
+    setSelectedPipeId(null);
+    setShowAreaProfileCard(false);
+    setShowOfflineCard(false);
+    setShowReplayCard(true);
+    setShowSewerOverlay(true);
+  };
+
   const handleSelectPreset = (presetId: string) => {
     setSelectedPresetId(presetId);
     const preset = HISTORICAL_PRESETS.find((p) => p.id === presetId);
@@ -341,6 +426,8 @@ export default function App() {
   };
 
   const handleChangeStormMode = (mode: 'historical' | 'synthetic') => {
+    setReplayOn(false);
+    setReplayPlaying(false);
     setStormMode(mode);
     setPlacingHotspot(false);
     if (mode === 'historical') {
@@ -721,6 +808,60 @@ export default function App() {
   const activePipeResults =
     viewMode === 'baseline' || appliedActionsCount === 0 ? baselinePipeMap : currentPipeMap;
 
+  // Stage 2: what the map shows at the replay step. Pipes over capacity now use the overlay's
+  // "surcharged" colour, pipes whose street inlets are full ("clear first") the "inlets full" colour.
+  const replayMapState = useMemo<ReplayMapState | null>(() => {
+    if (!replayOn) return null;
+    return {
+      atRiskNow: new Set(replayStep?.ids?.at_risk_now ?? []),
+      atRiskWithinHour: new Set(replayStep?.ids?.at_risk_within_hour ?? []),
+    };
+  }, [replayOn, replayStep]);
+
+  const replayPipeResults = useMemo(() => {
+    const map = new Map<string, PipeResult>();
+    if (!replayOn || !replayStep) return map;
+    const over = new Set(replayStep.ids?.pipes_over_capacity ?? []);
+    const inlets = new Map(
+      replayStep.actions.inlets_to_clear_first.map((p) => [p.pipe_id, p.pipe_load_ratio]),
+    );
+    for (const f of sewersGeoJson?.features ?? []) {
+      const pid = f.properties.pipe_id;
+      const base = baselinePipeMap.get(pid);
+      const isOver = over.has(pid);
+      const inletLoad = inlets.get(pid);
+      if (!base && !isOver && inletLoad === undefined) continue;
+      map.set(pid, {
+        pipe_id: pid,
+        flow_type: base?.flow_type ?? f.properties.flow_type ?? null,
+        combined_sewer: base?.combined_sewer ?? f.properties.flow_type === 'Combined',
+        capacity_m3s: base?.capacity_m3s ?? 0,
+        status: isOver
+          ? 'surcharged'
+          : inletLoad !== undefined
+            ? 'inlets_full'
+            : base?.status === 'not_modelled'
+              ? 'not_modelled'
+              : 'ok',
+        load_ratio: !isOver && inletLoad !== undefined ? inletLoad : null,
+        inlet_ratio: null,
+      });
+    }
+    return map;
+  }, [replayOn, replayStep, sewersGeoJson, baselinePipeMap]);
+
+  const replayStreetMeasures = useMemo(() => {
+    const corridors: Record<string, boolean> = {};
+    const tanks: Record<string, boolean> = {};
+    const reliefs: Record<string, boolean> = {};
+    for (const m of replayRun?.street_measures ?? []) {
+      if (m.type === 'green_infiltration_corridor' && m.street_id != null) corridors[String(m.street_id)] = true;
+      if (m.type === 'underground_tank' && m.pipe_id) tanks[m.pipe_id] = true;
+      if (m.type === 'sewer_relief' && m.pipe_id) reliefs[m.pipe_id] = true;
+    }
+    return { corridors, tanks, reliefs };
+  }, [replayRun]);
+
   const activeKpis =
     viewMode === 'baseline' || appliedActionsCount === 0
       ? simResult?.baselineResponse.kpis
@@ -862,24 +1003,25 @@ export default function App() {
   }
 
   return (
-    <main className={`app-shell ${panelCollapsed ? 'panel-collapsed' : ''}`}>
+    <main className={`app-shell ${panelCollapsed ? 'panel-collapsed' : ''} ${replayOn ? 'replay-on' : ''}`}>
       <MapView
         manifest={manifest}
         buildingsGeoJson={buildingsGeoJson}
         streetsGeoJson={streetsGeoJson}
         sewersGeoJson={sewersGeoJson}
-        activeBuildingResults={activeBuildingResults}
-        activePipeResults={activePipeResults}
-        baselineGrid={simResult?.baselineGrid ?? null}
-        currentGrid={simResult?.currentGrid ?? null}
-        deltaGrid={simResult?.deltaGrid ?? null}
-        viewMode={viewMode}
+        activeBuildingResults={replayOn ? NO_BUILDING_RESULTS : activeBuildingResults}
+        activePipeResults={replayOn ? replayPipeResults : activePipeResults}
+        baselineGrid={replayOn ? null : simResult?.baselineGrid ?? null}
+        currentGrid={replayOn ? null : simResult?.currentGrid ?? null}
+        deltaGrid={replayOn ? null : simResult?.deltaGrid ?? null}
+        viewMode={replayOn ? 'baseline' : viewMode}
         showSewerOverlay={showSewerOverlay}
         weatherFxEnabled={weatherFxEnabled}
-        stagedMeasures={stagedMeasures}
-        stagedStreetCorridors={stagedStreetCorridors}
-        stagedPipeTanks={stagedPipeTanks}
-        stagedPipeReliefs={stagedPipeReliefs}
+        stagedMeasures={replayOn ? NO_STAGED_MEASURES : stagedMeasures}
+        stagedStreetCorridors={replayOn ? replayStreetMeasures.corridors : stagedStreetCorridors}
+        stagedPipeTanks={replayOn ? replayStreetMeasures.tanks : stagedPipeTanks}
+        stagedPipeReliefs={replayOn ? replayStreetMeasures.reliefs : stagedPipeReliefs}
+        replay={replayMapState}
         selectedBldgId={selectedBldgId}
         selectedStreetId={selectedStreetId}
         selectedPipeId={selectedPipeId}
@@ -894,17 +1036,21 @@ export default function App() {
         onSelectPipe={handleSelectPipe}
         onPlaceHotspot={handlePlaceHotspot}
         gpuSite={gpuSite}
-        steamIntensity={gpuState?.steam_intensity ?? 0}
+        steamIntensity={
+          replayOn && !replayMapState?.atRiskNow.has(activeGpuBldgId)
+            ? 0 // replay: steam only while the data centre is at risk at this step
+            : gpuState?.steam_intensity ?? 0
+        }
         offlineBasemap={offline}
         highviewBasinEnabled={highviewBasinEnabled && manifest.area === 'da034'}
-        traceResult={traceResult}
+        traceResult={replayOn ? null : traceResult}
         cameraRequest={cameraRequest}
       />
 
       <WeatherOverlay
         enabled={weatherFxEnabled}
-        rainfallMm={activeStormRainMm}
-        durationH={activeStormDurationH}
+        rainfallMm={replayOn ? (replayStep?.rain_mm ?? 0) * 12 : activeStormRainMm}
+        durationH={replayOn ? 1 : activeStormDurationH}
       />
 
       <StormControlPanel
@@ -955,6 +1101,23 @@ export default function App() {
             totalStagedNow > 0,
           )
         }
+        replayAvailable={replayAvailable}
+        replayActive={replayOn}
+        onStartReplay={handleStartReplay}
+        replayInfo={
+          <>
+            <div className="preset-line">
+              Storm of {REPLAY_STORM_LABEL}
+              {replayRun
+                ? ` · ${replayRun.rain_total_mm.toFixed(1)} mm · ${clock(replayRun.window[0])}–${clock(replayRun.window[1])}`
+                : ''}
+            </div>
+            <p className="hint" style={{ marginTop: 6 }}>
+              Recorded rain in 5-minute steps. Measures in the replay: a passive 83 mm store on every
+              roof of the area (an upper bound) and 10 street measures chosen with the flood engine.
+            </p>
+          </>
+        }
         drainagePanel={
           <DrainageAreasPanel
             activeAreaId={activeAreaId}
@@ -980,11 +1143,27 @@ export default function App() {
         hasMeasuresApplied={appliedActionsCount > 0}
         viewMode={viewMode}
         onChangeViewMode={setViewMode}
+        replay={
+          replayOn
+            ? {
+                scenario: replayScenario,
+                onChangeScenario: setReplayScenario,
+                step: replayStep,
+                baseStep: replayBaseStep,
+              }
+            : null
+        }
       >
         <ModeMenu
           showSewerOverlay={showSewerOverlay}
-          surchargedPipeCount={activeKpis?.sewer_surcharged_pipes ?? 0}
-          overloadedPipeCount={activeKpis?.sewer_overloaded_pipes ?? 0}
+          surchargedPipeCount={
+            replayOn ? replayStep?.sewers.pipes_over_capacity ?? 0 : activeKpis?.sewer_surcharged_pipes ?? 0
+          }
+          overloadedPipeCount={
+            replayOn
+              ? replayStep?.actions.inlets_to_clear_first.length ?? 0
+              : activeKpis?.sewer_overloaded_pipes ?? 0
+          }
           weatherFxEnabled={weatherFxEnabled}
           gpuMode={gpuMode}
           offline={offline}
@@ -1027,6 +1206,17 @@ export default function App() {
           onClose={() => setSelectedBldgId(null)}
           extra={
             <>
+              {replayOn && replayStep && (
+                <div className="area-interlock-note" data-testid="replay-building-note">
+                  Replay {clock(replayStep.t)}:{' '}
+                  {replayMapState?.atRiskNow.has(selectedFeature.properties.bldg_id)
+                    ? 'at risk now.'
+                    : replayMapState?.atRiskWithinHour.has(selectedFeature.properties.bldg_id)
+                      ? 'at risk within the hour.'
+                      : 'not at risk at this step.'}{' '}
+                  The values below are for the whole storm.
+                </div>
+              )}
               {gpuState && selectedFeature.properties.bldg_id === activeGpuBldgId && (
                 <GpuDatacenterPanel
                   state={gpuState}
@@ -1054,6 +1244,40 @@ export default function App() {
         />
       )}
 
+      {replayOn && (
+        <ReplayTimeline
+          steps={replayRun?.steps ?? []}
+          index={Math.min(replayIndex, Math.max(0, replayStepCount - 1))}
+          playing={replayPlaying}
+          loading={!replayRun && !replayError}
+          error={replayError}
+          onChangeIndex={(i) => {
+            setReplayPlaying(false);
+            setReplayIndex(i);
+          }}
+          onTogglePlay={() => {
+            if (!replayPlaying && replayIndex >= replayStepCount - 1) setReplayIndex(0);
+            setReplayPlaying((p) => !p);
+          }}
+        />
+      )}
+
+      {replayOn &&
+        replayStep &&
+        showReplayCard &&
+        !showAreaProfileCard &&
+        !selectedFeature &&
+        !selectedStreetFeature &&
+        !selectedPipeFeature && (
+          <ReplayActionCard
+            step={replayStep}
+            scenarioLabel={REPLAY_SCENARIO_LABEL[replayScenario] ?? replayScenario}
+            onSelectBuilding={handleSelectBuilding}
+            onSelectPipe={handleSelectPipe}
+            onClose={() => setShowReplayCard(false)}
+          />
+        )}
+
       {showAreaProfileCard && activeAreaProfile && (
         <DrainageAreaProfileCard
           area={activeAreaProfile}
@@ -1076,7 +1300,9 @@ export default function App() {
       {selectedPipeFeature && (
         <SewerDetailCard
           sewerProps={selectedPipeFeature.properties}
-          currentPipe={activePipeResults.get(selectedPipeFeature.properties.pipe_id)}
+          currentPipe={(replayOn ? replayPipeResults : activePipeResults).get(
+            selectedPipeFeature.properties.pipe_id,
+          )}
           baselinePipe={
             appliedActionsCount > 0
               ? baselinePipeMap.get(selectedPipeFeature.properties.pipe_id)

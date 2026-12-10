@@ -13,6 +13,7 @@ import type {
   TraceResponse,
   ViewMode,
 } from '../types/contract';
+import type { ReplayMapState } from '../types/replay';
 import {
   buildHotspotCircleGeoJson,
   createWaveTileCanvas,
@@ -56,6 +57,8 @@ interface MapViewProps {
   /** GRO-14: /trace overlay and camera flight */
   traceResult?: TraceResponse | null;
   cameraRequest?: { kind: 'bundle'; nonce: number } | null;
+  /** Stage 2: buildings at risk at the replay step (null when the replay is off) */
+  replay?: ReplayMapState | null;
 }
 
 const EMPTY_FC: GeoJSON.FeatureCollection = {
@@ -129,6 +132,7 @@ export function MapView({
   highviewBasinEnabled = false,
   traceResult = null,
   cameraRequest = null,
+  replay = null,
 }: MapViewProps) {
   const offlineRef = useRef(offlineBasemap);
   offlineRef.current = offlineBasemap;
@@ -507,6 +511,7 @@ export function MapView({
       map.addSource('buildings-source', {
         type: 'geojson',
         data: latestBuildingsRef.current as unknown as GeoJSON.FeatureCollection,
+        promoteId: 'bldg_id', // stage 2: the replay colours buildings by feature state
       });
 
       map.addLayer({
@@ -515,15 +520,22 @@ export function MapView({
         source: 'buildings-source',
         paint: {
           'fill-extrusion-color': [
-            'match',
-            ['get', 'triage_tier'],
-            'Critical',
+            'case',
+            ['==', ['feature-state', 'replay'], 'now'],
             '#ef4444',
-            'High',
-            '#f97316',
-            'Moderate',
-            '#eab308',
-            '#475569',
+            ['==', ['feature-state', 'replay'], 'soon'],
+            '#fbbf24',
+            [
+              'match',
+              ['get', 'triage_tier'],
+              'Critical',
+              '#ef4444',
+              'High',
+              '#f97316',
+              'Moderate',
+              '#eab308',
+              '#475569',
+            ],
           ],
           'fill-extrusion-height': ['max', 3, ['coalesce', ['get', 'height_avg_m'], 6]],
           'fill-extrusion-base': ['coalesce', ['get', 'base_above_ground_m'], 0],
@@ -789,6 +801,26 @@ export function MapView({
       source.setData(enrichedBuildingsGeoJson as unknown as GeoJSON.FeatureCollection);
     }
   }, [enrichedBuildingsGeoJson]);
+
+  // Stage 2: colour the buildings at risk at the replay step (feature state: only changes are sent)
+  const replayAppliedRef = useRef<Map<string, 'now' | 'soon'>>(new Map());
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current || !map.getSource('buildings-source')) return;
+    const next = new Map<string, 'now' | 'soon'>();
+    if (replay) {
+      for (const id of replay.atRiskWithinHour) next.set(id, 'soon');
+      for (const id of replay.atRiskNow) next.set(id, 'now');
+    }
+    const prev = replayAppliedRef.current;
+    for (const id of prev.keys()) {
+      if (!next.has(id)) map.removeFeatureState({ source: 'buildings-source', id }, 'replay');
+    }
+    for (const [id, v] of next) {
+      if (prev.get(id) !== v) map.setFeatureState({ source: 'buildings-source', id }, { replay: v });
+    }
+    replayAppliedRef.current = next;
+  }, [replay]);
 
   // Update streets source data
   useEffect(() => {
@@ -1349,12 +1381,22 @@ export function MapView({
 
       <div className="glass-panel map-legend" data-testid="map-legend">
         <div className="section-label" style={{ marginBottom: 2 }}>
-          <span>3D Building Triage</span>
+          <span>{replay ? 'Replay · buildings at risk' : '3D Building Triage'}</span>
           <span style={{ color: '#64748b', fontWeight: 500 }}>
             {manifest.area.toUpperCase()} · {buildingsGeoJson.features.length} bldgs
           </span>
         </div>
-        <div className="legend-row">
+        {replay && (
+          <div className="legend-row" data-testid="replay-legend">
+            <span className="legend-swatch">
+              <span className="swatch-dot" style={{ background: '#ef4444' }} /> At risk now
+            </span>
+            <span className="legend-swatch">
+              <span className="swatch-dot" style={{ background: '#fbbf24' }} /> Within the hour
+            </span>
+          </div>
+        )}
+        <div className="legend-row" style={replay ? { display: 'none' } : undefined}>
           <span className="legend-swatch">
             <span className="swatch-dot" style={{ background: '#ef4444' }} /> Critical
           </span>
@@ -1369,7 +1411,7 @@ export function MapView({
           </span>
         </div>
 
-        <div style={{ marginTop: 2 }}>
+        <div style={replay ? { display: 'none' } : { marginTop: 2 }}>
           <div className="control-row" style={{ fontSize: 10, color: '#94a3b8', marginBottom: 3 }}>
             <span>
               {viewMode === 'delta'

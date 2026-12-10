@@ -5,7 +5,9 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const DATA_DIR = path.resolve(__dirname, '../../data');
-const API_PROXY_TARGET = process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000';
+// Viewer copy (stage 2): runs beside Hugo's viewer (5173 / 8000) on its own ports.
+const API_PROXY_TARGET = process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8001';
+const DEV_PORT = Number(process.env.VITE_DEV_PORT || 5174);
 
 function serveStaticDir(
   server: { middlewares: ViteDevServer['middlewares'] },
@@ -54,7 +56,7 @@ function serveAreaDataPlugin(): Plugin {
         'web/sewers_4326.geojson',
         'web/drainage_area_4326.geojson',
       ];
-      for (const bundleName of ['da034', 'da208', 'da036', 'area1']) {
+      for (const bundleName of ['da034', 'da036', 'da272', 'area1']) {
         const srcBundleDir = path.resolve(DATA_DIR, bundleName);
         if (!fs.existsSync(srcBundleDir)) continue;
         const distBundleDir = path.resolve(__dirname, 'dist/data', bundleName);
@@ -74,7 +76,8 @@ function serveAreaDataPlugin(): Plugin {
 export default defineConfig({
   plugins: [react(), serveAreaDataPlugin()],
   server: {
-    port: 5173,
+    port: DEV_PORT,
+    strictPort: true,
     host: '127.0.0.1',
     proxy: {
       '/simulate': API_PROXY_TARGET,
@@ -83,6 +86,7 @@ export default defineConfig({
       '/health': API_PROXY_TARGET,
       '/drainage-areas': API_PROXY_TARGET,
       '/trace': API_PROXY_TARGET,
+      '/replay': API_PROXY_TARGET,
       '/data/citywide': API_PROXY_TARGET,
     },
   },

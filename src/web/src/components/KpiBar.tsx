@@ -1,6 +1,50 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { SimulateResponse, ViewMode } from '../types/contract';
 import { formatCad } from '../utils/costCatalog';
+import type { ReplayScenario, ReplayStep } from '../types/replay';
+
+/** Stage 2: while the replay runs, the bar shows the numbers of the slider step. */
+export interface ReplayKpis {
+  scenario: ReplayScenario;
+  onChangeScenario: (s: ReplayScenario) => void;
+  /** the step of the chosen scenario, and the same step without measures (for the differences) */
+  step: ReplayStep | null;
+  baseStep: ReplayStep | null;
+}
+
+function ReplayKpiItem({
+  label,
+  value,
+  base,
+  unit = '',
+  title,
+  testId,
+}: {
+  label: string;
+  value: number | undefined;
+  base?: number;
+  unit?: string;
+  title: string;
+  testId: string;
+}) {
+  const diff = value !== undefined && base !== undefined ? Math.round(value - base) : 0;
+  return (
+    <div className="kpi-item" title={title}>
+      <span className="kpi-label">{label}</span>
+      <div className="kpi-value-row">
+        <span className="kpi-value" data-testid={testId}>
+          {value === undefined ? '–' : `${Math.round(value).toLocaleString()}${unit}`}
+        </span>
+        {diff !== 0 && (
+          <span className={diff < 0 ? 'kpi-delta-good' : 'kpi-delta-bad'}>
+            {diff > 0 ? '+' : ''}
+            {diff.toLocaleString()}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 interface KpiBarProps {
   baselineResponse: SimulateResponse | null;
@@ -8,6 +52,8 @@ interface KpiBarProps {
   hasMeasuresApplied: boolean;
   viewMode: ViewMode;
   onChangeViewMode: (mode: ViewMode) => void;
+  /** Stage 2: set while the replay tab is active */
+  replay?: ReplayKpis | null;
   /** GRO-13: the overlay and mode toggles, at the end of the bar */
   children?: ReactNode;
 }
@@ -24,6 +70,7 @@ export function KpiBar({
   hasMeasuresApplied,
   viewMode,
   onChangeViewMode,
+  replay = null,
   children,
 }: KpiBarProps) {
   // GRO-13: publish the bar's bottom edge so the cards below it never overlap it when it wraps
@@ -66,6 +113,73 @@ export function KpiBar({
   );
   const totalCostCad = kpis?.total_cost_cad ?? kpis?.cost_summary?.total_cost_cad ?? 0;
   const costPerM3 = kpis?.cost_summary?.cost_per_m3_retained_cad;
+
+  if (replay) {
+    const s = replay.step;
+    const b = replay.scenario === 'none' ? null : replay.baseStep;
+    return (
+      <header ref={barRef} className="glass-panel top-kpi-bar" data-testid="top-kpi-bar">
+        <div className="view-mode-switcher" role="group" aria-label="Replay scenario">
+          <button
+            type="button"
+            className={`view-mode-btn ${replay.scenario === 'none' ? 'active' : ''}`}
+            onClick={() => replay.onChangeScenario('none')}
+            data-testid="replay-scenario-none"
+          >
+            No measures
+          </button>
+          <button
+            type="button"
+            className={`view-mode-btn ${replay.scenario === 'passive_street' ? 'active' : ''}`}
+            onClick={() => replay.onChangeScenario('passive_street')}
+            title="Passive roof storage on every roof of the area (83 mm, an upper bound) plus 10 street measures: the solution after the budget cuts"
+            data-testid="replay-scenario-passive-street"
+          >
+            Roofs + street
+          </button>
+        </div>
+
+        <div className="kpi-grid">
+          <ReplayKpiItem
+            label="At risk now"
+            value={s?.at_risk_now}
+            base={b?.at_risk_now}
+            title="Buildings on a sewer over capacity now, or in tier Critical or High of the surface picture for the rain so far"
+            testId="kpi-replay-at-risk-now"
+          />
+          <ReplayKpiItem
+            label="Within 1 h"
+            value={s?.at_risk_within_hour}
+            base={b?.at_risk_within_hour}
+            title="Buildings not at risk now that are at risk in one of the next 12 steps (recorded rain as a perfect forecast)"
+            testId="kpi-replay-within-hour"
+          />
+          <ReplayKpiItem
+            label="Overloaded pipes"
+            value={s?.sewers.pipes_over_capacity}
+            base={b?.sewers.pipes_over_capacity}
+            title="Sewer pipes over capacity with the runoff of the last 60 minutes"
+            testId="kpi-replay-pipes"
+          />
+          <ReplayKpiItem
+            label="Displaced"
+            value={s?.surface.people_displaced}
+            base={b?.surface.people_displaced}
+            title="People displaced (estimate) for the rain so far"
+            testId="kpi-replay-displaced"
+          />
+          <ReplayKpiItem
+            label="Retained"
+            value={s?.roofs.held_of_this_storm_m3}
+            unit=" m³"
+            title="Water of this storm held on the roofs at this step. Every roof with an 83 mm store is an upper bound."
+            testId="kpi-replay-held"
+          />
+        </div>
+        {children}
+      </header>
+    );
+  }
 
   return (
     <header ref={barRef} className="glass-panel top-kpi-bar" data-testid="top-kpi-bar">
