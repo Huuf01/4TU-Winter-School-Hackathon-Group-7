@@ -1,4 +1,4 @@
-import { CheckCircle2, WifiOff, X, XCircle } from 'lucide-react';
+import { CheckCircle2, Radio, WifiOff, X, XCircle } from 'lucide-react';
 
 interface OfflineDataCardProps {
   browserOnline: boolean;
@@ -83,6 +83,24 @@ export function OfflineDataCard({ browserOnline, engineMode, onClose }: OfflineD
                 <strong style={{ color: '#f8fafc' }}>Area risk profiles</strong> — cached local screening data
               </span>
             </div>
+          </div>
+        </div>
+
+        <div className="area-profile-section" data-testid="offline-sensors-section">
+          <div className="control-row" style={{ marginBottom: 8 }}>
+            <span style={{ fontWeight: 700, fontSize: 12, color: '#7dd3fc' }}>
+              Sewer Sensors Keep Reporting (Radio)
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: 7, alignItems: 'flex-start', fontSize: 11, color: '#cbd5e1' }}>
+            <Radio size={14} color="#38bdf8" style={{ flexShrink: 0, marginTop: 1 }} />
+            <span>
+              A few battery level sensors in the sewers, placed at the pipes that are most often over
+              capacity, report over a private low-power radio network to a gateway in the neighbourhood.
+              The triage runs on one laptop. In the <strong style={{ color: '#f8fafc' }}>Replay</strong>{' '}
+              (Briar Hill-Belgravia, Wychwood) eight sensors per area report through a demo internet
+              outage from 10:30 to 12:00. Their readings are synthetic, generated from our own model.
+            </span>
           </div>
         </div>
 

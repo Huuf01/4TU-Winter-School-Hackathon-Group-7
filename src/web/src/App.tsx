@@ -7,27 +7,32 @@ import {
   TOP_3_AREA_IDS,
   bundleForAreaId,
 } from './components/DrainageAreasPanel';
-import { FloodPowerPanel } from './components/FloodPowerPanel';
 import { GpuDatacenterPanel } from './components/GpuDatacenterPanel';
 import { KpiBar } from './components/KpiBar';
 import { ModeMenu } from './components/ModeMenu';
 import { MapView } from './components/MapView';
 import { OfflineDataCard } from './components/OfflineDataCard';
 import { ReplayActionCard } from './components/ReplayActionCard';
+import { ReplaySensorCard } from './components/ReplaySensorCard';
 import { ReplayTimeline } from './components/ReplayTimeline';
 import { SewerDetailCard } from './components/SewerDetailCard';
 import { StormControlPanel } from './components/StormControlPanel';
 import { StreetDetailCard } from './components/StreetDetailCard';
 import { WeatherOverlay } from './components/WeatherOverlay';
 import { HISTORICAL_PRESETS } from './services/localSurrogateEngine';
-import { floodPowerFor } from './services/floodPower';
 import { featureCentroid, gpuBldgIdForArea, gpuDatacenterState } from './services/gpuDatacenter';
 import {
   fetchDrainageAreasMeta,
   fetchDrainageProfiles,
   runDrainageTrace,
 } from './services/drainageAreasApi';
-import { REPLAY_BUNDLES, REPLAY_STORM_LABEL, clock, fetchReplay } from './services/replayApi';
+import {
+  REPLAY_BUNDLES,
+  REPLAY_STORM_LABEL,
+  clock,
+  fetchReplay,
+  fetchReplaySensors,
+} from './services/replayApi';
 import { fetchAreaLayer, runSimulation } from './services/simulationApi';
 import { HIGHVIEW_BASIN_VOLUME_M3, HIGHVIEW_PARK_ID } from './utils/costCatalog';
 import type {
@@ -49,7 +54,12 @@ import type {
   TraceResponse,
   ViewMode,
 } from './types/contract';
-import type { ReplayMapState, ReplayResponse, ReplayScenario } from './types/replay';
+import type {
+  ReplayMapState,
+  ReplayResponse,
+  ReplayScenario,
+  ReplaySensorsResponse,
+} from './types/replay';
 
 // Stage 2: stable empty inputs for the map while the replay runs
 const NO_BUILDING_RESULTS = new Map<string, BuildingResult>();
@@ -94,7 +104,7 @@ export default function App() {
   const [appliedActionsCount, setAppliedActionsCount] = useState<number>(0);
 
   const [simResult, setSimResult] = useState<SimulationBundleResult | null>(null);
-  const [runStorm, setRunStorm] = useState<StormConfig | null>(null); // storm of the shown result
+  const [, setRunStorm] = useState<StormConfig | null>(null); // storm of the shown result
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<ViewMode>('baseline');
   // GRO-4 Easter egg: GPU data centre mode, off by default
@@ -152,6 +162,8 @@ export default function App() {
   const [replayPlaying, setReplayPlaying] = useState<boolean>(false);
   const [replayError, setReplayError] = useState<string | null>(null);
   const [showReplayCard, setShowReplayCard] = useState<boolean>(true);
+  const [replaySensors, setReplaySensors] = useState<ReplaySensorsResponse | null>(null);
+  const [selectedSensorId, setSelectedSensorId] = useState<string | null>(null);
   const replayAvailable = REPLAY_BUNDLES.includes(activeBundle);
   const sewerOverlayBeforeReplay = useRef<boolean | null>(null);
   // leaving the replay puts the sewer overlay back as it was before
@@ -169,6 +181,8 @@ export default function App() {
     setReplayRuns({});
     setReplayIndex(0);
     setReplayError(null);
+    setReplaySensors(null);
+    setSelectedSensorId(null);
   }, [activeBundle]);
 
   // load the stored replays of the area once the tab is opened: without measures and the solution
@@ -188,6 +202,11 @@ export default function App() {
           setReplayError(err instanceof Error ? err.message : 'The replay could not be loaded');
         }
       });
+    fetchReplaySensors(activeBundle, controller.signal)
+      .then((s) => {
+        if (!controller.signal.aborted) setReplaySensors(s);
+      })
+      .catch(() => undefined);
     return () => controller.abort();
   }, [replayOn, replayAvailable, activeBundle]);
 
@@ -504,6 +523,7 @@ export default function App() {
   const handleSelectBuilding = (bldgId: string | null) => {
     setSelectedBldgId(bldgId);
     if (bldgId) {
+      setSelectedSensorId(null);
       setSelectedStreetId(null);
       setSelectedPipeId(null);
       setShowAreaProfileCard(false);
@@ -514,6 +534,7 @@ export default function App() {
   const handleSelectStreet = (streetId: string | null) => {
     setSelectedStreetId(streetId);
     if (streetId) {
+      setSelectedSensorId(null);
       setSelectedBldgId(null);
       setSelectedPipeId(null);
       setShowAreaProfileCard(false);
@@ -524,6 +545,7 @@ export default function App() {
   const handleSelectPipe = (pipeId: string | null) => {
     setSelectedPipeId(pipeId);
     if (pipeId) {
+      setSelectedSensorId(null);
       setSelectedBldgId(null);
       setSelectedStreetId(null);
       setShowAreaProfileCard(false);
@@ -826,11 +848,21 @@ export default function App() {
   // "surcharged" colour, pipes whose street inlets are full ("clear first") the "inlets full" colour.
   const replayMapState = useMemo<ReplayMapState | null>(() => {
     if (!replayOn) return null;
+    // the synthetic sensors were generated from the replay without measures: shown with it only
+    const sensorStep = replayScenario === 'none' && replayStep ? replaySensors?.steps[replayIndex] : undefined;
     return {
       atRiskNow: new Set(replayStep?.ids?.at_risk_now ?? []),
       atRiskWithinHour: new Set(replayStep?.ids?.at_risk_within_hour ?? []),
+      sensors: sensorStep
+        ? (replaySensors?.sensors ?? []).map((s) => ({
+            id: s.id,
+            lonLat: [s.lon, s.lat] as [number, number],
+            level: sensorStep.readings[s.id] ?? null,
+            alert: Boolean(s.alert_at && sensorStep.t >= s.alert_at),
+          }))
+        : [],
     };
-  }, [replayOn, replayStep]);
+  }, [replayOn, replayStep, replayScenario, replaySensors, replayIndex]);
 
   const replayPipeResults = useMemo(() => {
     const map = new Map<string, PipeResult>();
@@ -1036,6 +1068,13 @@ export default function App() {
         stagedPipeTanks={replayOn ? replayStreetMeasures.tanks : stagedPipeTanks}
         stagedPipeReliefs={replayOn ? replayStreetMeasures.reliefs : stagedPipeReliefs}
         replay={replayMapState}
+        onSelectSensor={(id) => {
+          setSelectedBldgId(null);
+          setSelectedStreetId(null);
+          setSelectedPipeId(null);
+          setShowAreaProfileCard(false);
+          setSelectedSensorId(id);
+        }}
         selectedBldgId={selectedBldgId}
         selectedStreetId={selectedStreetId}
         selectedPipeId={selectedPipeId}
@@ -1238,13 +1277,6 @@ export default function App() {
                   onApplyRecommendation={handleApplyGpuRecommendation}
                 />
               )}
-              <FloodPowerPanel
-                power={floodPowerFor(
-                  selectedFeature.properties,
-                  selectedBuildingResult,
-                  (runStorm ?? buildStormConfig()).total_mm ?? 0,
-                )}
-              />
             </>
           }
         />
@@ -1266,6 +1298,11 @@ export default function App() {
           playing={replayPlaying}
           loading={!replayRun && !replayError}
           error={replayError}
+          outage={
+            replayScenario === 'none'
+              ? (replaySensors?.steps ?? []).flatMap((s, i) => (s.internet ? [] : [i]))
+              : []
+          }
           onChangeIndex={(i) => {
             setReplayPlaying(false);
             setReplayIndex(i);
@@ -1278,9 +1315,25 @@ export default function App() {
       )}
 
       {replayOn &&
+        replaySensors &&
+        selectedSensorId &&
+        replayScenario === 'none' &&
+        !showAreaProfileCard &&
+        !(offline && showOfflineCard) && (
+        <ReplaySensorCard
+          data={replaySensors}
+          sensorId={selectedSensorId}
+          index={replayIndex}
+          onClose={() => setSelectedSensorId(null)}
+        />
+      )}
+
+      {replayOn &&
         replayStep &&
         showReplayCard &&
+        !(selectedSensorId && replayScenario === 'none') &&
         !showAreaProfileCard &&
+        !(offline && showOfflineCard) &&
         !selectedFeature &&
         !selectedStreetFeature &&
         !selectedPipeFeature && (

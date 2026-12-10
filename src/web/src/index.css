@@ -1415,3 +1415,11 @@ select.dark-select {
 .segmented-tabs.three {
   grid-template-columns: 1fr 1fr 1fr;
 }
+
+.replay-rain span.outage {
+  box-shadow: 0 2px 0 #94a3b8;
+}
+.replay-outage {
+  margin-left: 8px;
+  color: #cbd5e1;
+}

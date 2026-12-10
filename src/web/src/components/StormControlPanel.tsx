@@ -431,6 +431,12 @@ export function StormControlPanel({
                 <span style={{ color: '#94a3b8' }}>Total</span>
                 <span style={{ color: '#fcd34d', fontWeight: 700 }}>~{formatCad(totalStagedCost)}</span>
               </div>
+              {Object.keys(stagedMeasures).length > buildingsGeoJson.features.length / 2 && (
+                <p className="hint" data-testid="all-roofs-upper-bound">
+                  Roof storage on {Object.keys(stagedMeasures).length.toLocaleString()} roofs is an upper
+                  bound: roof shape and load reserve are not in the data.
+                </p>
+              )}
             </div>
           )}
 
@@ -440,7 +446,7 @@ export function StormControlPanel({
               className="btn-small"
               disabled={isRunning}
               onClick={onApplyFlatRoofsPreset}
-              title="Apply blue-green / blue / green roofs to all eligible flat roofs and run"
+              title="Apply blue-green / blue / green roofs to every roof, whatever its size (an upper bound: roof shape is not in the data), and run"
               data-testid="preset-all-flat-roofs-btn"
             >
               <Building2 size={12} />

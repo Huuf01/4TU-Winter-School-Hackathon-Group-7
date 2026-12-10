@@ -59,6 +59,7 @@ interface MapViewProps {
   cameraRequest?: { kind: 'bundle'; nonce: number } | null;
   /** Stage 2: buildings at risk at the replay step (null when the replay is off) */
   replay?: ReplayMapState | null;
+  onSelectSensor?: (sensorId: string) => void;
 }
 
 const EMPTY_FC: GeoJSON.FeatureCollection = {
@@ -133,6 +134,7 @@ export function MapView({
   traceResult = null,
   cameraRequest = null,
   replay = null,
+  onSelectSensor,
 }: MapViewProps) {
   const offlineRef = useRef(offlineBasemap);
   offlineRef.current = offlineBasemap;
@@ -174,6 +176,8 @@ export function MapView({
   onPlaceHotspotRef.current = onPlaceHotspot;
   const manifestRef = useRef(manifest);
   manifestRef.current = manifest;
+  const onSelectSensorRef = useRef(onSelectSensor);
+  onSelectSensorRef.current = onSelectSensor;
 
   // Enrich GeoJSON features with current triage tier & measure flags
   const enrichedBuildingsGeoJson = useMemo(() => {
@@ -752,6 +756,14 @@ export function MapView({
         onPlaceHotspotRef.current(xy);
         return;
       }
+      if (map.getLayer('replay-sensors-dot')) {
+        const sensorHits = map.queryRenderedFeatures(e.point, { layers: ['replay-sensors-dot'] });
+        const sensorId = sensorHits[0]?.properties?.id as string | undefined;
+        if (sensorId) {
+          onSelectSensorRef.current?.(sensorId);
+          return;
+        }
+      }
       if (showSewerOverlayRef.current) {
         const sewerHits = map.queryRenderedFeatures(e.point, { layers: ['sewers-hit'] });
         if (sewerHits.length > 0) {
@@ -821,6 +833,58 @@ export function MapView({
     }
     replayAppliedRef.current = next;
   }, [replay]);
+
+  // Stage 2: synthetic sewer sensors as dots (fill level at the step), with a ring once they alert
+  const sensorDots = replay?.sensors;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+    const data: GeoJSON.FeatureCollection = {
+      type: 'FeatureCollection',
+      features: (sensorDots ?? []).map((s) => ({
+        type: 'Feature',
+        properties: { id: s.id, level: s.level ?? -1, alert: s.alert },
+        geometry: { type: 'Point', coordinates: s.lonLat },
+      })),
+    };
+    const src = map.getSource('replay-sensors') as maplibregl.GeoJSONSource | undefined;
+    if (src) {
+      src.setData(data);
+      return;
+    }
+    if (data.features.length === 0) return;
+    map.addSource('replay-sensors', { type: 'geojson', data });
+    map.addLayer({
+      id: 'replay-sensors-ring',
+      type: 'circle',
+      source: 'replay-sensors',
+      filter: ['==', ['get', 'alert'], true],
+      paint: {
+        'circle-radius': 15,
+        'circle-color': 'rgba(0,0,0,0)',
+        'circle-stroke-color': '#fde68a',
+        'circle-stroke-width': 2.5,
+        'circle-pitch-alignment': 'map',
+      },
+    });
+    map.addLayer({
+      id: 'replay-sensors-dot',
+      type: 'circle',
+      source: 'replay-sensors',
+      paint: {
+        'circle-radius': 8,
+        'circle-color': [
+          'case',
+          ['<', ['get', 'level'], 0],
+          '#94a3b8',
+          ['interpolate', ['linear'], ['get', 'level'], 0, '#e0f2fe', 0.5, '#38bdf8', 1, '#1d4ed8'],
+        ],
+        'circle-stroke-color': '#0f172a',
+        'circle-stroke-width': 2,
+        'circle-pitch-alignment': 'map',
+      },
+    });
+  }, [sensorDots]);
 
   // Update streets source data
   useEffect(() => {
@@ -1393,6 +1457,18 @@ export function MapView({
             </span>
             <span className="legend-swatch">
               <span className="swatch-dot" style={{ background: '#fbbf24' }} /> Within the hour
+            </span>
+          </div>
+        )}
+        {replay && replay.sensors.length > 0 && (
+          <div className="legend-row" data-testid="replay-sensor-legend" title="Synthetic readings from our own model, not measurements">
+            <span className="legend-swatch">
+              <span className="swatch-dot" style={{ background: '#e0f2fe' }} />
+              <span className="swatch-dot" style={{ background: '#1d4ed8', marginLeft: -3 }} /> Sewer sensor,
+              empty → full (synthetic)
+            </span>
+            <span className="legend-swatch">
+              <span className="swatch-dot" style={{ background: 'transparent', border: '2px solid #fde68a' }} /> Alert
             </span>
           </div>
         )}

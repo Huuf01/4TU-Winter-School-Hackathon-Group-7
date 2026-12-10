@@ -23,7 +23,7 @@ export function BlackoutIndicator({
               : 'In-browser fallback engine (localSurrogateEngine)'}
           </li>
           <li>
-            <HardDrive size={12} /> Area 1 bundle stored locally: buildings, terrain, streets, parks, sewers, storms
+            <HardDrive size={12} /> Area bundles stored locally: buildings, terrain, streets, parks, sewers, storms
           </li>
           <li>
             <Radio size={12} /> No rain gauges? Enter the rain from a radio or phone report under Synthetic

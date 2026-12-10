@@ -11,6 +11,8 @@ interface ReplayTimelineProps {
   error: string | null;
   onChangeIndex: (i: number) => void;
   onTogglePlay: () => void;
+  /** step indices of the sensors' demo internet outage (empty when no sensors are shown) */
+  outage?: number[];
 }
 
 export function ReplayTimeline({
@@ -21,7 +23,10 @@ export function ReplayTimeline({
   error,
   onChangeIndex,
   onTogglePlay,
+  outage = [],
 }: ReplayTimelineProps) {
+  const outageSet = new Set(outage);
+  const inOutage = outageSet.has(index);
   const step = steps[index];
   const maxRain = Math.max(0.1, ...steps.map((s) => s.rain_mm));
 
@@ -48,7 +53,7 @@ export function ReplayTimeline({
           {steps.map((s, i) => (
             <span
               key={s.t}
-              className={i <= index ? 'past' : ''}
+              className={`${i <= index ? 'past' : ''} ${outageSet.has(i) ? 'outage' : ''}`}
               style={{ height: `${Math.max(4, (s.rain_mm / maxRain) * 100)}%` }}
             />
           ))}
@@ -66,6 +71,11 @@ export function ReplayTimeline({
         />
         <div className="replay-note" data-testid="replay-note">
           {error ?? REPLAY_NOTE}
+          {inOutage && !error && (
+            <span className="replay-outage" data-testid="replay-outage">
+              Internet outage (demo): the sewer sensors keep reporting by radio.
+            </span>
+          )}
         </div>
       </div>
     </div>

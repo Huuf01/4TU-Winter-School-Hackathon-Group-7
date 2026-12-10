@@ -79,6 +79,7 @@ export interface ReplaySensor {
   storms_over_capacity: number;
   of_storms: number;
   buildings_downstream: number;
+  alert_level?: number;
   alert_at: string | null;
 }
 
@@ -93,8 +94,18 @@ export interface ReplaySensorsResponse {
   }>;
 }
 
+/** One synthetic sensor at the slider step: level as a share of the pipe diameter (null = reading lost). */
+export interface ReplaySensorDot {
+  id: string;
+  lonLat: [number, number];
+  level: number | null;
+  alert: boolean;
+}
+
 /** What the map needs of one replay step. */
 export interface ReplayMapState {
   atRiskNow: Set<string>;
   atRiskWithinHour: Set<string>;
+  /** synthetic sewer sensors (only with the scenario they were generated from: no measures) */
+  sensors: ReplaySensorDot[];
 }
