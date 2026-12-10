@@ -27,6 +27,10 @@ All coordinates are EPSG:2952 (metres) unless a field says `_lonlat`. Depths in 
 - `storm`: either `preset_id` (from `data/<area>/storms.json`) or the synthetic parameters, or a preset with overrides. `cell` omitted = uniform rain over the area.
 - `measures[].type`: one of `extensive_green_roof`, `blue_roof`, `blue_green_roof`, `cistern_disconnection` (project brief, Milestone 1). Retention depth per type belongs to the engine's configuration and must carry a source; the contract does not fix numbers.
 
+### Roof storage at the storm start (GRO-16)
+
+`"options": {"roof_storage_available": 0.5}`: the share (0–1) of every roof's storage that is empty when the storm starts, for existing green roofs and new measures alike. Default 1 is a dry start (full storage). Lower values model a wet start after recent rain; the caller chooses the value, as no source gives a typical one ([[roof-storage]]).
+
 ### Street and sewer interventions (GRO-5 / GRO-6)
 
 Optional `interventions` next to `measures`; ids are those of `data/<area>/streets.gpkg` and `sewers.gpkg` (also served as EPSG:4326 GeoJSON at `GET /areas/{area}/layers/{streets|sewers}`). Sizes are optional; defaults and cost tiers are in [[flood-engine|Flood engine]].

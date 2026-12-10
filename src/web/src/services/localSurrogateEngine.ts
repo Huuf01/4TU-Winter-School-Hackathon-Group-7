@@ -35,14 +35,14 @@ export const MEASURE_CATALOG: Record<MeasureType, MeasureDefinition> = {
     label: 'Blue Roof (Controlled Detention)',
     shortLabel: 'Blue Roof',
     retentionMm: 102,
-    description: 'Flow-restricted rooftop detention storing ~102 mm on flat roofs.',
+    description: 'Controlled-flow drain holds up to ~102 mm (maximum at the drain); drains within 24-72 h.',
   },
   blue_green_roof: {
     type: 'blue_green_roof',
     label: 'Blue-Green Roof',
     shortLabel: 'Blue-Green',
-    retentionMm: 122,
-    description: 'Combined drainage-layer detention & vegetated retention (~122 mm).',
+    retentionMm: 83,
+    description: 'Green layer (12 mm) over storage crates (71 mm): ~83 mm (Busker et al. 2022).',
   },
   cistern_disconnection: {
     type: 'cistern_disconnection',

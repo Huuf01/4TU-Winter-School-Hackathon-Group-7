@@ -111,6 +111,7 @@ No cell gets drier. The extra water sits along the two combined sewers that brin
 - **Inflow from outside comes only through the pipes** (GRO-11, when `upstream_inflow` is on): surface water running in across the box edge is still ignored. The inflow is a volume over the storm from a peak-flow tracing with no travel time, capped at pipe capacity; it is not a hydrograph.
 - **Pipes are treated as round and full-bore**; non-round shapes use their listed diameter. Network surcharging and backwater are not modelled; the intake rule is a capacity budget, not hydraulics.
 - **Roof shape is unknown** (3D Massing is LoD1), so eligibility uses footprint size.
+- **Roof storage is a single bucket per storm**: blue and blue-green roofs detain and release water over 24–72 h, but the engine counts their storage as held for the whole storm, and starts with it empty unless `roof_storage_available` is below 1.
 - **Building use is a zoning proxy**, `unknown` for about half of area1.
 
 ## Parameters and sources
@@ -119,9 +120,10 @@ All in `src/flood_engine/config.py`, each with its source or marked ASSUMPTION.
 
 | Parameter | Value | Source |
 |---|---|---|
-| Extensive green roof | 20 mm / event | Berretta, Poë & Stovin 2014 (ICUD), ~20 mm max for 80 mm substrate |
-| Blue roof | 102 mm | Philadelphia Water Dept. SMGM v3.4 §4.6.3: 4–6 in max ponding (lower bound) |
-| Blue-green roof | 122 mm | ASSUMPTION: green 20 mm + blue 102 mm add up |
+| Extensive green roof | 20 mm / event | Stovin, Vesuviano & Kasmin 2012 (original measurement, 80 mm substrate); confirmed in Berretta, Poë & Stovin 2014 (ICUD), pp. 2, 5 |
+| Blue roof | 102 mm | Upper bound: maximum depth at the drain (NYC Stormwater Manual App. G; Philadelphia Water Dept. SMGM v3.4 §4.6.3, 4–6 in, lower bound). Detention, drained within 24–72 h, not retention |
+| Blue-green roof | 83 mm | Busker et al. 2022: 12 mm green layer + 71 mm crates, measured in Amsterdam. Lower scenario 60 mm; 30 mm where the roof load limits it |
+| Roof storage at storm start | 1 (dry start) | `options.roof_storage_available`, 0–1: share of roof storage that is empty when the storm starts. No sourced wet-start value; Stovin et al. 2015 report 0–20 mm on a green roof depending on dry days. Sources and reasoning: [[roof-storage]] |
 | Cistern / downspout disconnection | 5 mm | City of Toronto: retain the first 5 mm of each rainfall (WWFM Guidelines 2006; TGS v4 WQ 1.1) |
 | Manning's n | 0.013 | City of Toronto Design Criteria for Sewers and Watermains (2026), Tables 7 and 22 |
 | Curve numbers | 98 paved/roof, 74 pervious | TR-55 Table 2-2a; soil group C assumed |
