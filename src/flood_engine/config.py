@@ -197,6 +197,7 @@ GPU_DC = {
         "da034": "TO3DM2025-370848",  # Area 1 (Birchcliffe-Cliffside 2), 12,261 m2 industrial flat roof
         "da208": "TO3DM2025-75947",   # Area 2 (Rockcliffe-Smythe 2), 10,367 m2 flat-roofed hall
         "da036": "TO3DM2025-116908",  # Area 3 (Briar Hill-Belgravia), 1,215 m2 flat-roofed building
+        "da272": "TO3DM2025-109055",  # Wychwood, 3,750 m2 employment/industrial building (roof shape not in the data)
     },
     "label": "Local AI / GPU Data Center (Critical Compute)",
     "alert": "GPU Cluster at risk — involuntary liquid cooling detected",

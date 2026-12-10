@@ -23,6 +23,7 @@ export const GPU_DC = {
     da034: 'TO3DM2025-370848',
     da208: 'TO3DM2025-75947',
     da036: 'TO3DM2025-116908',
+    da272: 'TO3DM2025-109055',
   } as Record<string, string>,
   label: 'Local AI / GPU Data Center (Critical Compute)',
   alert: 'GPU Cluster at risk — involuntary liquid cooling detected',

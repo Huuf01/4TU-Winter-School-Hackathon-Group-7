@@ -11,20 +11,22 @@ export const TOP_3_AREAS = [
     fallbackExposed: 351,
   },
   {
-    areaId: 'DA208',
-    bundle: 'da208',
-    slot: 2,
-    fallbackName: 'Rockcliffe-Smythe 2',
-    fallbackSource: 'unpaved' as DrainageLeadingSource,
-    fallbackExposed: 216,
-  },
-  {
     areaId: 'DA036',
     bundle: 'da036',
     slot: 3,
     fallbackName: 'Briar Hill-Belgravia',
     fallbackSource: 'other paved' as DrainageLeadingSource,
     fallbackExposed: 312,
+  },
+  // Viewer copy: Wychwood (roofs lead the sewer load) replaces Rockcliffe-Smythe 2 (DA208, dropped
+  // by the team). `slot` is the area's risk rank among the drainage areas (profiles: risk_rank).
+  {
+    areaId: 'DA272',
+    bundle: 'da272',
+    slot: 13,
+    fallbackName: 'Wychwood',
+    fallbackSource: 'roofs' as DrainageLeadingSource,
+    fallbackExposed: 157,
   },
 ] as const;
 
@@ -58,7 +60,7 @@ export function DrainageAreasPanel({
   return (
     <div>
       <div className="section-label">
-        <span>0. Top 3 Most Affected Areas</span>
+        <span>Study Areas · risk rank</span>
       </div>
 
       <div className="sandbox-box">
@@ -76,7 +78,9 @@ export function DrainageAreasPanel({
                 onClick={() => onSelectTopArea(item.areaId)}
                 data-testid={`top-area-btn-${item.areaId}`}
               >
-                <span className="retrofit-rank">{item.slot}</span>
+                <span className="retrofit-rank" title="Risk rank among the 282 drainage areas">
+                  {prof?.risk_rank ?? item.slot}
+                </span>
                 <span className="retrofit-name">{name}</span>
               </button>
             );

@@ -75,6 +75,8 @@ interface StormControlPanelProps {
   replayActive?: boolean;
   onStartReplay?: () => void;
   replayInfo?: ReactNode;
+  /** name of the active area (tooltip of the panel title) */
+  areaLabel?: string;
 }
 
 const shortLabel = (label: string) => label.split(' ').slice(1, 3).join(' '); // "16 July 2024 Cloudburst" -> "July 2024"
@@ -120,6 +122,7 @@ export function StormControlPanel({
   replayActive = false,
   onStartReplay,
   replayInfo,
+  areaLabel,
 }: StormControlPanelProps) {
   const [stormOpen, setStormOpen] = useState(true);
   const [measuresOpen, setMeasuresOpen] = useState(true);
@@ -214,7 +217,7 @@ export function StormControlPanel({
     <aside className="glass-panel left-dock" data-testid="storm-control-panel">
       <div className="panel-header">
         <div className="panel-title-row">
-          <div className="card-title" title="Area 1: Downtown West (Liberty Village, King West, Fort York)">
+          <div className="card-title" title={areaLabel}>
             <CloudRain size={17} color="#38bdf8" />
             <h1 className="panel-title">Cloudburst Sandbox</h1>
           </div>

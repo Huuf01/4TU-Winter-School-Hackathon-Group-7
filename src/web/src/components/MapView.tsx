@@ -1370,7 +1370,7 @@ export function MapView({
   }, [highviewBasinEnabled, manifest.area]);
 
   return (
-    <div className="map-container">
+    <div className="map-container" data-spout-sites={weatherFxEnabled ? sewerSpoutSites.length : 0}>
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} data-testid="map-canvas" />
 
       {placingHotspot && (

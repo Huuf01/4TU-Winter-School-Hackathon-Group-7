@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BlackoutIndicator } from './components/BlackoutIndicator';
 import { BuildingDetailCard } from './components/BuildingDetailCard';
 import { DrainageAreaProfileCard } from './components/DrainageAreaProfileCard';
@@ -153,6 +153,14 @@ export default function App() {
   const [replayError, setReplayError] = useState<string | null>(null);
   const [showReplayCard, setShowReplayCard] = useState<boolean>(true);
   const replayAvailable = REPLAY_BUNDLES.includes(activeBundle);
+  const sewerOverlayBeforeReplay = useRef<boolean | null>(null);
+  // leaving the replay puts the sewer overlay back as it was before
+  useEffect(() => {
+    if (!replayOn && sewerOverlayBeforeReplay.current !== null) {
+      setShowSewerOverlay(sewerOverlayBeforeReplay.current);
+      sewerOverlayBeforeReplay.current = null;
+    }
+  }, [replayOn]);
 
   // the replay belongs to one area: leave it when the area changes
   useEffect(() => {
@@ -390,6 +398,11 @@ export default function App() {
     }
   }, [manifest, buildingsGeoJson, activeBundle, simResult, executeSimulation]);
 
+  // the page title names the active area
+  useEffect(() => {
+    if (manifest?.name) document.title = `Toronto Cloudburst Resilience Sandbox — ${manifest.name}`;
+  }, [manifest]);
+
   const handleStartReplay = () => {
     if (!replayAvailable) return;
     setReplayOn(true);
@@ -401,6 +414,7 @@ export default function App() {
     setShowAreaProfileCard(false);
     setShowOfflineCard(false);
     setShowReplayCard(true);
+    if (!replayOn) sewerOverlayBeforeReplay.current = showSewerOverlay;
     setShowSewerOverlay(true);
   };
 
@@ -980,7 +994,7 @@ export default function App() {
         }}
       >
         <div>
-          <h2>Failed to load Area 1 Geospatial Bundle</h2>
+          <h2>Failed to load the area bundle ({activeBundle})</h2>
           <p>{loadError}</p>
         </div>
       </div>
@@ -997,7 +1011,7 @@ export default function App() {
           color: '#94a3b8',
         }}
       >
-        Loading Area 1 3D buildings &amp; terrain bundle...
+        Loading 3D buildings &amp; terrain of the area…
       </div>
     );
   }
@@ -1101,6 +1115,7 @@ export default function App() {
             totalStagedNow > 0,
           )
         }
+        areaLabel={manifest.name}
         replayAvailable={replayAvailable}
         replayActive={replayOn}
         onStartReplay={handleStartReplay}
