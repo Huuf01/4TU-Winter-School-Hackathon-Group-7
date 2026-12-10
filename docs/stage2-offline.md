@@ -25,6 +25,6 @@ Aleksandra's concept ([[Toronto-Cloudburst-Triage-System|Toronto Cloudburst Tria
 
 ## 3. Synthetic sensor data (demo only)
 
-- Toronto publishes no open sewer sensor data. The tracing computes every 5 minutes how full each pipe is; from that, **synthetic** readings (level, noise, dropouts, a blackout gap) could be generated for a few sensor points.
+- Toronto publishes no open sewer sensor data. **Synthetic** readings now exist for 8 sensor points each in DA036 and Wychwood (level every 5 minutes, noise, lost readings, an internet outage): `data/live_triage/<area>/sensors_2024-07-16.json` and `sensors_lead_2024-07-16.json`, route `GET /replay/sensors` ([[live-triage|Live triage]]).
 - Purpose: show the path sensor → triage → action list. **Synthetic data from our own model cannot validate the model**; every chart must say "synthetic".
 - **In the viewer:** the sensor points and their readings belong in the viewer, in a lean form to be agreed with Hugo (GRO-19), not as an extra dashboard.
