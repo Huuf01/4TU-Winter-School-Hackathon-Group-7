@@ -29,20 +29,23 @@ The untrained contribution tracing uses Toronto's real sewer network (166,558 pi
 
 ## 2. Smart valves (GRO-17): they add little on top of passive roofs
 
-Stage 2 replay of the storm of 16 July 2024, wet start, worst 5-minute step (GRO-18; `data/live_triage/<area>/impact_2024-07-16.json` on the GRO-18 branch):
+Stage 2 replay of the storm of 16 July 2024, wet start, worst 5-minute step ([[live-triage|Live triage]], GRO-18; `data/live_triage/<area>/impact_2024-07-16.json`). Since the team decision of 10 Dec, **every roof** of the area gets an 83 mm blue-green store. This is an **upper bound**: 3D Massing has no roof shape and no load data, and small, often pitched house roofs may not carry 83 mm. The lower line is the engine's rule (blue-green only on roofs of 200 m² or more).
 
 | Area | Measure | Buildings Critical + High | People displaced (estimate) | Buildings exposed to sewer backup (weighted) | Water held on roofs |
 |---|---|---|---|---|---|
-| Briar Hill-Belgravia (DA036, paved ground leads) | none | 442 | 4,415 | 266 | 4 m³ |
-| | passive roofs | 430 | 4,134 | 209 | 10,558 m³ |
-| | smart valves | 425 | 4,134 | 206 | 11,494 m³ |
-| Wychwood (DA272, roofs lead) | none | 363 | 3,525 | 164 | 13 m³ |
-| | passive roofs | 345 | 3,277 | 114 | 12,217 m³ |
-| | smart valves | 343 | 3,198 | 112 | 13,327 m³ |
+| Briar Hill-Belgravia (DA036, paved ground leads) | none | 442 | 4,415 | 266.3 | 4 m³ |
+| | passive roofs, all roofs (upper bound) | 392 | 3,972 | 88.5 | 33,348 m³ |
+| | passive roofs, roofs ≥ 200 m² only (lower line) | 430 | 4,134 | 209.0 | 10,558 m³ |
+| | smart valves, all roofs | 387 | 3,963 | 82.9 | 36,305 m³ |
+| Wychwood (DA272, roofs lead) | none | 363 | 3,525 | 163.5 | 13 m³ |
+| | passive roofs, all roofs (upper bound) | 302 | 3,012 | 32.2 | 38,608 m³ |
+| | passive roofs, roofs ≥ 200 m² only (lower line) | 345 | 3,277 | 114.1 | 12,217 m³ |
+| | smart valves, all roofs | 300 | 2,856 | 28.6 | 42,117 m³ |
 
-- Passive roofs do the main work: sewer-backup exposure −22 % (DA036: 266 → 209) and −30 % (Wychwood: 164 → 114).
-- Smart valves add 2–5 fewer Critical + High buildings and 1–2 % of the backup exposure, for a sensor, valve, battery and radio link on every roof.
-- **Limits, said openly:** one storm; the valve rule is a placeholder until GRO-17's release model; valves pay off mainly with back-to-back storms and good forecasts, which this replay does not test.
+- Passive roofs do the main work. Sewer-backup exposure falls by **21.5–66.8 %** in DA036 and **30.2–80.3 %** in Wychwood (lower line – upper bound); buildings Critical + High by 2.7–11.3 % and 5.0–16.8 %.
+- Smart valves add 5 (DA036) and 2 (Wychwood) fewer Critical + High buildings on top of passive roofs (all roofs), for a sensor, valve, battery and radio link on every roof.
+- Roof triage: 80 % of the roof contribution to the overloaded sewers comes from 785 of 3,894 roofs (DA036) and 1,092 of 3,887 roofs (Wychwood); these alone give 87 % and 85 % of the effect of all roofs ([[live-triage|Live triage]]).
+- **Limits, said openly:** one storm; the valve rule is a placeholder until GRO-17's release model; valves pay off mainly with back-to-back storms and good forecasts, which this replay does not test; "all roofs at 83 mm" is an upper bound.
 
 ## 3. Blackout mode (GRO-8): everything in the field now runs passively
 

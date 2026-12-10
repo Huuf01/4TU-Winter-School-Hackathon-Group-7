@@ -25,4 +25,4 @@ Aleksandra's concept ([[Toronto-Cloudburst-Triage-System|Toronto Cloudburst Tria
 
 - Toronto publishes no open sewer sensor data. The tracing computes every 5 minutes how full each pipe is; from that, **synthetic** readings (level, noise, dropouts, a blackout gap) could be generated for a few sensor points.
 - Purpose: show the path sensor → triage → action list. **Synthetic data from our own model cannot validate the model**; every chart must say "synthetic".
-- Not a viewer feature: a pitch figure at most.
+- **In the viewer:** the sensor points and their readings belong in the viewer, in a lean form to be agreed with Hugo (GRO-19), not as an extra dashboard.
