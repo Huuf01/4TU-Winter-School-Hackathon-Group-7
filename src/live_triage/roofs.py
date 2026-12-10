@@ -38,16 +38,23 @@ DRAIN_CISTERN_H = 24.0
 SUBSTRATE_DRY_SHARE_PER_DAY = 0.5 / 7.0
 
 
-def programme(buildings, eligible, inside, kind: str):
+def programme(buildings, eligible, inside, kind: str, select=None):
     """Which roof gets which store. Returns {building row index: roof type}.
 
     buildings: the bundle's building table; eligible: list of the engine's eligible measures per building
     (flood_engine.triage.eligible_measures: blue-green from 200 m2, green from 50 m2, cistern below 200 m2 -- roof
     size stands in for roof shape, an assumption of the engine); inside: mask of buildings in the drainage area.
 
-    kind (both are PROPOSALS):
-      "large_roofs"   a blue-green roof on every roof in the drainage area that is eligible for one (>= 200 m2).
-      "all_eligible"  upper bound: every roof in the drainage area gets the largest store it is eligible for.
+    kind:
+      "all_roofs"     a blue-green roof on every roof in the drainage area, whatever its size (the team's decision of
+                      10 Dec 2026). The engine's size rule is NOT applied: the roof shape is unknown (LoD1 blocks), so
+                      this is an upper bound; a pitched roof cannot carry such a store.
+      "large_roofs"   a blue-green roof on every roof in the drainage area that the engine's rule allows one on
+                      (>= 200 m2). The programme before that decision; kept for comparison.
+      "all_eligible"  the engine's rule for every roof: the largest store a roof is eligible for (blue-green from
+                      200 m2, green from 50 m2, a cistern below). The cautious reading of "all roofs"; for comparison.
+    select (kind "all_roofs" only): None, or the building rows that get the blue-green store (live_triage/selection.py:
+    the roofs chosen by their contribution to the overloaded sewers); the other roofs stay as they are.
     Existing green roofs keep their 20 mm in every scenario, as in the flood engine."""
     out = {}
     for i, (el, ins, has) in enumerate(zip(eligible, inside, buildings["existing_green_roof"].astype(bool))):
@@ -55,7 +62,10 @@ def programme(buildings, eligible, inside, kind: str):
             out[i] = "green"
         if not ins:
             continue
-        if "blue_green_roof" in el:
+        if kind == "all_roofs":
+            if not has and (select is None or i in select):  # an existing green roof stays as it is, as in the engine's rule
+                out[i] = "blue_green"
+        elif "blue_green_roof" in el:
             out[i] = "blue_green"
         elif kind == "all_eligible" and not has:
             if "extensive_green_roof" in el:

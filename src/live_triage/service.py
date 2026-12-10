@@ -71,10 +71,11 @@ class Replayer:
 
     # ---------------------------------------------------------------- replay
     def replay(self, req: dict, save: bool = True) -> dict:
-        """req: {"area", "storm", "scenario", "start", "window", "ids", "recompute"} (docs/api-contract.md, POST /replay).
+        """req: {"area", "storm", "scenario", "start", "programme", "window", "ids", "recompute"} (docs/api-contract.md, POST /replay).
         A request with its own `window` is computed and not stored."""
         area, storm_id = str(req.get("area", "")), str(req.get("storm", "2024-07-16"))
         scen, start = req.get("scenario", "smart"), req.get("start", "wet")
+        prog = str(req.get("programme") or RP.PROGRAMME)  # another roof programme is computed and not stored
         if scen not in RP.SCENARIOS:
             raise ValueError(f"scenario must be one of {list(RP.SCENARIOS)}")
         if start not in STARTS:
@@ -83,7 +84,7 @@ class Replayer:
         window = req.get("window") or st["window"]
         if len(window) != 2 or not str(window[0]) < str(window[1]):
             raise ValueError("window must be [start, end] as ISO times, start before end")
-        own_window = list(window) != list(st["window"])
+        own_window = list(window) != list(st["window"]) or prog != RP.PROGRAMME
         p = self._path(area, storm_id, f"replay_{scen}_{start}")
         out = None
         if p.exists() and not req.get("recompute") and not own_window:
@@ -93,7 +94,7 @@ class Replayer:
         if out is None:
             study = self.study(area)
             items = self.street(area, storm_id)["chosen"] if scen in RP.WITH_STREET else None
-            out = RP.run(study, self.table(st["table"]), *window, scenario=scen, start=start, street_items=items)
+            out = RP.run(study, self.table(st["table"]), *window, scenario=scen, start=start, street_items=items, programme=prog)
             out["storm"] = storm_id
             if save and not own_window:
                 p.parent.mkdir(parents=True, exist_ok=True)
