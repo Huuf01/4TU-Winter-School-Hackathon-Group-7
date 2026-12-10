@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -63,6 +63,8 @@ interface StormControlPanelProps {
   onAutoSelectTopFlooded: () => void;
   onClearMeasures: () => void;
   onRerunSimulation: () => void;
+  areaName?: string;
+  drainagePanel?: ReactNode;
 }
 
 const shortLabel = (label: string) => label.split(' ').slice(1, 3).join(' '); // "16 July 2024 Cloudburst" -> "July 2024"
@@ -100,6 +102,8 @@ export function StormControlPanel({
   onAutoSelectTopFlooded,
   onClearMeasures,
   onRerunSimulation,
+  areaName,
+  drainagePanel,
 }: StormControlPanelProps) {
   const [stormOpen, setStormOpen] = useState(true);
   const [measuresOpen, setMeasuresOpen] = useState(true);
@@ -211,9 +215,14 @@ export function StormControlPanel({
             </button>
           </div>
         </div>
+        <p className="panel-subtitle" data-testid="active-area-subtitle">
+          {areaName ?? 'Loading area...'}
+        </p>
       </div>
 
       <div className="panel-scroll">
+        {drainagePanel}
+
         <details className="fold" open={stormOpen} onToggle={(e) => setStormOpen(e.currentTarget.open)}>
           <summary className="section-label">
             <span>Storm</span>

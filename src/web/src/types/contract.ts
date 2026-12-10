@@ -294,3 +294,223 @@ export interface SimulationBundleResult {
   engineMode: 'local-surrogate' | 'live-api';
   runtimeMs: number;
 }
+
+// GRO-14: Drainage areas, source profiles & /trace types (GRO-12 backend)
+
+export type DrainageColorMode = 'leading_source' | 'risk_score';
+export type DrainageSourceKey = 'roofs' | 'roads' | 'other_paved' | 'unpaved';
+export type DrainageLeadingSource = 'roofs' | 'roads' | 'other paved' | 'unpaved' | 'none';
+export type DrainageAreaType = 'roof-dominated' | 'street/ground-dominated' | 'no overload';
+
+export interface DrainageAreasMeta {
+  count: number;
+  geojson_url: string;
+  profiles_url: string;
+  id_field: string;
+  storms: string[];
+  design_storm: {
+    total_mm: number;
+    duration_min: number;
+  };
+}
+
+export interface DrainageSourceShares {
+  roofs: number | null;
+  roads: number | null;
+  other_paved: number | null;
+  unpaved: number | null;
+}
+
+export interface DrainageReference {
+  note: string;
+  city: {
+    hist: {
+      exposed_buildings_mean_per_rain: number;
+      load_share: DrainageSourceShares;
+    };
+    design: {
+      exposed_buildings_mean_per_rain: number;
+      load_share: DrainageSourceShares;
+    };
+  };
+  storms: string[];
+  design_storm: {
+    total_mm: number;
+    duration_min: number;
+  };
+}
+
+export interface DrainageAreaProfile {
+  area_id: string;
+  name: string;
+  neighbourhood: string;
+  study_area: string;
+  area_km2: number;
+  n_buildings: number;
+  buildings_per_ha: number;
+  roof_share: number;
+  impervious_share: number;
+  combined_share: number;
+  sewer_system: string;
+  n_parts: number;
+  largest_part_share: number;
+  lon: number;
+  lat: number;
+  xmin: number;
+  ymin: number;
+  xmax: number;
+  ymax: number;
+  load_share_roofs_hist: number | null;
+  load_share_roads_hist: number | null;
+  load_share_other_paved_hist: number | null;
+  load_share_unpaved_hist: number | null;
+  leading_source_hist: DrainageLeadingSource;
+  type_hist: DrainageAreaType;
+  exposed_hist: number | null;
+  buildings_on_overloaded_hist: number | null;
+  load_share_roofs_design: number | null;
+  load_share_roads_design: number | null;
+  load_share_other_paved_design: number | null;
+  load_share_unpaved_design: number | null;
+  leading_source_design: DrainageLeadingSource;
+  type_design: DrainageAreaType;
+  lead_points_design: number | null;
+  exposed_design: number | null;
+  buildings_on_overloaded_design: number | null;
+  risk_score: number | null;
+  risk_rank: number | null;
+  storms_hit_observed: number | null;
+  load_share_from_upstream_areas_design: number | null;
+}
+
+export interface DrainageProfilesResponse {
+  reference: DrainageReference;
+  areas: DrainageAreaProfile[];
+}
+
+export interface DrainageAreaGeoJsonProperties {
+  area_id: string;
+  name: string;
+  neighbourhood: string;
+  area_km2: number;
+  n_buildings: number;
+  buildings_per_ha: number;
+  roof_share: number;
+  impervious_share: number;
+  combined_share: number;
+  drains_to: string;
+  end_kind: string;
+  study_area: string;
+  upstream: string;
+  downstream: string;
+}
+
+export interface DrainageAreaGeoJsonFeature {
+  type: 'Feature';
+  properties: DrainageAreaGeoJsonProperties;
+  geometry: {
+    type: 'Polygon' | 'MultiPolygon';
+    coordinates: number[][][] | number[][][][];
+  };
+}
+
+export interface DrainageAreaGeoJsonCollection {
+  type: 'FeatureCollection';
+  features: DrainageAreaGeoJsonFeature[];
+}
+
+export interface TraceRequest {
+  storm: {
+    historic?: string;
+    preset_id?: string;
+    total_mm?: number;
+    duration_h?: number;
+    cell?: StormCellConfig;
+  };
+  receivers: {
+    area_id?: string;
+    area_ids?: string[];
+    bundle?: string;
+    bbox?: [number, number, number, number];
+  };
+  top_roofs?: number;
+  max_items?: number;
+}
+
+export interface TracePipe {
+  pipe_id: string;
+  flow_type: string;
+  line_lonlat: [[number, number], [number, number]];
+  load_ratio: number;
+  severity: number;
+  exposed_buildings: number;
+  area_id: string;
+}
+
+export interface TraceBuilding {
+  lonlat: [number, number];
+  xy: [number, number];
+  roof_m2: number;
+  area_id: string | null;
+  severity: number;
+  pipe_id: string;
+  bldg_id?: string | null;
+}
+
+export interface TraceTopRoof {
+  rank: number;
+  lonlat: [number, number];
+  xy: [number, number];
+  roof_m2: number;
+  area_id: string | null;
+  runoff_m3: number;
+  peak_l_s: number;
+  attributed_exposed_buildings: number;
+  pipe_id: string;
+  bldg_id?: string | null;
+}
+
+export interface TraceContributingArea {
+  area_id: string;
+  name: string;
+  attributed_exposed_buildings: number;
+  share: number;
+  contribution_share: DrainageSourceShares;
+}
+
+export interface TraceResponse {
+  storm: {
+    type: string;
+    storm?: string;
+    total_mm?: number;
+    duration_h?: number;
+    rain_mm: {
+      total_median: number;
+      peak60_median: number;
+    };
+  };
+  receivers: {
+    kind: string;
+    area_ids?: string[];
+    names?: string[];
+    buildings: number;
+  };
+  kpis: {
+    pipes_overloaded_city: number;
+    pipes_overloaded_with_receivers: number;
+    buildings_on_overloaded_pipes: number;
+    exposed_buildings: number;
+    contribution_share: DrainageSourceShares;
+    contribution_exposed_buildings: DrainageSourceShares;
+    leading_source: DrainageLeadingSource;
+    type: DrainageAreaType;
+    lead_points: number | null;
+    share_from_outside_receivers: number | null;
+  };
+  overloaded_pipes: TracePipe[];
+  exposed_buildings: TraceBuilding[];
+  top_roofs: TraceTopRoof[];
+  contributing_areas: TraceContributingArea[];
+  limits: string;
+  seconds: number;
+}

@@ -1,0 +1,105 @@
+{
+ "area": "da036",
+ "name": "Briar Hill-Belgravia (drainage area DA036)",
+ "lonlat_bbox": [
+  -79.46973847131306,
+  43.684652630560684,
+  -79.44044628722476,
+  43.70453398040736
+ ],
+ "crs": "EPSG:2952",
+ "bbox": [
+  307235.0,
+  4838300.0,
+  309605.0,
+  4840515.0
+ ],
+ "cell_size_m": 5.0,
+ "vertical_datum": "CGVD2013 (TIN/DEM); building ground and roof elevations taken from the DEM; 3D Massing SURF_ELEV kept as massing_surf_elev_m (datum not stated)",
+ "created": "2026-12-09T19:14:35",
+ "runtime_s": 25.1,
+ "files": {
+  "dem_5m.tif": "5 m DEM from the city TIN (linear on triangles), float32, m",
+  "impervious_fraction_5m.tif": "share of building/road/other-paved per 5 m cell (Land Cover 2018)",
+  "buildings.gpkg": "3D Massing 2025 footprints with heights, storeys (estimate), use (zoning proxy), green-roof flag",
+  "green_roof_permits.gpkg": "green-roof permits located by address interpolation, with matched bldg_id",
+  "streets.gpkg": "street centrelines",
+  "parks.gpkg": "green spaces / parks",
+  "sewers.gpkg": "gravity sewer mains with diameter, inverts, slope, flow type",
+  "storms.json": "historical storm presets (gauges) and the synthetic storm parameter list",
+  "citymodel.city.json": "CityJSON 2.0 (CityGML 3.0 model): LoD1.2 buildings, TIN relief, roads, parks, sewer pipes",
+  "web/buildings_4326.geojson": "derived copy in EPSG:4326 for MapLibre (not part of the one-CRS check)",
+  "web/streets_4326.geojson": "derived copy in EPSG:4326 for the viewer's offline basemap",
+  "web/parks_4326.geojson": "derived copy in EPSG:4326 for the viewer's offline basemap",
+  "web/sewers_4326.geojson": "derived copy in EPSG:4326 for the viewer's offline basemap"
+ },
+ "summary": {
+  "dem": {
+   "shape": [
+    443,
+    474
+   ],
+   "cells_filled_nearest": 0,
+   "min": 123.53250885009766,
+   "max": 185.36509704589844
+  },
+  "buildings": {
+   "count": 7748,
+   "existing_green_roof": 8,
+   "green_roof_permits_located_in_area": 8,
+   "green_roof_permits_matched_to_building": 8,
+   "massing_ground_minus_dem_m_median": 0.56,
+   "massing_ground_minus_dem_m_p05_p95": [
+    -22.32,
+    1.17
+   ],
+   "building_use_counts": {
+    "residential": 6890,
+    "mixed_residential_commercial": 456,
+    "unknown": 335,
+    "employment_industrial": 59,
+    "open_space": 6,
+    "utility_transportation": 2
+   }
+  },
+  "impervious": {
+   "mean_fraction": 0.686,
+   "pixels_1m_without_class": 0,
+   "classes_counted": {
+    "5": "building",
+    "6": "road",
+    "7": "other"
+   }
+  },
+  "streets": 866,
+  "parks": 22,
+  "sewers": {
+   "count": 1617,
+   "flow_type": {
+    "Combined": 1049,
+    "Storm": 422,
+    "SAN": 139,
+    "CSO": 7
+   },
+   "with_both_inverts": 1542
+  },
+  "cityjson": {
+   "city_objects": 10233,
+   "vertices": 140707,
+   "buildings_skipped_no_height": 21,
+   "tin_triangles": 17804
+  },
+  "web_layers": {
+   "streets": 866,
+   "parks": 22,
+   "sewers": 1617
+  }
+ },
+ "drainage_area": {
+  "area_id": "DA036",
+  "name": "Briar Hill-Belgravia",
+  "outline": "drainage_area.gpkg",
+  "outline_web": "web/drainage_area_4326.geojson",
+  "note": "The bundle is the bounding box of the main parts of the drainage area; the outline marks the area inside it."
+ }
+}
