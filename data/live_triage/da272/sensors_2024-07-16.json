@@ -1,0 +1,1197 @@
+{
+ "note": "SYNTHETIC sensor readings, generated from the team's own model (sewer tracing without hydraulics, replay of recorded rain). Not measurements. They cannot validate the model.",
+ "replay_note": "Replay of recorded rain (City of Toronto rain gauges, 5-minute values), not live data. The forecast is the recorded rain of the next 60 minutes (a perfect forecast). Model estimates, not observations: static flood engine (still pictures without travel time) and sewer tracing without hydraulics.",
+ "area": "da272",
+ "storm": "2024-07-16",
+ "scenario": "none",
+ "step_min": 5,
+ "crs": "EPSG:2952",
+ "siting": "often",
+ "travel_time_in_sewers": false,
+ "siting_rule": "pipes of the drainage area that are over capacity in the most past storms of the city-wide screen (without the replayed storm); ties: more buildings of the area on the pipe and downstream; at least 150 m apart; at least 50 buildings of the area on the pipe and downstream",
+ "lead_min_alert_to_guarded_pipe_over_capacity": null,
+ "lead_min_first_reading_to_guarded_pipe_over_capacity": null,
+ "travel_min_sensor_to_guarded_pipe": [],
+ "assumptions": {
+  "all_are_proposals_without_a_source": true,
+  "sensors_per_area": 8,
+  "min_spacing_m": 150.0,
+  "min_buildings_downstream": 50,
+  "noise_sd_share_of_diameter": 0.02,
+  "share_of_readings_lost": 0.03,
+  "alert_level_share_of_diameter": 0.7,
+  "alert_after_readings_in_a_row": 2,
+  "internet_outage": [
+   "10:30",
+   "12:00"
+  ],
+  "random_seed": 20240716,
+  "level_from_flow": "Manning's formula for a part-full circular pipe, constant roughness",
+  "travel_time": null
+ },
+ "what_the_model_cannot_say": "The tracing has no travel time and no backwater: a sensor and the buildings downstream of it are computed from the same hour of rain at the same step.",
+ "steps": [
+  {
+   "t": "2024-07-16T08:00",
+   "rain_mm": 0.0,
+   "internet": true,
+   "readings": {
+    "S1": 0.0,
+    "S2": 0.0,
+    "S3": 0.0,
+    "S4": 0.0,
+    "S5": 0.0,
+    "S6": 0.025,
+    "S7": 0.012,
+    "S8": 0.0
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T08:05",
+   "rain_mm": 0.0,
+   "internet": true,
+   "readings": {
+    "S1": 0.027,
+    "S2": 0.0,
+    "S3": 0.025,
+    "S4": null,
+    "S5": 0.016,
+    "S6": 0.0,
+    "S7": 0.0,
+    "S8": 0.011
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T08:10",
+   "rain_mm": 0.01,
+   "internet": true,
+   "readings": {
+    "S1": 0.0,
+    "S2": 0.026,
+    "S3": 0.001,
+    "S4": null,
+    "S5": 0.0,
+    "S6": 0.0,
+    "S7": 0.0,
+    "S8": 0.005
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T08:15",
+   "rain_mm": 0.87,
+   "internet": true,
+   "readings": {
+    "S1": 0.014,
+    "S2": 0.064,
+    "S3": 0.056,
+    "S4": 0.012,
+    "S5": 0.032,
+    "S6": 0.047,
+    "S7": 0.009,
+    "S8": 0.0
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T08:20",
+   "rain_mm": 4.5,
+   "internet": true,
+   "readings": {
+    "S1": 0.33,
+    "S2": 0.301,
+    "S3": 0.295,
+    "S4": 0.224,
+    "S5": 0.229,
+    "S6": 0.206,
+    "S7": 0.242,
+    "S8": 0.194
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T08:25",
+   "rain_mm": 7.03,
+   "internet": true,
+   "readings": {
+    "S1": 0.818,
+    "S2": 0.583,
+    "S3": 0.497,
+    "S4": 0.482,
+    "S5": 0.466,
+    "S6": 0.372,
+    "S7": 0.417,
+    "S8": 0.434
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T08:30",
+   "rain_mm": 4.22,
+   "internet": true,
+   "readings": {
+    "S1": 0.982,
+    "S2": 0.984,
+    "S3": 0.694,
+    "S4": 0.667,
+    "S5": 0.656,
+    "S6": 0.462,
+    "S7": 0.481,
+    "S8": 0.495
+   },
+   "buildings_on_sewers_over_capacity": 4
+  },
+  {
+   "t": "2024-07-16T08:35",
+   "rain_mm": 1.01,
+   "internet": true,
+   "readings": {
+    "S1": 1.0,
+    "S2": 1.0,
+    "S3": null,
+    "S4": 0.733,
+    "S5": 0.666,
+    "S6": 0.525,
+    "S7": 0.476,
+    "S8": 0.569
+   },
+   "buildings_on_sewers_over_capacity": 4
+  },
+  {
+   "t": "2024-07-16T08:40",
+   "rain_mm": 0.1,
+   "internet": true,
+   "readings": {
+    "S1": 0.985,
+    "S2": 1.0,
+    "S3": 0.793,
+    "S4": 0.712,
+    "S5": 0.667,
+    "S6": 0.557,
+    "S7": 0.52,
+    "S8": 0.526
+   },
+   "buildings_on_sewers_over_capacity": 4
+  },
+  {
+   "t": "2024-07-16T08:45",
+   "rain_mm": 0.01,
+   "internet": true,
+   "readings": {
+    "S1": 0.995,
+    "S2": 0.951,
+    "S3": 0.775,
+    "S4": 0.784,
+    "S5": 0.662,
+    "S6": 0.52,
+    "S7": 0.517,
+    "S8": 0.51
+   },
+   "buildings_on_sewers_over_capacity": 4
+  },
+  {
+   "t": "2024-07-16T08:50",
+   "rain_mm": 0.0,
+   "internet": true,
+   "readings": {
+    "S1": 0.971,
+    "S2": 0.962,
+    "S3": 0.797,
+    "S4": 0.751,
+    "S5": 0.631,
+    "S6": 0.511,
+    "S7": 0.486,
+    "S8": 0.542
+   },
+   "buildings_on_sewers_over_capacity": 4
+  },
+  {
+   "t": "2024-07-16T08:55",
+   "rain_mm": 0.0,
+   "internet": true,
+   "readings": {
+    "S1": 0.996,
+    "S2": 0.992,
+    "S3": 0.805,
+    "S4": 0.774,
+    "S5": 0.678,
+    "S6": 0.549,
+    "S7": 0.49,
+    "S8": 0.52
+   },
+   "buildings_on_sewers_over_capacity": 6
+  },
+  {
+   "t": "2024-07-16T09:00",
+   "rain_mm": 0.0,
+   "internet": true,
+   "readings": {
+    "S1": 0.986,
+    "S2": 0.994,
+    "S3": 0.8,
+    "S4": 0.822,
+    "S5": 0.68,
+    "S6": 0.497,
+    "S7": 0.512,
+    "S8": 0.55
+   },
+   "buildings_on_sewers_over_capacity": 6
+  },
+  {
+   "t": "2024-07-16T09:05",
+   "rain_mm": 0.08,
+   "internet": true,
+   "readings": {
+    "S1": 0.995,
+    "S2": 0.999,
+    "S3": 0.852,
+    "S4": 0.787,
+    "S5": 0.701,
+    "S6": 0.545,
+    "S7": 0.531,
+    "S8": 0.547
+   },
+   "buildings_on_sewers_over_capacity": 7
+  },
+  {
+   "t": "2024-07-16T09:10",
+   "rain_mm": 1.03,
+   "internet": true,
+   "readings": {
+    "S1": 1.0,
+    "S2": 1.0,
+    "S3": 1.0,
+    "S4": 0.834,
+    "S5": 0.704,
+    "S6": 0.618,
+    "S7": 0.561,
+    "S8": 0.591
+   },
+   "buildings_on_sewers_over_capacity": 7
+  },
+  {
+   "t": "2024-07-16T09:15",
+   "rain_mm": 3.65,
+   "internet": true,
+   "readings": {
+    "S1": 1.0,
+    "S2": 1.0,
+    "S3": 0.99,
+    "S4": 1.0,
+    "S5": 0.985,
+    "S6": 0.666,
+    "S7": 0.583,
+    "S8": 0.63
+   },
+   "buildings_on_sewers_over_capacity": 13
+  },
+  {
+   "t": "2024-07-16T09:20",
+   "rain_mm": 2.65,
+   "internet": true,
+   "readings": {
+    "S1": 1.0,
+    "S2": 1.0,
+    "S3": 1.0,
+    "S4": 1.0,
+    "S5": 1.0,
+    "S6": 0.698,
+    "S7": 0.672,
+    "S8": 0.711
+   },
+   "buildings_on_sewers_over_capacity": 20
+  },
+  {
+   "t": "2024-07-16T09:25",
+   "rain_mm": 1.6,
+   "internet": true,
+   "readings": {
+    "S1": 1.0,
+    "S2": 0.997,
+    "S3": 1.0,
+    "S4": 0.984,
+    "S5": 0.782,
+    "S6": 0.593,
+    "S7": 0.546,
+    "S8": 0.576
+   },
+   "buildings_on_sewers_over_capacity": 7
+  },
+  {
+   "t": "2024-07-16T09:30",
+   "rain_mm": 0.29,
+   "internet": true,
+   "readings": {
+    "S1": 0.978,
+    "S2": 1.0,
+    "S3": 0.932,
+    "S4": 0.79,
+    "S5": 0.645,
+    "S6": 0.552,
+    "S7": 0.487,
+    "S8": 0.526
+   },
+   "buildings_on_sewers_over_capacity": 7
+  },
+  {
+   "t": "2024-07-16T09:35",
+   "rain_mm": 0.02,
+   "internet": true,
+   "readings": {
+    "S1": 1.0,
+    "S2": 0.991,
+    "S3": 0.809,
+    "S4": 0.684,
+    "S5": 0.635,
+    "S6": 0.535,
+    "S7": 0.464,
+    "S8": null
+   },
+   "buildings_on_sewers_over_capacity": 4
+  },
+  {
+   "t": "2024-07-16T09:40",
+   "rain_mm": 0.27,
+   "internet": true,
+   "readings": {
+    "S1": 1.0,
+    "S2": 0.972,
+    "S3": 0.794,
+    "S4": 0.727,
+    "S5": 0.636,
+    "S6": 0.526,
+    "S7": 0.484,
+    "S8": 0.531
+   },
+   "buildings_on_sewers_over_capacity": 5
+  },
+  {
+   "t": "2024-07-16T09:45",
+   "rain_mm": 1.27,
+   "internet": true,
+   "readings": {
+    "S1": 1.0,
+    "S2": 1.0,
+    "S3": 1.0,
+    "S4": 0.744,
+    "S5": 0.693,
+    "S6": 0.544,
+    "S7": null,
+    "S8": 0.572
+   },
+   "buildings_on_sewers_over_capacity": 5
+  },
+  {
+   "t": "2024-07-16T09:50",
+   "rain_mm": 0.49,
+   "internet": true,
+   "readings": {
+    "S1": 1.0,
+    "S2": 0.98,
+    "S3": 0.996,
+    "S4": 0.767,
+    "S5": 0.742,
+    "S6": 0.584,
+    "S7": 0.561,
+    "S8": 0.591
+   },
+   "buildings_on_sewers_over_capacity": 7
+  },
+  {
+   "t": "2024-07-16T09:55",
+   "rain_mm": 0.33,
+   "internet": true,
+   "readings": {
+    "S1": 0.967,
+    "S2": 1.0,
+    "S3": 0.995,
+    "S4": 0.85,
+    "S5": 0.787,
+    "S6": 0.586,
+    "S7": 0.546,
+    "S8": 0.59
+   },
+   "buildings_on_sewers_over_capacity": 7
+  },
+  {
+   "t": "2024-07-16T10:00",
+   "rain_mm": 0.32,
+   "internet": true,
+   "readings": {
+    "S1": 1.0,
+    "S2": 0.98,
+    "S3": 0.949,
+    "S4": 0.959,
+    "S5": 0.817,
+    "S6": 0.629,
+    "S7": 0.582,
+    "S8": 0.604
+   },
+   "buildings_on_sewers_over_capacity": 7
+  },
+  {
+   "t": "2024-07-16T10:05",
+   "rain_mm": 2.18,
+   "internet": true,
+   "readings": {
+    "S1": 1.0,
+    "S2": 0.948,
+    "S3": 1.0,
+    "S4": 1.0,
+    "S5": 0.986,
+    "S6": 0.632,
+    "S7": 0.636,
+    "S8": 0.652
+   },
+   "buildings_on_sewers_over_capacity": 7
+  },
+  {
+   "t": "2024-07-16T10:10",
+   "rain_mm": 5.71,
+   "internet": true,
+   "readings": {
+    "S1": 0.986,
+    "S2": 1.0,
+    "S3": 1.0,
+    "S4": 1.0,
+    "S5": 1.0,
+    "S6": 0.78,
+    "S7": 0.753,
+    "S8": 0.778
+   },
+   "buildings_on_sewers_over_capacity": 20
+  },
+  {
+   "t": "2024-07-16T10:15",
+   "rain_mm": 5.11,
+   "internet": true,
+   "readings": {
+    "S1": 1.0,
+    "S2": 0.989,
+    "S3": 1.0,
+    "S4": 0.993,
+    "S5": 1.0,
+    "S6": 0.874,
+    "S7": 0.813,
+    "S8": 0.877
+   },
+   "buildings_on_sewers_over_capacity": 112
+  },
+  {
+   "t": "2024-07-16T10:20",
+   "rain_mm": 4.12,
+   "internet": true,
+   "readings": {
+    "S1": 0.977,
+    "S2": 1.0,
+    "S3": 0.997,
+    "S4": 0.996,
+    "S5": 1.0,
+    "S6": 0.992,
+    "S7": 0.87,
+    "S8": 0.875
+   },
+   "buildings_on_sewers_over_capacity": 119
+  },
+  {
+   "t": "2024-07-16T10:25",
+   "rain_mm": 4.13,
+   "internet": true,
+   "readings": {
+    "S1": 0.993,
+    "S2": 1.0,
+    "S3": 1.0,
+    "S4": 1.0,
+    "S5": 1.0,
+    "S6": 1.0,
+    "S7": 1.0,
+    "S8": 0.967
+   },
+   "buildings_on_sewers_over_capacity": 148
+  },
+  {
+   "t": "2024-07-16T10:30",
+   "rain_mm": 2.97,
+   "internet": false,
+   "readings": {
+    "S1": 0.982,
+    "S2": 1.0,
+    "S3": 0.996,
+    "S4": 0.959,
+    "S5": 0.986,
+    "S6": 0.987,
+    "S7": 0.986,
+    "S8": 0.996
+   },
+   "buildings_on_sewers_over_capacity": 211
+  },
+  {
+   "t": "2024-07-16T10:35",
+   "rain_mm": 3.62,
+   "internet": false,
+   "readings": {
+    "S1": 1.0,
+    "S2": 1.0,
+    "S3": 1.0,
+    "S4": 0.985,
+    "S5": 0.985,
+    "S6": 0.971,
+    "S7": 1.0,
+    "S8": 0.937
+   },
+   "buildings_on_sewers_over_capacity": 317
+  },
+  {
+   "t": "2024-07-16T10:40",
+   "rain_mm": 2.76,
+   "internet": false,
+   "readings": {
+    "S1": 0.985,
+    "S2": 0.952,
+    "S3": 1.0,
+    "S4": 0.994,
+    "S5": 0.974,
+    "S6": 0.993,
+    "S7": 1.0,
+    "S8": 0.979
+   },
+   "buildings_on_sewers_over_capacity": 395
+  },
+  {
+   "t": "2024-07-16T10:45",
+   "rain_mm": 2.44,
+   "internet": false,
+   "readings": {
+    "S1": 1.0,
+    "S2": null,
+    "S3": 0.99,
+    "S4": 1.0,
+    "S5": 0.986,
+    "S6": 0.987,
+    "S7": 0.981,
+    "S8": 1.0
+   },
+   "buildings_on_sewers_over_capacity": 470
+  },
+  {
+   "t": "2024-07-16T10:50",
+   "rain_mm": 1.99,
+   "internet": false,
+   "readings": {
+    "S1": 0.975,
+    "S2": 0.986,
+    "S3": 1.0,
+    "S4": 1.0,
+    "S5": 0.981,
+    "S6": 0.97,
+    "S7": 0.991,
+    "S8": 1.0
+   },
+   "buildings_on_sewers_over_capacity": 554
+  },
+  {
+   "t": "2024-07-16T10:55",
+   "rain_mm": 1.9,
+   "internet": false,
+   "readings": {
+    "S1": 1.0,
+    "S2": 1.0,
+    "S3": 0.996,
+    "S4": 0.996,
+    "S5": 1.0,
+    "S6": 0.957,
+    "S7": 1.0,
+    "S8": 0.943
+   },
+   "buildings_on_sewers_over_capacity": 629
+  },
+  {
+   "t": "2024-07-16T11:00",
+   "rain_mm": 2.35,
+   "internet": false,
+   "readings": {
+    "S1": 0.993,
+    "S2": 0.99,
+    "S3": 1.0,
+    "S4": 0.995,
+    "S5": 0.988,
+    "S6": 0.967,
+    "S7": 1.0,
+    "S8": 0.979
+   },
+   "buildings_on_sewers_over_capacity": 715
+  },
+  {
+   "t": "2024-07-16T11:05",
+   "rain_mm": 1.87,
+   "internet": false,
+   "readings": {
+    "S1": 1.0,
+    "S2": 0.991,
+    "S3": 0.996,
+    "S4": 0.998,
+    "S5": 0.965,
+    "S6": 0.989,
+    "S7": 1.0,
+    "S8": 0.975
+   },
+   "buildings_on_sewers_over_capacity": 735
+  },
+  {
+   "t": "2024-07-16T11:10",
+   "rain_mm": 1.43,
+   "internet": false,
+   "readings": {
+    "S1": 0.978,
+    "S2": 0.99,
+    "S3": 0.987,
+    "S4": 0.992,
+    "S5": 0.992,
+    "S6": 0.98,
+    "S7": 1.0,
+    "S8": 1.0
+   },
+   "buildings_on_sewers_over_capacity": 517
+  },
+  {
+   "t": "2024-07-16T11:15",
+   "rain_mm": 0.81,
+   "internet": false,
+   "readings": {
+    "S1": 1.0,
+    "S2": 1.0,
+    "S3": 0.995,
+    "S4": 0.981,
+    "S5": 0.996,
+    "S6": 1.0,
+    "S7": 1.0,
+    "S8": 0.999
+   },
+   "buildings_on_sewers_over_capacity": 376
+  },
+  {
+   "t": "2024-07-16T11:20",
+   "rain_mm": 0.91,
+   "internet": false,
+   "readings": {
+    "S1": 1.0,
+    "S2": 0.952,
+    "S3": null,
+    "S4": 1.0,
+    "S5": 1.0,
+    "S6": 1.0,
+    "S7": 0.981,
+    "S8": 0.981
+   },
+   "buildings_on_sewers_over_capacity": 255
+  },
+  {
+   "t": "2024-07-16T11:25",
+   "rain_mm": 0.63,
+   "internet": false,
+   "readings": {
+    "S1": 1.0,
+    "S2": 1.0,
+    "S3": 1.0,
+    "S4": 1.0,
+    "S5": 0.982,
+    "S6": 1.0,
+    "S7": 1.0,
+    "S8": 0.88
+   },
+   "buildings_on_sewers_over_capacity": 194
+  },
+  {
+   "t": "2024-07-16T11:30",
+   "rain_mm": 0.5,
+   "internet": false,
+   "readings": {
+    "S1": 0.988,
+    "S2": null,
+    "S3": 1.0,
+    "S4": 1.0,
+    "S5": 1.0,
+    "S6": 1.0,
+    "S7": 0.89,
+    "S8": 0.788
+   },
+   "buildings_on_sewers_over_capacity": 110
+  },
+  {
+   "t": "2024-07-16T11:35",
+   "rain_mm": 0.39,
+   "internet": false,
+   "readings": {
+    "S1": 1.0,
+    "S2": 0.987,
+    "S3": 1.0,
+    "S4": 1.0,
+    "S5": 0.995,
+    "S6": 0.749,
+    "S7": 0.743,
+    "S8": 0.667
+   },
+   "buildings_on_sewers_over_capacity": 22
+  },
+  {
+   "t": "2024-07-16T11:40",
+   "rain_mm": 0.4,
+   "internet": false,
+   "readings": {
+    "S1": 1.0,
+    "S2": 1.0,
+    "S3": 0.999,
+    "S4": 1.0,
+    "S5": 0.89,
+    "S6": 0.667,
+    "S7": 0.665,
+    "S8": 0.565
+   },
+   "buildings_on_sewers_over_capacity": 14
+  },
+  {
+   "t": "2024-07-16T11:45",
+   "rain_mm": 0.21,
+   "internet": false,
+   "readings": {
+    "S1": 0.98,
+    "S2": 1.0,
+    "S3": 0.976,
+    "S4": 0.983,
+    "S5": 0.716,
+    "S6": 0.627,
+    "S7": 0.581,
+    "S8": null
+   },
+   "buildings_on_sewers_over_capacity": 10
+  },
+  {
+   "t": "2024-07-16T11:50",
+   "rain_mm": 0.18,
+   "internet": false,
+   "readings": {
+    "S1": 1.0,
+    "S2": 1.0,
+    "S3": 0.835,
+    "S4": 0.885,
+    "S5": 0.668,
+    "S6": 0.547,
+    "S7": 0.501,
+    "S8": 0.45
+   },
+   "buildings_on_sewers_over_capacity": 7
+  },
+  {
+   "t": "2024-07-16T11:55",
+   "rain_mm": 0.13,
+   "internet": false,
+   "readings": {
+    "S1": 1.0,
+    "S2": 0.979,
+    "S3": 0.734,
+    "S4": 0.676,
+    "S5": 0.58,
+    "S6": 0.496,
+    "S7": 0.46,
+    "S8": 0.434
+   },
+   "buildings_on_sewers_over_capacity": 4
+  },
+  {
+   "t": "2024-07-16T12:00",
+   "rain_mm": 0.12,
+   "internet": true,
+   "readings": {
+    "S1": 0.994,
+    "S2": 0.782,
+    "S3": 0.592,
+    "S4": 0.605,
+    "S5": 0.458,
+    "S6": 0.417,
+    "S7": 0.412,
+    "S8": 0.372
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T12:05",
+   "rain_mm": 0.11,
+   "internet": true,
+   "readings": {
+    "S1": 0.901,
+    "S2": 0.634,
+    "S3": 0.503,
+    "S4": 0.497,
+    "S5": 0.394,
+    "S6": 0.343,
+    "S7": 0.329,
+    "S8": 0.312
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T12:10",
+   "rain_mm": 0.17,
+   "internet": true,
+   "readings": {
+    "S1": 0.655,
+    "S2": 0.567,
+    "S3": 0.436,
+    "S4": 0.4,
+    "S5": 0.314,
+    "S6": 0.299,
+    "S7": 0.329,
+    "S8": 0.269
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T12:15",
+   "rain_mm": 0.11,
+   "internet": true,
+   "readings": {
+    "S1": 0.57,
+    "S2": 0.455,
+    "S3": 0.4,
+    "S4": 0.394,
+    "S5": 0.331,
+    "S6": 0.275,
+    "S7": 0.246,
+    "S8": 0.268
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T12:20",
+   "rain_mm": 0.1,
+   "internet": true,
+   "readings": {
+    "S1": 0.451,
+    "S2": 0.43,
+    "S3": 0.306,
+    "S4": 0.315,
+    "S5": 0.251,
+    "S6": 0.245,
+    "S7": 0.236,
+    "S8": 0.178
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T12:25",
+   "rain_mm": 0.03,
+   "internet": true,
+   "readings": {
+    "S1": 0.424,
+    "S2": 0.372,
+    "S3": 0.313,
+    "S4": 0.226,
+    "S5": 0.223,
+    "S6": 0.258,
+    "S7": 0.212,
+    "S8": 0.216
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T12:30",
+   "rain_mm": 0.01,
+   "internet": true,
+   "readings": {
+    "S1": 0.303,
+    "S2": 0.284,
+    "S3": 0.27,
+    "S4": null,
+    "S5": 0.198,
+    "S6": 0.202,
+    "S7": 0.191,
+    "S8": 0.192
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T12:35",
+   "rain_mm": 0.01,
+   "internet": true,
+   "readings": {
+    "S1": null,
+    "S2": 0.252,
+    "S3": 0.242,
+    "S4": 0.17,
+    "S5": 0.205,
+    "S6": 0.179,
+    "S7": 0.166,
+    "S8": 0.142
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T12:40",
+   "rain_mm": 0.01,
+   "internet": true,
+   "readings": {
+    "S1": 0.274,
+    "S2": 0.241,
+    "S3": 0.201,
+    "S4": 0.172,
+    "S5": 0.162,
+    "S6": 0.149,
+    "S7": 0.181,
+    "S8": 0.154
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T12:45",
+   "rain_mm": 0.0,
+   "internet": true,
+   "readings": {
+    "S1": 0.219,
+    "S2": 0.171,
+    "S3": 0.17,
+    "S4": 0.163,
+    "S5": 0.157,
+    "S6": 0.166,
+    "S7": 0.135,
+    "S8": 0.135
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T12:50",
+   "rain_mm": 0.01,
+   "internet": true,
+   "readings": {
+    "S1": 0.214,
+    "S2": 0.196,
+    "S3": 0.155,
+    "S4": 0.088,
+    "S5": 0.146,
+    "S6": 0.134,
+    "S7": 0.102,
+    "S8": 0.109
+   },
+   "buildings_on_sewers_over_capacity": 0
+  },
+  {
+   "t": "2024-07-16T12:55",
+   "rain_mm": 0.0,
+   "internet": true,
+   "readings": {
+    "S1": 0.198,
+    "S2": null,
+    "S3": 0.162,
+    "S4": 0.117,
+    "S5": 0.092,
+    "S6": 0.138,
+    "S7": 0.091,
+    "S8": 0.102
+   },
+   "buildings_on_sewers_over_capacity": 0
+  }
+ ],
+ "sensors": [
+  {
+   "id": "S1",
+   "pipe_id": "SL1467548",
+   "x": 311026.3,
+   "y": 4837842.9,
+   "lon": -79.42278,
+   "lat": 43.680516,
+   "diameter_mm": 450,
+   "storms_over_capacity": 12,
+   "of_storms": 13,
+   "buildings_downstream": 131,
+   "alert_level": 0.7,
+   "alert_at": "2024-07-16T08:30",
+   "first_reading_at_alert_level_at": "2024-07-16T08:25",
+   "alert_during_internet_outage": false,
+   "model_pipe_over_capacity_at": "2024-07-16T08:30",
+   "model_first_building_downstream_at_risk_at": "2024-07-16T09:20",
+   "model_buildings_downstream_at_risk_peak": 106,
+   "model_buildings_downstream_at_risk_peak_at": "2024-07-16T11:00",
+   "model_buildings_downstream_at_risk_at_alert": 0,
+   "model_buildings_of_area_at_risk_at_alert": 4,
+   "model_peak_load_ratio": 7.75,
+   "steps_from_alert_to_first_building_at_risk": 10,
+   "readings_lost": 1
+  },
+  {
+   "id": "S2",
+   "pipe_id": "SL1440984",
+   "x": 310328.7,
+   "y": 4836792.4,
+   "lon": -79.431442,
+   "lat": 43.671066,
+   "diameter_mm": 300,
+   "storms_over_capacity": 10,
+   "of_storms": 13,
+   "buildings_downstream": 112,
+   "alert_level": 0.7,
+   "alert_at": "2024-07-16T08:35",
+   "first_reading_at_alert_level_at": "2024-07-16T08:30",
+   "alert_during_internet_outage": false,
+   "model_pipe_over_capacity_at": "2024-07-16T08:30",
+   "model_first_building_downstream_at_risk_at": "2024-07-16T08:30",
+   "model_buildings_downstream_at_risk_peak": 108,
+   "model_buildings_downstream_at_risk_peak_at": "2024-07-16T10:55",
+   "model_buildings_downstream_at_risk_at_alert": 4,
+   "model_buildings_of_area_at_risk_at_alert": 4,
+   "model_peak_load_ratio": 4.97,
+   "steps_from_alert_to_first_building_at_risk": -1,
+   "readings_lost": 3
+  },
+  {
+   "id": "S3",
+   "pipe_id": "SL1442144",
+   "x": 310142.1,
+   "y": 4836739.7,
+   "lon": -79.433758,
+   "lat": 43.670593,
+   "diameter_mm": 375,
+   "storms_over_capacity": 10,
+   "of_storms": 13,
+   "buildings_downstream": 106,
+   "alert_level": 0.7,
+   "alert_at": "2024-07-16T08:45",
+   "first_reading_at_alert_level_at": "2024-07-16T08:40",
+   "alert_during_internet_outage": false,
+   "model_pipe_over_capacity_at": "2024-07-16T09:05",
+   "model_first_building_downstream_at_risk_at": "2024-07-16T09:05",
+   "model_buildings_downstream_at_risk_peak": 105,
+   "model_buildings_downstream_at_risk_peak_at": "2024-07-16T10:55",
+   "model_buildings_downstream_at_risk_at_alert": 0,
+   "model_buildings_of_area_at_risk_at_alert": 4,
+   "model_peak_load_ratio": 3.37,
+   "steps_from_alert_to_first_building_at_risk": 4,
+   "readings_lost": 2
+  },
+  {
+   "id": "S4",
+   "pipe_id": "SL1467807",
+   "x": 311072.8,
+   "y": 4837679.4,
+   "lon": -79.422205,
+   "lat": 43.679044,
+   "diameter_mm": 600,
+   "storms_over_capacity": 9,
+   "of_storms": 13,
+   "buildings_downstream": 131,
+   "alert_level": 0.7,
+   "alert_at": "2024-07-16T08:40",
+   "first_reading_at_alert_level_at": "2024-07-16T08:35",
+   "alert_during_internet_outage": false,
+   "model_pipe_over_capacity_at": "2024-07-16T09:10",
+   "model_first_building_downstream_at_risk_at": "2024-07-16T09:20",
+   "model_buildings_downstream_at_risk_peak": 106,
+   "model_buildings_downstream_at_risk_peak_at": "2024-07-16T11:00",
+   "model_buildings_downstream_at_risk_at_alert": 0,
+   "model_buildings_of_area_at_risk_at_alert": 4,
+   "model_peak_load_ratio": 3.57,
+   "steps_from_alert_to_first_building_at_risk": 8,
+   "readings_lost": 3
+  },
+  {
+   "id": "S5",
+   "pipe_id": "SL50782",
+   "x": 309516.7,
+   "y": 4838123.5,
+   "lon": -79.4415,
+   "lat": 43.683053,
+   "diameter_mm": 450,
+   "storms_over_capacity": 8,
+   "of_storms": 13,
+   "buildings_downstream": 229,
+   "alert_level": 0.7,
+   "alert_at": "2024-07-16T09:10",
+   "first_reading_at_alert_level_at": "2024-07-16T09:05",
+   "alert_during_internet_outage": false,
+   "model_pipe_over_capacity_at": "2024-07-16T09:15",
+   "model_first_building_downstream_at_risk_at": "2024-07-16T09:20",
+   "model_buildings_downstream_at_risk_peak": 106,
+   "model_buildings_downstream_at_risk_peak_at": "2024-07-16T10:55",
+   "model_buildings_downstream_at_risk_at_alert": 0,
+   "model_buildings_of_area_at_risk_at_alert": 7,
+   "model_peak_load_ratio": 2.67,
+   "steps_from_alert_to_first_building_at_risk": 2,
+   "readings_lost": 0
+  },
+  {
+   "id": "S6",
+   "pipe_id": "SL53071",
+   "x": 309797.4,
+   "y": 4837824.7,
+   "lon": -79.438022,
+   "lat": 43.680362,
+   "diameter_mm": 300,
+   "storms_over_capacity": 8,
+   "of_storms": 13,
+   "buildings_downstream": 193,
+   "alert_level": 0.7,
+   "alert_at": "2024-07-16T10:15",
+   "first_reading_at_alert_level_at": "2024-07-16T10:10",
+   "alert_during_internet_outage": false,
+   "model_pipe_over_capacity_at": "2024-07-16T10:15",
+   "model_first_building_downstream_at_risk_at": "2024-07-16T09:20",
+   "model_buildings_downstream_at_risk_peak": 115,
+   "model_buildings_downstream_at_risk_peak_at": "2024-07-16T10:55",
+   "model_buildings_downstream_at_risk_at_alert": 61,
+   "model_buildings_of_area_at_risk_at_alert": 112,
+   "model_peak_load_ratio": 1.92,
+   "steps_from_alert_to_first_building_at_risk": -11,
+   "readings_lost": 0
+  },
+  {
+   "id": "S7",
+   "pipe_id": "SL50697",
+   "x": 310114.4,
+   "y": 4837904.4,
+   "lon": -79.43409,
+   "lat": 43.681077,
+   "diameter_mm": 600,
+   "storms_over_capacity": 8,
+   "of_storms": 13,
+   "buildings_downstream": 173,
+   "alert_level": 0.7,
+   "alert_at": "2024-07-16T10:15",
+   "first_reading_at_alert_level_at": "2024-07-16T10:10",
+   "alert_during_internet_outage": false,
+   "model_pipe_over_capacity_at": "2024-07-16T10:15",
+   "model_first_building_downstream_at_risk_at": "2024-07-16T09:20",
+   "model_buildings_downstream_at_risk_peak": 89,
+   "model_buildings_downstream_at_risk_peak_at": "2024-07-16T10:55",
+   "model_buildings_downstream_at_risk_at_alert": 34,
+   "model_buildings_of_area_at_risk_at_alert": 112,
+   "model_peak_load_ratio": 1.84,
+   "steps_from_alert_to_first_building_at_risk": -11,
+   "readings_lost": 1
+  },
+  {
+   "id": "S8",
+   "pipe_id": "SL50872",
+   "x": 309321.3,
+   "y": 4838131.1,
+   "lon": -79.443924,
+   "lat": 43.683122,
+   "diameter_mm": 375,
+   "storms_over_capacity": 7,
+   "of_storms": 13,
+   "buildings_downstream": 265,
+   "alert_level": 0.7,
+   "alert_at": "2024-07-16T10:15",
+   "first_reading_at_alert_level_at": "2024-07-16T09:20",
+   "alert_during_internet_outage": false,
+   "model_pipe_over_capacity_at": "2024-07-16T10:15",
+   "model_first_building_downstream_at_risk_at": "2024-07-16T09:20",
+   "model_buildings_downstream_at_risk_peak": 142,
+   "model_buildings_downstream_at_risk_peak_at": "2024-07-16T10:55",
+   "model_buildings_downstream_at_risk_at_alert": 59,
+   "model_buildings_of_area_at_risk_at_alert": 112,
+   "model_peak_load_ratio": 1.72,
+   "steps_from_alert_to_first_building_at_risk": -11,
+   "readings_lost": 2
+  }
+ ]
+}

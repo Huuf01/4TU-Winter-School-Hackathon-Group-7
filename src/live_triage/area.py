@@ -33,9 +33,11 @@ class StudyArea:
         outline = data_dir / name / "drainage_area.gpkg"
         if outline.exists():
             poly = gpd.read_file(outline).union_all()
+            self.outline = poly
             self.inside = shapely.contains_xy(poly, b.geometry.representative_point().x.to_numpy(), b.geometry.representative_point().y.to_numpy())
         else:
             self.inside = np.ones(self.n_bldg, bool)
+            self.outline = None
         # ring of cells around every building, as one flat index (the engine's depth at a building is the deepest ring cell)
         rings = self.a.ring_index
         self.ring_flat = np.concatenate([np.asarray(r, dtype=np.int64) for r in rings]) if len(rings) else np.zeros(0, np.int64)

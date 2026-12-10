@@ -132,3 +132,68 @@ def test_routes(replayer):
     r = c.post("/replay", json={"area": AREA, "scenario": "passive", "window": WINDOW, "ids": False})
     assert r.status_code == 200 and len(r.json()["steps"]) == 6
     assert c.post("/replay", json={"area": AREA, "scenario": "magic"}).status_code == 400
+
+
+def test_level_from_load():
+    import numpy as np
+
+    from live_triage import sensors as SN
+    lv = SN.level_from_load([0.0, 0.5, 1.0, 3.0, np.nan])
+    assert lv[0] == 0.0 and abs(lv[1] - 0.5) < 0.005  # half the full-pipe flow runs at half the diameter (Manning, circular pipe)
+    assert 0.8 < lv[2] < 0.84 and lv[3] == 1.0 and np.isnan(lv[4])
+    assert (np.diff(SN.level_from_load(np.linspace(0, 1.2, 50))) >= 0).all()
+
+
+def test_synthetic_sensors(replayer):
+    from live_triage import sensors as SN
+    study, st = replayer.study(AREA), replayer.storm("2024-07-16")
+    sites = SN.site(study, leave_out="2024-07-16", n=3)
+    assert len(sites) == 3 and all(s["buildings_downstream"] >= SN.MIN_BUILDINGS and s["of_storms"] == 13 for s in sites)
+    assert sites[0]["storms_over_capacity"] >= sites[-1]["storms_over_capacity"]
+    r = SN.readings(study, replayer.table(st["table"]), *WINDOW, sites)
+    assert len(r["steps"]) == 6 and set(r["steps"][0]["readings"]) == {"S1", "S2", "S3"}
+    vals = [v for x in r["steps"] for v in x["readings"].values() if v is not None]
+    assert vals and all(0.0 <= v <= 1.0 for v in vals)
+    assert r == SN.readings(study, replayer.table(st["table"]), *WINDOW, sites)  # fixed seed: the same file every time
+
+
+def test_stored_sensor_file_says_synthetic(replayer):
+    d = replayer.sensors(AREA, "2024-07-16")
+    if d is None:
+        pytest.skip("no stored sensor file")
+    assert d["note"].startswith("SYNTHETIC") and d["assumptions"]["all_are_proposals_without_a_source"] is True
+    assert len(d["steps"]) == 60 and len(d["sensors"]) == 8
+
+
+def test_travel_time_delays_the_water(replayer):
+    import numpy as np
+
+    from live_triage import travel as TV
+    study, st = replayer.study(AREA), replayer.storm("2024-07-16")
+    net = study.net
+    tt = TV.pipe_travel_s(net)
+    assert np.isfinite(tt).all() and (tt >= 0).all() and 20 < np.median(tt) < 60  # a pipe of 60 m at about 1.75 m/s
+    assert (TV.to_outfall_s(net) >= tt - 1e-9).all()
+    a0 = TV.series(study, replayer.table(st["table"]), *WINDOW, lagged=False)["acc"]
+    s1 = TV.series(study, replayer.table(st["table"]), *WINDOW, lagged=True)
+    head = np.flatnonzero(net.accumulate(np.ones(net.n)) == 1)  # pipes with nothing upstream: no delay, the same flow
+    assert np.allclose(s1["acc"][:, head], a0[:, head])
+    assert s1["acc"][0].sum() <= a0[0].sum() + 1e-9  # at the first step, water from upstream has not arrived yet
+    assert not np.allclose(s1["acc"], a0)
+
+
+def test_rain_trigger():
+    from live_triage import sensors as SN
+    steps = [{"t": f"T{k}", "rain_mm": r, "at_risk_now": n} for k, (r, n) in enumerate([(0, 0), (4, 0), (4, 0), (4, 2), (0, 10), (0, 20), (0, 20)])]
+    r = SN.rain_trigger(steps, mm=10, minutes=15)
+    assert r["trigger_at"] == "T3" and r["first_building_at_risk"]["minutes_after_trigger"] == 0
+    assert r["half_of_peak"]["minutes_after_trigger"] == 5 and r["peak"]["minutes_after_trigger"] == 10
+    assert SN.rain_trigger(steps, mm=99)["trigger_at"] is None
+
+
+def test_sensors_for_lead_time(replayer):
+    from live_triage import sensors as SN
+    sites = SN.site_lead(replayer.study(AREA), leave_out="2024-07-16", n=3)
+    assert len(sites) == 3
+    for s in sites:
+        assert s["guards"]["travel_min"] > 0 and 0 < s["alert_level"] <= 1 and 0 < s["guards"]["share_of_its_sealed_catchment_passing_the_sensor"] <= 1
