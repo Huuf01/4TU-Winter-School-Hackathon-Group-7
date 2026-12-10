@@ -1359,9 +1359,6 @@ select.dark-select {
 .panel-collapsed .replay-timeline {
   left: 74px;
 }
-.replay-on .map-legend {
-  bottom: 98px;
-}
 .replay-play {
   width: 34px;
   height: 34px;
@@ -1422,4 +1419,70 @@ select.dark-select {
 .replay-outage {
   margin-left: 8px;
   color: #cbd5e1;
+}
+
+/* Stage 2: sewer sensor as a gauge standing on the map */
+.sensor-gauge {
+  width: 18px;
+  height: 58px;
+  cursor: pointer;
+  z-index: 3;
+}
+.sensor-tube {
+  position: absolute;
+  left: 3px;
+  bottom: 0;
+  width: 12px;
+  height: 48px;
+  border-radius: 6px;
+  border: 1.5px solid #f1f5f9;
+  background: rgba(15, 23, 42, 0.88);
+  overflow: hidden;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.7);
+}
+.sensor-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: linear-gradient(to top, #1d4ed8, #38bdf8);
+  transition: height 0.5s ease;
+}
+.sensor-gauge.lost .sensor-tube {
+  border-style: dashed;
+  border-color: #64748b;
+}
+.sensor-rings {
+  position: absolute;
+  left: 9px;
+  top: 8px;
+  width: 0;
+  height: 0;
+}
+.sensor-rings i {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #e0f2fe;
+  opacity: 0;
+}
+.sensor-gauge.alert .sensor-rings i {
+  animation: sensor-ring 1.8s ease-out infinite;
+}
+.sensor-gauge.alert .sensor-rings i + i {
+  animation-delay: 0.9s;
+}
+@keyframes sensor-ring {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(5.5);
+    opacity: 0;
+  }
 }

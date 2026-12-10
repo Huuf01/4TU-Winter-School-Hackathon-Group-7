@@ -776,14 +776,8 @@ export function MapView({
         onPlaceHotspotRef.current(xy);
         return;
       }
-      if (map.getLayer('replay-sensors-dot')) {
-        const sensorHits = map.queryRenderedFeatures(e.point, { layers: ['replay-sensors-dot'] });
-        const sensorId = sensorHits[0]?.properties?.id as string | undefined;
-        if (sensorId) {
-          onSelectSensorRef.current?.(sensorId);
-          return;
-        }
-      }
+      // a click on a sensor gauge (a marker above the map) is handled by the gauge itself
+      if ((e.originalEvent.target as HTMLElement | null)?.closest?.('.sensor-gauge')) return;
       if (showSewerOverlayRef.current) {
         const sewerHits = map.queryRenderedFeatures(e.point, { layers: ['sewers-hit'] });
         if (sewerHits.length > 0) {
@@ -996,57 +990,123 @@ export function MapView({
     ]);
   }, [activeAreaId, drainsTo, mapEpoch]);
 
-  // Stage 2: synthetic sewer sensors as dots (fill level at the step), with a ring once they alert
+  // Stage 2: synthetic sewer sensors as small gauges standing on the map: the tube fills with the
+  // water level at the step, radio rings spread once the sensor alerts
   const sensorDots = replay?.sensors;
+  const sensorMarkersRef = useRef<Map<string, { marker: maplibregl.Marker; el: HTMLDivElement }>>(new Map());
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !loadedRef.current) return;
+    if (!map) return;
+    const markers = sensorMarkersRef.current;
+    const dots = sensorDots ?? [];
+    const keep = new Set(dots.map((d) => d.id));
+    for (const [id, m] of markers) {
+      if (!keep.has(id)) {
+        m.marker.remove();
+        markers.delete(id);
+      }
+    }
+    for (const d of dots) {
+      let m = markers.get(d.id);
+      if (!m) {
+        const el = document.createElement('div');
+        el.className = 'sensor-gauge';
+        el.dataset.testid = `sensor-gauge-${d.id}`;
+        el.innerHTML =
+          '<span class="sensor-rings"><i></i><i></i></span><span class="sensor-tube"><span class="sensor-fill"></span></span>';
+        const id = d.id;
+        el.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          onSelectSensorRef.current?.(id);
+        });
+        const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(d.lonLat).addTo(map);
+        m = { marker, el };
+        markers.set(d.id, m);
+      }
+      m.el.classList.toggle('alert', d.alert);
+      m.el.classList.toggle('lost', d.level == null);
+      const fill = m.el.querySelector('.sensor-fill') as HTMLElement | null;
+      if (fill) fill.style.height = `${Math.round(Math.max(0, Math.min(1, d.level ?? 0)) * 100)}%`;
+    }
+  }, [sensorDots, mapEpoch]);
+
+  // Stage 2: in the replay the map shows only what is wrong. Overloaded pipes in water colour (all other
+  // pipes hidden), a red glow around the buildings at risk now, no roof outlines, no area outline.
+  const replayOn = replay != null;
+  const atRiskNow = replay?.atRiskNow;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current || !map.getLayer('sewers-combined-lines')) return;
+    const vis = (on: boolean) => (on ? 'visible' : 'none');
+    if (replayOn) {
+      const overloaded: maplibregl.FilterSpecification = ['==', ['get', 'pipe_status'], 'surcharged'];
+      map.setFilter('sewers-combined-lines', overloaded);
+      map.setFilter('sewers-hit', overloaded);
+      // water colour, so the pipes read apart from the red buildings
+      map.setPaintProperty('sewers-combined-lines', 'line-color', '#67e8f9');
+    } else {
+      map.setFilter('sewers-combined-lines', ['==', ['get', 'combined_sewer'], true]);
+      map.setFilter('sewers-hit', null);
+      map.setPaintProperty('sewers-combined-lines', 'line-color', PIPE_STATUS_COLOR_EXPR);
+      map.setPaintProperty('sewers-combined-lines', 'line-width', 3.4);
+    }
+    map.setLayoutProperty('sewers-separate-lines', 'visibility', vis(showSewerOverlay && !replayOn));
+    for (const lid of ['buildings-measured-outline', 'buildings-green-roof-outline', 'city-areas-study-line']) {
+      if (map.getLayer(lid)) map.setLayoutProperty(lid, 'visibility', vis(!replayOn));
+    }
+  }, [replayOn, showSewerOverlay, mapEpoch]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current || !map.getLayer('buildings-3d')) return;
     const data: GeoJSON.FeatureCollection = {
       type: 'FeatureCollection',
-      features: (sensorDots ?? []).map((s) => ({
-        type: 'Feature',
-        properties: { id: s.id, level: s.level ?? -1, alert: s.alert },
-        geometry: { type: 'Point', coordinates: s.lonLat },
-      })),
+      features: atRiskNow
+        ? (buildingsGeoJson.features.filter((f) => atRiskNow.has(f.properties.bldg_id)) as unknown as GeoJSON.Feature[])
+        : [],
     };
-    const src = map.getSource('replay-sensors') as maplibregl.GeoJSONSource | undefined;
+    const src = map.getSource('replay-now') as maplibregl.GeoJSONSource | undefined;
     if (src) {
       src.setData(data);
       return;
     }
     if (data.features.length === 0) return;
-    map.addSource('replay-sensors', { type: 'geojson', data });
-    map.addLayer({
-      id: 'replay-sensors-ring',
-      type: 'circle',
-      source: 'replay-sensors',
-      filter: ['==', ['get', 'alert'], true],
-      paint: {
-        'circle-radius': 15,
-        'circle-color': 'rgba(0,0,0,0)',
-        'circle-stroke-color': '#fde68a',
-        'circle-stroke-width': 2.5,
-        'circle-pitch-alignment': 'map',
+    map.addSource('replay-now', { type: 'geojson', data });
+    map.addLayer(
+      {
+        id: 'replay-now-glow',
+        type: 'line',
+        source: 'replay-now',
+        layout: { 'line-join': 'round' },
+        paint: { 'line-color': '#ef4444', 'line-width': 5, 'line-blur': 5, 'line-opacity': 0.6 },
       },
-    });
-    map.addLayer({
-      id: 'replay-sensors-dot',
-      type: 'circle',
-      source: 'replay-sensors',
-      paint: {
-        'circle-radius': 8,
-        'circle-color': [
-          'case',
-          ['<', ['get', 'level'], 0],
-          '#94a3b8',
-          ['interpolate', ['linear'], ['get', 'level'], 0, '#e0f2fe', 0.5, '#38bdf8', 1, '#1d4ed8'],
-        ],
-        'circle-stroke-color': '#0f172a',
-        'circle-stroke-width': 2,
-        'circle-pitch-alignment': 'map',
-      },
-    });
-  }, [sensorDots]);
+      'buildings-3d',
+    );
+  }, [atRiskNow, buildingsGeoJson, mapEpoch]);
+
+  // slow pulse of the glow and of the overloaded pipes (constant paint values: cheap to change)
+  useEffect(() => {
+    if (!replayOn) return;
+    let raf = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      if (now - last < 50) return;
+      last = now;
+      const map = mapRef.current;
+      if (!map || !loadedRef.current) return;
+      const p = 0.5 + 0.5 * Math.sin((now / 1700) * 2 * Math.PI);
+      if (map.getLayer('replay-now-glow')) {
+        map.setPaintProperty('replay-now-glow', 'line-width', 3 + 7 * p);
+        map.setPaintProperty('replay-now-glow', 'line-opacity', 0.25 + 0.6 * p);
+      }
+      if (map.getLayer('sewers-combined-lines')) {
+        map.setPaintProperty('sewers-combined-lines', 'line-width', 4 + 4 * p);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [replayOn]);
 
   // Update streets source data
   useEffect(() => {
@@ -1082,7 +1142,7 @@ export function MapView({
       'sewers-hit',
     ]) {
       if (map.getLayer(lid)) {
-        map.setLayoutProperty(lid, 'visibility', vis);
+        map.setLayoutProperty(lid, 'visibility', lid === 'sewers-separate-lines' && replay ? 'none' : vis);
       }
     }
   }, [showSewerOverlay]);
@@ -1616,36 +1676,15 @@ export function MapView({
         </div>
       )}
 
+      {!replay && (
       <div className="glass-panel map-legend" data-testid="map-legend">
         <div className="section-label" style={{ marginBottom: 2 }}>
-          <span>{replay ? 'Replay · buildings at risk' : '3D Building Triage'}</span>
+          <span>3D Building Triage</span>
           <span style={{ color: '#64748b', fontWeight: 500 }}>
             {manifest.area.toUpperCase()} · {buildingsGeoJson.features.length} bldgs
           </span>
         </div>
-        {replay && (
-          <div className="legend-row" data-testid="replay-legend">
-            <span className="legend-swatch">
-              <span className="swatch-dot" style={{ background: '#ef4444' }} /> At risk now
-            </span>
-            <span className="legend-swatch">
-              <span className="swatch-dot" style={{ background: '#fbbf24' }} /> Within the hour
-            </span>
-          </div>
-        )}
-        {replay && replay.sensors.length > 0 && (
-          <div className="legend-row" data-testid="replay-sensor-legend" title="Synthetic readings from our own model, not measurements">
-            <span className="legend-swatch">
-              <span className="swatch-dot" style={{ background: '#e0f2fe' }} />
-              <span className="swatch-dot" style={{ background: '#1d4ed8', marginLeft: -3 }} /> Sewer sensor,
-              empty → full (synthetic)
-            </span>
-            <span className="legend-swatch">
-              <span className="swatch-dot" style={{ background: 'transparent', border: '2px solid #fde68a' }} /> Alert
-            </span>
-          </div>
-        )}
-        <div className="legend-row" style={replay ? { display: 'none' } : undefined}>
+        <div className="legend-row">
           <span className="legend-swatch">
             <span className="swatch-dot" style={{ background: '#ef4444' }} /> Critical
           </span>
@@ -1660,7 +1699,7 @@ export function MapView({
           </span>
         </div>
 
-        <div style={replay ? { display: 'none' } : { marginTop: 2 }}>
+        <div style={{ marginTop: 2 }}>
           <div className="control-row" style={{ fontSize: 10, color: '#94a3b8', marginBottom: 3 }}>
             <span>
               {viewMode === 'delta'
@@ -1750,6 +1789,7 @@ export function MapView({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }
