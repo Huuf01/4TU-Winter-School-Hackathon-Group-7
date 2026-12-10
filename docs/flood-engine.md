@@ -110,7 +110,7 @@ No cell gets drier. The extra water sits along the two combined sewers that brin
 - **Depressions fill as one bathtub**: within a connected depression the water level is flat, even if at low volumes the water would sit in separate sub-pools.
 - **Inflow from outside comes only through the pipes** (GRO-11, when `upstream_inflow` is on): surface water running in across the box edge is still ignored. The inflow is a volume over the storm from a peak-flow tracing with no travel time, capped at pipe capacity; it is not a hydrograph.
 - **Pipes are treated as round and full-bore**; non-round shapes use their listed diameter. Network surcharging and backwater are not modelled; the intake rule is a capacity budget, not hydraulics.
-- **Roof shape is unknown** (3D Massing is LoD1), so eligibility uses footprint size.
+- **Roof shape and spare load are unknown** (3D Massing is LoD1), so by default every roof can take every roof measure, including an 83 mm blue-green roof (team decision of 10 Dec 2026). "All roofs at 83 mm" is an **upper bound**: small, often pitched house roofs may not carry it. The earlier footprint rule (≥ 200 m² for blue and blue-green) is kept as an option, `config.ROOF_SIZE_RULE`.
 - **Roof storage is a single bucket per storm**: blue and blue-green roofs detain and release water over 24–72 h, but the engine counts their storage as held for the whole storm, and starts with it empty unless `roof_storage_available` is below 1.
 - **Building use is a zoning proxy**, `unknown` for about half of area1.
 
@@ -123,6 +123,7 @@ All in `src/flood_engine/config.py`, each with its source or marked ASSUMPTION.
 | Extensive green roof | 20 mm / event | Stovin, Vesuviano & Kasmin 2012 (original measurement, 80 mm substrate); confirmed in Berretta, Poë & Stovin 2014 (ICUD), pp. 2, 5 |
 | Blue roof | 102 mm | Upper bound: maximum depth at the drain (NYC Stormwater Manual App. G; Philadelphia Water Dept. SMGM v3.4 §4.6.3, 4–6 in, lower bound). Detention, drained within 24–72 h, not retention |
 | Blue-green roof | 83 mm | Busker et al. 2022: 12 mm green layer + 71 mm crates, measured in Amsterdam. Lower scenario 60 mm; 30 mm where the roof load limits it |
+| Roof eligibility | every roof (upper bound) | Team decision of 10 Dec 2026 (GRO-21): roof shape and spare load unknown (LoD1). Optional `ROOF_SIZE_RULE`: blue / blue-green from 200 m², green from 50 m² (ASSUMPTION: footprint stands in for a flat roof that can carry storage) |
 | Roof storage at storm start | 1 (dry start) | `options.roof_storage_available`, 0–1: share of roof storage that is empty when the storm starts. No sourced wet-start value; Stovin et al. 2015 report 0–20 mm on a green roof depending on dry days. Sources and reasoning: [[roof-storage]] |
 | Cistern / downspout disconnection | 5 mm | City of Toronto: retain the first 5 mm of each rainfall (WWFM Guidelines 2006; TGS v4 WQ 1.1) |
 | Manning's n | 0.013 | City of Toronto Design Criteria for Sewers and Watermains (2026), Tables 7 and 22 |
@@ -149,5 +150,5 @@ All in `src/flood_engine/config.py`, each with its source or marked ASSUMPTION.
 - **Sewer intake = pipe capacity minus upstream capacity**: summing every pipe's full capacity would count the same trunk capacity many times. *Ruled out:* uniform drainage everywhere as the default (kept as `sewer_capacity: false` for comparison).
 - **Only Storm and Combined pipes take street water**; sanitary pipes and CSO/SCSO overflow outlets do not.
 - **Triage tier rule and its weights are a team rule for the prototype** (score formula, tier cut-offs, use factors, 100-person reference, 5 cm floor). They are set in one place to be argued with, not taken from a standard.
-- **Roof eligibility by footprint size** (≥ 200 m² for blue and blue-green roofs, ≥ 50 m² for green roofs, cistern below 200 m²), because 3D Massing has no roof shape. Existing green roofs are never offered a green or blue-green roof again, and count as 20 mm storage in every run.
+- **Roof eligibility: every roof by default** (GRO-21), an upper bound because 3D Massing has no roof shape or load data. With `config.ROOF_SIZE_RULE = True` the earlier footprint rule applies instead: ≥ 200 m² for blue and blue-green roofs, ≥ 50 m² for green roofs, a cistern below 200 m². Existing green roofs are never offered a green or blue-green roof again, and count as 20 mm storage in every run.
 - **Measures stack on an existing green roof**: a blue roof added to a building with a green roof adds its storage.

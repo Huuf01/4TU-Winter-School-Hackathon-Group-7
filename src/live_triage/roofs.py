@@ -42,7 +42,7 @@ def programme(buildings, eligible, inside, kind: str, select=None):
     """Which roof gets which store. Returns {building row index: roof type}.
 
     buildings: the bundle's building table; eligible: list of the engine's eligible measures per building
-    (flood_engine.triage.eligible_measures: blue-green from 200 m2, green from 50 m2, cistern below 200 m2 -- roof
+    (flood_engine.triage.eligible_measures with size_rule=True: blue-green from 200 m2, green from 50 m2, cistern below 200 m2 -- roof
     size stands in for roof shape, an assumption of the engine); inside: mask of buildings in the drainage area.
 
     kind:
