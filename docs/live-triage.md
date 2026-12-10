@@ -124,7 +124,7 @@ Passive roofs with an 83 mm store, wet start, worst step of the replay (`data/li
 - **Sites, by triage** (`sensors.site`): the pipes inside the drainage area that are over capacity in the most of the 13 other past storms of the city-wide screen (the replayed storm is left out); ties go to the pipe with more of the area's buildings on it and downstream of it. A site needs at least 50 such buildings and 150 m distance to the sites already chosen. Eight sensors per area. *The numbers 8, 50 and 150 m are proposals.*
 - **Readings** (`sensors.readings`): at every 5-minute step of the replay without measures, the flow of the last 60 minutes at the sensor's pipe, as a share of the pipe's capacity (the same load the replay uses), is turned into a water level with Manning's formula for a part-full circular pipe; above capacity the pipe is shown as full. Then noise is added (standard deviation 2 % of the diameter) and 3 % of the readings are dropped. An internet outage from 10:30 to 12:00 is marked per step (`internet: false`); readings continue through it, because the sensors talk to a local gateway by radio. *Noise, share of lost readings and the outage are proposals without a source.* The random seed is fixed, so the file can be reproduced.
 - **Alert:** a sensor alerts when two readings in a row are at 0.7 of the diameter or more (*proposal*).
-- Run: `python -m live_triage.sensors --area da036`. File: `data/live_triage/<area>/sensors_<storm>.json`, served by `GET /replay/sensors` ([[api-contract|API contract]]). Figure: `python src/live_triage/figure.py --sensors data/live_triage 2024-07-16 da036 da272` → `data/live_triage/<area>/sensors_<storm>.png`.
+- Run: `python -m live_triage.sensors --area da036` (rule "often", without travel time, as `POST /replay`); the lead-time study below uses `--siting lead`. File: `data/live_triage/<area>/sensors_<storm>.json`, served by `GET /replay/sensors` ([[api-contract|API contract]]). Figure: `python src/live_triage/figure.py --sensors data/live_triage 2024-07-16 da036 da272` → `data/live_triage/<area>/sensors_<storm>.png`.
 
 Storm of 16 July 2024, no measures in place ("buildings downstream" = buildings of the area on the sensor's pipe and on the pipes downstream of it; "at risk" = on a sewer over capacity in the model):
 
@@ -153,6 +153,47 @@ What this shows, and what it does not:
 - **This is not a warning time.** The tracing has no travel time and no backwater: the level at a sensor and the state of the buildings downstream are computed from the same hour of rain at the same step. That the alerts come early has two causes, both built into the set-up: the sensors sit on the pipes that overload most easily, and the alert level (0.7 of the diameter) lies below the pipe's capacity. In the model a rain gauge carries the same information.
 - What a real sensor would add is exactly what the model lacks: the measured state of the pipe, including travel time, blockages and backwater. How many minutes that gives needs a hydraulic model or measured levels.
 - No comparison with the 311 reports: their timestamps say when a report was filed, not when the flooding began.
+
+## Lead time: rain trigger, travel time in the sewers, sensors upstream (`travel.py`, `sensors.py --siting lead`)
+
+Question: how many minutes of warning does our model give? Three checks, storm of 16 July 2024, no measures in place. Figure: `data/live_triage/lead_2024-07-16_da036_da272.png` (`figure.py --lead`). Files: `data/live_triage/<area>/sensors_lead_2024-07-16.json`.
+
+**1. Rain trigger** (`sensors.rain_trigger`): the trigger fires when 10 mm of rain have fallen within 15 minutes at the area (*a proposal without a source*; thresholds of 5 to 15 mm fire within the same 10 minutes). Counted against `at_risk_now` of the stored replay:
+
+| Area | Trigger | First building at risk | 10 % of the peak | Half of the peak | Peak |
+|---|---|---|---|---|---|
+| DA036 | 08:25 | -5 min | +0 min | +120 min | +160 min (1,259 buildings) |
+| DA272 | 08:25 | -5 min | +5 min | +125 min | +160 min (1,007 buildings) |
+
+The first buildings are at risk in the same 5 minutes as the trigger: the surface model has no flow time, water stands where it falls at once. The two hours to half of the peak are the shape of this storm (three bursts; the first fires the trigger, the third brings the peak), not a general warning time. Other storms were not checked: only this one has a 5-minute rain table.
+
+**2. Travel time in the sewers** (`travel.series`, an option of the replay; `flood_engine` and `POST /replay` are unchanged): every pipe gets the travel time of the full pipe (Manning, n = 0.013: capacity / cross-section; median velocity 1.75 m/s over the city's pipes), and the runoff of a pipe reaches a pipe further down only after the travel time between them, in 5-minute steps. The load stays the mean flow of the last 60 minutes against capacity. *Assumptions:* full-pipe velocity at any filling; pipes without a usable diameter or slope get the median velocity; pure delay without damping, storage, backwater or surcharge. Effect: the first overload of a pipe in the area moves by 3 (DA036) and 4 (DA272) minutes on average, at most by 50 and 60 minutes; the peak number of buildings on sewers over capacity falls from 992 to 956 and from 735 to 729. From the upper end of a pipe in the area to the end of its path the water needs 0 to 28 minutes (median 6, DA036). Minutes, not hours: the areas are about 2 km across.
+
+**3. Sensors placed for lead time** (`sensors.site_lead`): pipes of the area upstream of the pipes that are often over capacity in the 13 other past storms. Score = travel minutes to such a pipe × buildings of the area on it × share of the storms in which it is over capacity × share of its sealed catchment that passes the sensor (*a proposal*). Each sensor alerts at the level its own pipe has when the pipe it guards reaches capacity. Synthetic readings as above, with travel time.
+
+| Sensor | Diameter (mm) | Travel time to the guarded pipe (min) | Share of its catchment passing the sensor | Buildings on the guarded pipe | Alert level | First reading at the alert level | Guarded pipe over capacity | Lead, first reading (min) | Lead, two readings in a row (min) |
+|---|---|---|---|---|---|---|---|---|---|
+| DA036 S1 | 1050 | 14.3 | 0.27 | 19 | 0.7 | 10:45 | 10:50 | 5 | 0 |
+| DA036 S2 | 1350 | 11.4 | 0.31 | 19 | 0.531 | 10:35 | 10:50 | 15 | -5 |
+| DA036 S3 | 1350 | 5.2 | 0.59 | 19 | 0.599 | 10:50 | 10:50 | 0 | -5 |
+| DA036 S4 | 375 | 3.5 | 0.55 | 18 | 0.602 | 09:15 | 09:15 | 0 | -55 |
+| DA036 S5 | 1350 | 3.9 | 0.71 | 19 | 0.625 | 10:50 | 10:50 | 0 | -5 |
+| DA036 S6 | 1350 | 2.6 | 0.73 | 19 | 0.623 | 10:50 | 10:50 | 0 | -5 |
+| DA036 S7 | 1200 | 7.6 | 0.35 | 27 | 0.682 | 10:55 | 10:50 | -5 | -10 |
+| DA036 S8 | 1200 | 7.1 | 0.39 | 4 | 0.163 | 08:30 | 08:30 | 0 | -5 |
+| DA272 S1 | 1500 | 11.3 | 0.22 | 7 | 0.465 | 10:25 | 10:25 | 0 | -5 |
+| DA272 S2 | 1500 | 9.9 | 0.23 | 7 | 0.472 | 10:20 | 10:25 | 5 | 0 |
+| DA272 S3 | 1950 | 7.9 | 0.30 | 7 | 0.352 | 10:25 | 10:25 | 0 | -5 |
+| DA272 S4 | 1050 | 5.8 | 0.40 | 7 | 0.47 | 10:25 | 10:25 | 0 | -15 |
+| DA272 S5 | 900 | 2.1 | 0.73 | 21 | 0.496 | 10:55 | 10:50 | -5 | -10 |
+| DA272 S6 | 1350 | 5.0 | 0.40 | 7 | 0.483 | 10:25 | 10:25 | 0 | -5 |
+| DA272 S7 | 1950 | 4.0 | 0.45 | 7 | 0.642 | 10:25 | 10:25 | 0 | -5 |
+| DA272 S8 | 1350 | 12.9 | 0.07 | 7 | 0.283 | 10:20 | 10:25 | 5 | -20 |
+
+- Lead from the first reading at the alert level: -5 to 15 minutes (median 0) in DA036 and -5 to 5 (median 0) in DA272. With the rule "two readings in a row" the alert comes after the overload for most sensors (median -5 minutes in both areas), because one 5-minute reading is as long as the travel time.
+- **So sewer sensors buy almost no time in areas of this size.** The lead cannot be longer than the travel time (2 to 14 minutes), the 60-minute mean smooths the delay away, and a sensor sees only part (7 to 73 %) of the water of the pipe it guards. The trunk sewers chosen by the score guard pipes with few buildings (4 to 27).
+- What sensors do give, without a number from this model: a measured state of the pipe (blockage, backwater) and reports that do not depend on the internet. The earlier signal is the rain.
+- Not checked against any measurement; a hydraulic model would be needed to trust single minutes.
 
 ## Run times and files
 

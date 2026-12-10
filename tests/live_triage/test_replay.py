@@ -163,3 +163,37 @@ def test_stored_sensor_file_says_synthetic(replayer):
         pytest.skip("no stored sensor file")
     assert d["note"].startswith("SYNTHETIC") and d["assumptions"]["all_are_proposals_without_a_source"] is True
     assert len(d["steps"]) == 60 and len(d["sensors"]) == 8
+
+
+def test_travel_time_delays_the_water(replayer):
+    import numpy as np
+
+    from live_triage import travel as TV
+    study, st = replayer.study(AREA), replayer.storm("2024-07-16")
+    net = study.net
+    tt = TV.pipe_travel_s(net)
+    assert np.isfinite(tt).all() and (tt >= 0).all() and 20 < np.median(tt) < 60  # a pipe of 60 m at about 1.75 m/s
+    assert (TV.to_outfall_s(net) >= tt - 1e-9).all()
+    a0 = TV.series(study, replayer.table(st["table"]), *WINDOW, lagged=False)["acc"]
+    s1 = TV.series(study, replayer.table(st["table"]), *WINDOW, lagged=True)
+    head = np.flatnonzero(net.accumulate(np.ones(net.n)) == 1)  # pipes with nothing upstream: no delay, the same flow
+    assert np.allclose(s1["acc"][:, head], a0[:, head])
+    assert s1["acc"][0].sum() <= a0[0].sum() + 1e-9  # at the first step, water from upstream has not arrived yet
+    assert not np.allclose(s1["acc"], a0)
+
+
+def test_rain_trigger():
+    from live_triage import sensors as SN
+    steps = [{"t": f"T{k}", "rain_mm": r, "at_risk_now": n} for k, (r, n) in enumerate([(0, 0), (4, 0), (4, 0), (4, 2), (0, 10), (0, 20), (0, 20)])]
+    r = SN.rain_trigger(steps, mm=10, minutes=15)
+    assert r["trigger_at"] == "T3" and r["first_building_at_risk"]["minutes_after_trigger"] == 0
+    assert r["half_of_peak"]["minutes_after_trigger"] == 5 and r["peak"]["minutes_after_trigger"] == 10
+    assert SN.rain_trigger(steps, mm=99)["trigger_at"] is None
+
+
+def test_sensors_for_lead_time(replayer):
+    from live_triage import sensors as SN
+    sites = SN.site_lead(replayer.study(AREA), leave_out="2024-07-16", n=3)
+    assert len(sites) == 3
+    for s in sites:
+        assert s["guards"]["travel_min"] > 0 and 0 < s["alert_level"] <= 1 and 0 < s["guards"]["share_of_its_sealed_catchment_passing_the_sensor"] <= 1

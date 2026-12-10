@@ -368,8 +368,65 @@ def draw_sensors(d: dict, out: str, name: str | None = None, dpi: int = 200):
     plt.close(fig)
 
 
+def draw_lead(files: dict, out: str, dpi: int = 200):
+    """Minutes of warning in the lead-time study (sensors_lead_<storm>.json of live_triage.sensors), one panel per
+    area: the rain trigger against the buildings at risk, and the sewer sensors against the pipes they guard."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, axes = plt.subplots(1, len(files), figsize=(13.3, 5.6), sharex=True)
+    for ax, (name, d) in zip(axes, files.items()):
+        rt, sens = d["rain_trigger"], [s for s in d["sensors"] if s.get("guards")]
+        rows = [("Rain trigger → first building at risk", [rt["first_building_at_risk"]["minutes_after_trigger"]], HUE),
+                ("Rain trigger → 10 % of the peak", [rt["ten_percent_of_peak"]["minutes_after_trigger"]], HUE),
+                ("Rain trigger → half of the peak", [rt["half_of_peak"]["minutes_after_trigger"]], HUE),
+                ("Rain trigger → peak", [rt["peak"]["minutes_after_trigger"]], HUE),
+                ("Sewer sensor → guarded pipe over capacity\n(8 synthetic sensors, alert at the first reading)",
+                 [s["guards"]["lead_min_first_reading_to_over_capacity"] for s in sens if s["guards"]["lead_min_first_reading_to_over_capacity"] is not None], INK),
+                ("Travel time sensor → guarded pipe\n(full-pipe velocity)", [s["guards"]["travel_min"] for s in sens], BASE)]
+        for r, (label, vals, col) in enumerate(rows):
+            y = len(rows) - 1 - r
+            if len(vals) == 1:
+                ax.barh(y, vals[0], height=0.5, color=col, zorder=3)
+                ax.text(max(vals[0], 0) + 3, y, f"{vals[0]:+d} min" if vals[0] else "0 min", fontsize=10, color=INK, va="center", ha="left")
+            else:
+                ax.scatter(vals, [y] * len(vals), s=70, color=col, alpha=0.55, edgecolor="white", linewidth=0.8, zorder=3)
+                ax.text(max(vals) + 5, y, f"{min(vals):g} to {max(vals):g} min", fontsize=10, color=INK, va="center", ha="left")
+        ax.set_yticks(range(len(rows)))
+        ax.set_yticklabels([r_[0] for r_ in reversed(rows)], fontsize=9.5, color=INK)
+        ax.axvline(0, color=INK2, linewidth=0.9, zorder=2)
+        ax.set_xlim(-12, 195)
+        ax.set_title(f"{name}\n", fontsize=11.5, color=INK, loc="left", fontweight="bold")
+        ax.text(0.0, 1.02, f"rain trigger at {rt['trigger_at'][11:]} · peak at {rt['peak']['at'][11:]} with {rt['peak_buildings_at_risk']:,} buildings at risk",
+                transform=ax.transAxes, fontsize=9.5, color=INK2, ha="left", va="bottom")
+        ax.set_xlabel("minutes after the trigger or alert", fontsize=9.5, color=INK2)
+        ax.xaxis.grid(True, color=GRID, linewidth=0.8, zorder=0)
+        ax.tick_params(axis="both", length=0, labelsize=9.5, colors=INK)
+        for s_ in ("top", "right", "left"):
+            ax.spines[s_].set_visible(False)
+        ax.spines["bottom"].set_color(INK2)
+    for ax in axes[1:]:
+        ax.tick_params(axis="y", labelleft=False)
+    d0 = next(iter(files.values()))
+    fig.suptitle(f"Minutes of warning in the replay of the storm of {_day(d0['storm'])}: a rain trigger and synthetic sewer sensors",
+                 fontsize=14, color=INK, x=0.012, ha="left", fontweight="bold", y=0.985)
+    fig.text(0.012, 0.012, "Model estimates from a replay of recorded rain, not live data. Sensor readings are SYNTHETIC, generated from the team's own model; not measurements.\n"
+             "Rain trigger: 10 mm within 15 minutes at the area (a proposal). The storm came in three bursts: the first fires the trigger, the third brings the peak.\n"
+             "The surface model has no flow time: water stands where it falls at once, so the first buildings are at risk as the trigger fires.\n"
+             "Sewer travel time: velocity of the full pipe (Manning), pure delay, no backwater. Sensors sit upstream of pipes that were often over capacity in 13 past storms.",
+             fontsize=8.5, color=INK2, ha="left", va="bottom", linespacing=1.3)
+    fig.subplots_adjust(left=0.265, right=0.985, top=0.84, bottom=0.27, wspace=0.06)
+    fig.savefig(out, dpi=dpi, facecolor="white")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
-    if sys.argv[1] == "--sensors":  # python figure.py --sensors data/live_triage 2024-07-16 da036[=Name] ...
+    if sys.argv[1] == "--lead":  # python figure.py --lead data/live_triage 2024-07-16 da036[=Name] da272[=Name]
+        pairs = [x.partition("=") for x in sys.argv[4:]]
+        o = f"{sys.argv[2]}/lead_{sys.argv[3]}_{'_'.join(p[0] for p in pairs)}.png"
+        draw_lead({p[2] or p[0]: json.load(open(f"{sys.argv[2]}/{p[0]}/sensors_lead_{sys.argv[3]}.json")) for p in pairs}, o)
+        print(o)
+    elif sys.argv[1] == "--sensors":  # python figure.py --sensors data/live_triage 2024-07-16 da036[=Name] ...
         for x in sys.argv[4:]:
             a_, _, nm = x.partition("=")
             draw_sensors(json.load(open(f"{sys.argv[2]}/{a_}/sensors_{sys.argv[3]}.json")), f"{sys.argv[2]}/{a_}/sensors_{sys.argv[3]}.png", nm or None)
