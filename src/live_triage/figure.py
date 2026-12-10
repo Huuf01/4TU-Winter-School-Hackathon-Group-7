@@ -149,7 +149,7 @@ def from_store(store: str, areas: list[str], storm: str, names: dict | None = No
         n_roofs = sum(rep["smart"]["steps"][0]["roofs"]["valves"].values())
         placeholder = " The smart-valve rule is a placeholder." if rep["smart"].get("release_model_is_placeholder") else ""
         name = f"{names.get(a, a)} ({imp['buildings_in_area']:,} buildings)"
-        caveat = (f"Replay of recorded rain in 5-minute steps (City of Toronto rain gauges, {rep['none']['rain_total_mm']:.0f} mm at the area), not live data. "
+        caveat = (f"Replay of recorded rain in 5-minute steps (City of Toronto rain gauges, {rep['none']['rain_total_mm']:.1f} mm at the area), not live data. "
                   "Forecast = recorded rain of the next hour (a perfect forecast).\n"
                   "Model estimates, not observations: static flood engine and sewer tracing without hydraulics.{pct}\n"
                   f"Roofs: blue-green stores (83 mm) on the {n_roofs:,} roofs of 200 m² or more; start state from the recorded rain of the days before.{placeholder}\n"
