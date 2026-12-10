@@ -1,0 +1,314 @@
+RISK RANKING OF THE DRAINAGE AREAS  (overlay for animation 3, seq3_risk_areas.mp4)
+
+What it is: the 277 ranked drainage areas of Toronto (of 282; areas below 1 km2 are not ranked),
+rank 1 = highest risk. Score = mean percentile (0 to 1) of three values per km2:
+  1. observed extra 311 sewer-backup reports over the storms since 2010, without the storm of July 2013,
+  2. reports expected by the city-wide screen for the design storm (80 mm in 2 h),
+  3. exposed buildings from the sewer model for the same design storm.
+Areas with the same score share a rank.
+Source: data/citywide/areas/profiles.csv (risk_rank, risk_score); method in docs/drainage-areas.md.
+
+How to use it in the slide:
+- Show the list from about 10 s into the animation, when the areas change colour to their risk rank.
+- Highlight the line marked '>>' (DA036 Briar Hill-Belgravia) from about 12 s, when the map dims
+  everything except that area.
+- Colours of the animation: orange #FF5A2E, white text #E4F8FF, dark ground #0A0F14.
+- The colour scale in the animation runs from dark = low risk to orange = high risk.
+
+TOP 10  (paste-ready)
+
+     #   code    drainage area                      score
+     1   DA034   Birchcliffe-Cliffside 2            0.986
+     2   DA208   Rockcliffe-Smythe 2                0.974
+>>   3   DA036   Briar Hill-Belgravia               0.966
+     4   DA127   Humewood-Cedarvale                 0.962
+     5   DA033   Birchcliffe-Cliffside 1            0.948
+     6   DA178   New Toronto 2                      0.947
+     7   DA054   Clanton Park 1                     0.934
+     8   DA045   Caledonia-Fairbank                 0.931
+     8   DA187   O'Connor-Parkview 2                0.931
+    10   DA207   Rockcliffe-Smythe 1                0.927
+
+>> DA036  Briar Hill-Belgravia  = the study area highlighted at the end of animation 3 (rank 3 of 277)
+
+
+FULL RANKING  (all 277)
+
+     #   code    drainage area                      score
+     1   DA034   Birchcliffe-Cliffside 2            0.986
+     2   DA208   Rockcliffe-Smythe 2                0.974
+>>   3   DA036   Briar Hill-Belgravia               0.966
+     4   DA127   Humewood-Cedarvale                 0.962
+     5   DA033   Birchcliffe-Cliffside 1            0.948
+     6   DA178   New Toronto 2                      0.947
+     7   DA054   Clanton Park 1                     0.934
+     8   DA045   Caledonia-Fairbank                 0.931
+     8   DA187   O'Connor-Parkview 2                0.931
+    10   DA207   Rockcliffe-Smythe 1                0.927
+    11   DA147   Leaside-Bennington 1               0.907
+    12   DA067   Downsview 1                        0.906
+    13   DA019   Bathurst Manor 1                   0.899
+    13   DA186   O'Connor-Parkview 1                0.899
+    13   DA272   Wychwood                           0.899
+    16   DA260   Weston                             0.898
+    17   DA053   Clairlea-Birchmount 4              0.879
+    18   DA092   Etobicoke West Mall 2              0.873
+    19   DA029   Beechborough-Greenbrook            0.867
+    20   DA190   Oakdale-Beverley Heights 3         0.864
+    21   DA166   Mimico-Queensway 3                 0.862
+    22   DA282   Yorkdale-Glen Park 2               0.855
+    23   DA184   North Riverdale 1                  0.838
+    24   DA095   Forest Hill North 1                0.836
+    25   DA209   Roncesvalles                       0.833
+    26   DA232   The Beaches 1                      0.830
+    27   DA026   Bedford Park-Nortown 1             0.828
+    27   DA055   Clanton Park 2                     0.828
+    29   DA238   Trinity-Bellwoods                  0.826
+    30   DA192   Oakridge 1                         0.823
+    31   DA140   Lambton Baby Point                 0.816
+    32   DA262   Wexford/Maryvale 2                 0.815
+    33   DA217   South Riverdale 3                  0.813
+    34   DA131   Islington 3                        0.811
+    35   DA077   Eglinton East                      0.806
+    35   DA146   Lawrence Park South 2              0.806
+    37   DA128   Ionview                            0.805
+    38   DA028   Bedford Park-Nortown 3             0.803
+    38   DA041   Brookhaven-Amesbury 1              0.803
+    40   DA144   Lawrence Park North 2              0.795
+    41   DA157   Maple Leaf                         0.793
+    41   DA198   Pelmo Park-Humberlea 1             0.793
+    43   DA068   Downsview 2                        0.791
+    44   DA149   Leaside-Bennington 3               0.786
+    44   DA189   Oakdale-Beverley Heights 2         0.786
+    46   DA084   Eringate-Centennial-West Deane 4   0.784
+    46   DA177   New Toronto 1                      0.784
+    48   DA062   Danforth East York 2               0.776
+    48   DA132   Junction Area                      0.776
+    50   DA130   Islington 2                        0.763
+    51   DA143   Lawrence Park North 1              0.762
+    52   DA141   Lansing-Westgate 1                 0.759
+    53   DA261   Wexford/Maryvale 1                 0.754
+    54   DA125   Humbermede 1                       0.753
+    55   DA011   Annex                              0.751
+    56   DA133   Junction-Wallace Emerson           0.750
+    56   DA265   Willowridge-Martingrove-Richview 1 0.750
+    58   DA267   Willowridge-Martingrove-Richview 3 0.749
+    59   DA214   South Parkdale 2                   0.738
+    60   DA173   Mount Dennis                       0.736
+    61   DA150   Long Branch                        0.734
+    62   DA134   Kennedy Park                       0.729
+    63   DA203   Princess-Rosethorn 1               0.727
+    64   DA182   Newtonbrook West 1                 0.726
+    64   DA240   Victoria Village 1                 0.726
+    66   DA009   Alderwood 1                        0.721
+    66   DA138   Kingsway South 2                   0.721
+    66   DA242   Victoria Village 3                 0.721
+    69   DA080   Englemount-Lawrence                0.720
+    70   DA081   Eringate-Centennial-West Deane 1   0.713
+    71   DA096   Forest Hill North 2                0.707
+    71   DA216   South Riverdale 2                  0.707
+    73   DA226   Stonegate-Queensway 2              0.702
+    74   DA058   Cliffcrest 2                       0.700
+    75   DA225   Stonegate-Queensway 1              0.698
+    76   DA271   Woodbine-Lumsden                   0.697
+    77   DA137   Kingsway South 1                   0.694
+    78   DA142   Lansing-Westgate 2                 0.691
+    79   DA227   Stonegate-Queensway 3              0.690
+    80   DA069   East End-Danforth                  0.688
+    81   DA148   Leaside-Bennington 2               0.686
+    81   DA200   Pelmo Park-Humberlea 3             0.686
+    83   DA281   Yorkdale-Glen Park 1               0.685
+    84   DA072   East Willowdale 1                  0.678
+    85   DA050   Clairlea-Birchmount 1              0.676
+    86   DA194   Old East York                      0.674
+    87   DA136   Kingsview Village-The Westway      0.673
+    88   DA042   Brookhaven-Amesbury 2              0.661
+    89   DA073   East Willowdale 2                  0.660
+    90   DA088   Etobicoke City Centre 3            0.658
+    90   DA195   Parkwoods-O'Connor Hills 1         0.658
+    92   DA119   Humber Heights-Westmount 1         0.655
+    93   DA233   The Beaches 2                      0.654
+    94   DA183   Newtonbrook West 2                 0.653
+    95   DA020   Bathurst Manor 2                   0.652
+    95   DA158   Markland Wood                      0.652
+    95   DA185   North Riverdale 2                  0.652
+    98   DA074   East Willowdale 3                  0.651
+    98   DA230   Tam O'Shanter-Sullivan 3           0.651
+   100   DA199   Pelmo Park-Humberlea 2             0.639
+   101   DA145   Lawrence Park South 1              0.636
+   102   DA060   Cliffcrest 4                       0.635
+   103   DA102   Glenfield-Jane Heights 3           0.630
+   104   DA106   Greenwood-Coxwell                  0.627
+   105   DA120   Humber Heights-Westmount 2         0.621
+   105   DA221   St.Andrew-Windfields 1             0.621
+   107   DA093   Fenside-Parkwoods                  0.611
+   108   DA179   Newtonbrook East 1                 0.608
+   109   DA099   Fort York-Liberty Village 2        0.607
+   110   DA210   Rosedale-Moore Park 1              0.601
+   111   DA043   Brookhaven-Amesbury 3              0.599
+   112   DA111   High Park-Swansea 1                0.596
+   113   DA061   Danforth East York 1               0.594
+   114   DA110   High Park North                    0.592
+   115   DA018   Banbury-Don Mills 7                0.590
+   115   DA164   Mimico-Queensway 1                 0.590
+   117   DA103   Golfdale-Cedarbrae-Woburn 1        0.578
+   118   DA205   Rexdale-Kipling 1                  0.576
+   119   DA249   West Humber-Clairville 2           0.573
+   120   DA097   Forest Hill South                  0.570
+   121   DA086   Etobicoke City Centre 1            0.569
+   122   DA273   Yonge-Eglinton                     0.567
+   123   DA030   Bendale South                      0.559
+   124   DA059   Cliffcrest 3                       0.558
+   125   DA266   Willowridge-Martingrove-Richview 2 0.556
+   126   DA035   Black Creek                        0.555
+   127   DA264   Willowdale West                    0.554
+   128   DA129   Islington 1                        0.550
+   129   DA169   Morningside 3                      0.543
+   130   DA066   Dorset Park 2                      0.536
+   130   DA206   Rexdale-Kipling 2                  0.536
+   132   DA181   Newtonbrook East 3                 0.528
+   133   DA046   Casa Loma 1                        0.523
+   134   DA012   Banbury-Don Mills 1                0.522
+   135   DA268   Woburn North 1                     0.519
+   136   DA196   Parkwoods-O'Connor Hills 2         0.518
+   137   DA193   Oakridge 2                         0.515
+   138   DA063   Don Valley Village 1               0.514
+   139   DA204   Princess-Rosethorn 2               0.513
+   140   DA040   Bridle Path-Sunnybrook-York Mills 4 0.510
+   141   DA121   Humber Summit 1                    0.509
+   142   DA176   Mount Pleasant East                0.506
+   143   DA237   Thorncliffe Park 2                 0.505
+   144   DA091   Etobicoke West Mall 1              0.504
+   144   DA105   Golfdale-Cedarbrae-Woburn 3        0.504
+   146   DA023   Bayview Village 2                  0.501
+   147   DA027   Bedford Park-Nortown 2             0.500
+   148   DA098   Fort York-Liberty Village 1        0.494
+   149   DA188   Oakdale-Beverley Heights 1         0.493
+   150   DA021   Bay-Cloverhill                     0.491
+   150   DA180   Newtonbrook East 2                 0.491
+   152   DA115   Hillcrest Village 1                0.486
+   153   DA239   University                         0.485
+   154   DA082   Eringate-Centennial-West Deane 2   0.482
+   155   DA211   Rosedale-Moore Park 2              0.469
+   156   DA057   Cliffcrest 1                       0.467
+   156   DA135   Kensington-Chinatown               0.467
+   158   DA064   Don Valley Village 2               0.462
+   159   DA202   Pleasant View 2                    0.461
+   160   DA229   Tam O'Shanter-Sullivan 2           0.445
+   161   DA109   Henry Farm                         0.438
+   162   DA259   Westminster-Branson                0.436
+   163   DA274   York University Heights 1          0.435
+   164   DA024   Bayview Woods-Steeles 1            0.434
+   164   DA075   Edenbridge-Humber Valley 1         0.434
+   166   DA235   Thistletown-Beaumond Heights 2     0.431
+   167   DA052   Clairlea-Birchmount 3              0.424
+   168   DA222   St.Andrew-Windfields 2             0.423
+   169   DA243   West Hill 1                        0.417
+   170   DA223   St.Andrew-Windfields 3             0.415
+   171   DA118   Humber Bay Shores                  0.414
+   172   DA044   Cabbagetown-South St.James Town    0.410
+   173   DA076   Edenbridge-Humber Valley 2         0.405
+   174   DA079   Elms-Old Rexdale 2                 0.402
+   175   DA108   Harbourfront-CityPlace             0.391
+   176   DA022   Bayview Village 1                  0.385
+   177   DA117   Hillcrest Village 3                0.379
+   178   DA263   Wexford/Maryvale 3                 0.377
+   179   DA037   Bridle Path-Sunnybrook-York Mills 1 0.376
+   180   DA016   Banbury-Don Mills 5                0.369
+   181   DA065   Dorset Park 1                      0.367
+   181   DA078   Elms-Old Rexdale 1                 0.367
+   183   DA051   Clairlea-Birchmount 2              0.366
+   184   DA201   Pleasant View 1                    0.365
+   185   DA017   Banbury-Don Mills 6                0.363
+   186   DA015   Banbury-Don Mills 4                0.362
+   187   DA126   Humbermede 2                       0.354
+   188   DA168   Morningside 2                      0.350
+   189   DA212   Scarborough Village                0.348
+   190   DA244   West Hill 2                        0.342
+   191   DA014   Banbury-Don Mills 3                0.340
+   191   DA104   Golfdale-Cedarbrae-Woburn 2        0.340
+   193   DA241   Victoria Village 2                 0.336
+   194   DA257   West Rouge 2                       0.332
+   195   DA219   St Lawrence-East Bayfront-The Islands 1 0.331
+   196   DA228   Tam O'Shanter-Sullivan 1           0.330
+   197   DA174   Mount Olive-Silverstone-Jamestown 1 0.326
+   198   DA162   Milliken 4                         0.325
+   199   DA100   Glenfield-Jane Heights 1           0.324
+   200   DA056   Clanton Park 3                     0.321
+   201   DA107   Guildwood                          0.319
+   202   DA246   West Hill 4                        0.316
+   203   DA191   Oakdale-Beverley Heights 4         0.315
+   203   DA253   West Humber-Clairville 6           0.315
+   205   DA048   Centennial Scarborough 1           0.298
+   206   DA071   East L'Amoreaux 2                  0.294
+   207   DA031   Bendale-Glen Andrew 1              0.291
+   207   DA231   Tam O'Shanter-Sullivan 4           0.291
+   209   DA089   Etobicoke City Centre 4            0.289
+   210   DA010   Alderwood 2                        0.285
+   211   DA114   Highland Creek 2                   0.282
+   212   DA197   Parkwoods-O'Connor Hills 3         0.281
+   213   DA047   Casa Loma 2                        0.280
+   214   DA113   Highland Creek 1                   0.278
+   214   DA175   Mount Olive-Silverstone-Jamestown 2 0.278
+   216   DA038   Bridle Path-Sunnybrook-York Mills 2 0.273
+   217   DA220   St Lawrence-East Bayfront-The Islands 2 0.268
+   218   DA234   Thistletown-Beaumond Heights 1     0.265
+   219   DA005   Agincourt North 3                  0.256
+   219   DA039   Bridle Path-Sunnybrook-York Mills 3 0.256
+   221   DA160   Milliken 2                         0.250
+   221   DA213   South Parkdale 1                   0.250
+   223   DA007   Agincourt South-Malvern West 2     0.242
+   224   DA245   West Hill 3                        0.239
+   225   DA224   Steeles                            0.236
+   226   DA094   Flemingdon Park                    0.235
+   227   DA172   Morningside Heights 3              0.232
+   228   DA269   Woburn North 2                     0.222
+   229   DA215   South Riverdale 1                  0.220
+   230   DA025   Bayview Woods-Steeles 2            0.218
+   231   DA250   West Humber-Clairville 3           0.214
+   232   DA083   Eringate-Centennial-West Deane 3   0.210
+   233   DA112   High Park-Swansea 2                0.198
+   234   DA139   L'Amoreaux West                    0.196
+   235   DA070   East L'Amoreaux 1                  0.195
+   235   DA123   Humber Summit 3                    0.195
+   237   DA165   Mimico-Queensway 2                 0.189
+   238   DA153   Malvern East 3                     0.183
+   239   DA006   Agincourt South-Malvern West 1     0.178
+   240   DA087   Etobicoke City Centre 2            0.170
+   241   DA161   Milliken 3                         0.166
+   242   DA122   Humber Summit 2                    0.164
+   243   DA004   Agincourt North 2                  0.160
+   243   DA236   Thorncliffe Park 1                 0.160
+   245   DA049   Centennial Scarborough 2           0.157
+   246   DA170   Morningside Heights 1              0.150
+   247   DA163   Milliken 5                         0.138
+   248   DA013   Banbury-Don Mills 2                0.136
+   249   DA008   Agincourt South-Malvern West 3     0.131
+   249   DA256   West Rouge 1                       0.131
+   251   DA101   Glenfield-Jane Heights 2           0.119
+   251   DA279   York University Heights 6          0.119
+   253   DA116   Hillcrest Village 2                0.117
+   253   DA152   Malvern East 2                     0.117
+   255   DA124   Humber Summit 4                    0.111
+   256   DA251   West Humber-Clairville 4           0.105
+   257   DA155   Malvern West 1                     0.103
+   258   DA167   Morningside 1                      0.101
+   259   DA254   West Humber-Clairville 7           0.100
+   260   DA248   West Humber-Clairville 1           0.099
+   261   DA276   York University Heights 3          0.094
+   261   DA280   York University Heights 7          0.094
+   263   DA278   York University Heights 5          0.093
+   264   DA032   Bendale-Glen Andrew 2              0.089
+   265   DA003   Agincourt North 1                  0.085
+   266   DA258   West Rouge 3                       0.083
+   267   DA154   Malvern East 4                     0.080
+   268   DA151   Malvern East 1                     0.077
+   269   DA275   York University Heights 2          0.076
+   270   DA270   Woburn North 3                     0.070
+   271   DA156   Malvern West 2                     0.065
+   272   DA252   West Humber-Clairville 5           0.062
+   273   DA171   Morningside Heights 2              0.059
+   274   DA090   Etobicoke City Centre 5            0.055
+   275   DA159   Milliken 1                         0.041
+   276   DA277   York University Heights 4          0.030
+   277   DA255   West Humber-Clairville 8           0.029
