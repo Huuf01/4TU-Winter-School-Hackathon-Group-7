@@ -51,6 +51,8 @@ Numbers for the speaker ([[budget-cuts|Budget cuts]]): how well each separates h
 
 Read the orange in steps 3 to 5 as an order (more or less), not as amounts: the colour scale is stretched so that differences stay visible.
 
+**Overlay for the slide:** `docs/pitch-graphics/risk_ranking.txt` holds the risk ranking as text (top 10 ready to paste, then all 277), with DA036 Briar Hill-Belgravia marked `>>`. Show it next to the map from about 10 s, when the areas take their risk colour, and highlight the DA036 line from about 12 s, when the map dims everything else.
+
 ## How they were made
 
 Layers rasterised from the raw open data and the team's result files, the tracing run with `src/contribution_tracing/trace.py` unchanged for the 14 storms (it reproduces `data/citywide/tracing/runs/storm_2024-07-16/summary.json`), frames composed in Python, encoded with ffmpeg. Another study area or more than one at the end of animation 3 is a one-minute re-render.
